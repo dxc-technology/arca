@@ -43,12 +43,15 @@ Every image Arca **deploys** pins its base image to an exact version tag, so the
 | `docker/Dockerfile` | `production` | `scratch` — no tag exists, nothing to pin |
 | `docker/Dockerfile` | `development` | Debian slim — **pinned** |
 | `console/Dockerfile` | — | Alpine — **pinned** |
+| `docker/Dockerfile.nfpm` | — | nfpm, which builds the release `.deb` and `.rpm` — **pinned** (see [Upgrading nfpm](#upgrading-nfpm)) |
 
 **Never write the concrete pinned versions anywhere but the `FROM` lines themselves.** The Dockerfiles are the single source of truth; a tag copied into another file is a second place to forget at the next bump. State the principle and point at the Dockerfile. (`CHANGELOG.md` is the one exception — it records what changed on a given date, so exact versions belong there.)
 
 Images used **only for testing and tooling** deliberately stay unpinned (`python:alpine`, `python:3-slim`, `mcr.microsoft.com/playwright/python:…`, and the third-party services in the `docker-compose.connector-*.yml` / `docker-compose.kms.yml` / `docker-compose.cluster.yml` overlays). They are never distributed, and floating tags there mean one less thing to maintain. Do not pin them.
 
-The one tooling exception is the documentation image in `docker/docker-compose.docs.yml`: its output (`docs/`) is committed, and a floating tag would rewrite every page of the site whenever a new theme release came out. It is bumped only on request, in a commit of its own that rebuilds the whole site and changes no content.
+nfpm is tooling too, but its output is distributed (the release packages), so it is pinned like a deployed image. The distributions the packages are tested on (`PACKAGE_TEST_DISTROS` in `bin/lib/packages.sh`) are test images and stay floating.
+
+The other tooling exception is the documentation image in `docker/docker-compose.docs.yml`: its output (`docs/`) is committed, and a floating tag would rewrite every page of the site whenever a new theme release came out. It is bumped only on request, in a commit of its own that rebuilds the whole site and changes no content.
 
 ### Upgrading a pinned base image
 
@@ -90,9 +93,25 @@ Procedure:
 
 5. **Record it in `CHANGELOG.md`** — and nowhere else. If the bump changed a package pin or the Rust version, say so there. No other file should need editing; if one does, it was carrying a version it shouldn't have. Then `bin/docs-build` if you touched the changelog (the docs site symlinks it).
 
+### Upgrading nfpm
+
+Same principle, a deliberate step of its own: nfpm decides the file layout, metadata and maintainer-script wiring of every package, so a new version can change the packages without any change in the repository.
+
+1. **Find the new tag** and check it is the one `latest` resolves to:
+   ```bash
+   curl -s "https://hub.docker.com/v2/repositories/goreleaser/nfpm/tags/?page_size=10&ordering=last_updated" \
+     | jq -r '.results[] | "\(.name)\t\(.last_updated)"'
+   docker manifest inspect goreleaser/nfpm:latest    | jq -r '.manifests[0].digest'
+   docker manifest inspect goreleaser/nfpm:<new-tag> | jq -r '.manifests[0].digest'   # must match
+   ```
+   Read the nfpm release notes between the two versions for changes to the deb or rpm output.
+2. **Edit the `FROM` line** of `docker/Dockerfile.nfpm`, nowhere else.
+3. **Rebuild and test the packages** on both architectures: `bin/build --packages` and `bin/build --packages --arch <the other one>`. Both must pass every check on every test distribution. Compare the old and new packages' metadata (`dpkg-deb -I`, `rpm -qip --scripts`) to catch a silent change.
+4. **Record it in `CHANGELOG.md`**, then `bin/docs-build`.
+
 ## Published Container Images
 
-Only the two production images are published, to the GitHub Container Registry, as multi-arch (`linux/amd64` + `linux/arm64`) images: `ghcr.io/dxc-technology/arca` and `ghcr.io/dxc-technology/arca-console`. Test and tooling images (`arca-test`, `arca-unit-test`, the receivers, …) keep their bare local names and are never pushed. Release tags, the publish workflow and the release binaries are described in step 11 of `RELEASING.md`.
+Only the two production images are published, to the GitHub Container Registry, as multi-arch (`linux/amd64` + `linux/arm64`) images: `ghcr.io/dxc-technology/arca` and `ghcr.io/dxc-technology/arca-console`. Test and tooling images (`arca-test`, `arca-unit-test`, the receivers, …) keep their bare local names and are never pushed. Release tags, the publish workflow, the release binaries and the `.deb`/`.rpm` packages are described in step 11 of `RELEASING.md`.
 
 - **Local builds** are tagged after their build target — `ghcr.io/dxc-technology/arca:production` / `:development` (the compose `image:` interpolates `BUILD_TARGET`) and `arca-console:production` — so a working-tree build never carries a release tag or shadows `latest`.
 - **Pipeline logic**: `.github/workflows/publish-images.yml` and `bin/build --push` are thin wrappers around `bin/lib/images.sh`, which holds all the logic (and is unit-tested by `bin/test scripts`) — change the pipeline there, not in the workflow.

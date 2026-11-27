@@ -5,8 +5,9 @@ set -euo pipefail
 #
 # The notes are derived from the tag's CHANGELOG.md entry (section headings and
 # the bold title of every bullet, see bin/lib/release.sh). The Linux binaries
-# (amd64, arm64) and their SHA256SUMS come from the tag's "Publish images" run
-# (artifact release-binaries), verified before upload. The release is
+# (amd64, arm64), their .deb and .rpm packages and SHA256SUMS come from the
+# tag's "Publish images" run (artifact release-binaries), verified before
+# upload. The release is
 # previewed as GitHub renders it before anything is published.
 #
 # Usage:
@@ -101,7 +102,7 @@ if $BINARIES; then
     release_assets_verify "$ASSETS_DIR" "$VERSION"
     while IFS= read -r name; do
         ASSETS+=("$ASSETS_DIR/$name")
-    done < <(release_archive_names "$VERSION")
+    done < <(release_archive_names "$VERSION"; release_package_names "$VERSION")
     ASSETS+=("$ASSETS_DIR/SHA256SUMS")
 fi
 release_preview_html "$VERSION" "$NOTES" "$PREVIEW" "$FLAG" "$ASSETS_DIR"

@@ -183,6 +183,76 @@ Arca auto-generates a root credential on first startup and prints it to the logs
     mc ls arca
     ```
 
+## Linux Packages (.deb, .rpm)
+
+From v0.37.0 on, every [GitHub release](https://github.com/dxc-technology/arca/releases) also
+carries the server as a `.deb` and an `.rpm` package per architecture, listed in the same
+`SHA256SUMS`. They contain the static binary of the release archive below, so they have no
+dependency: the `.deb` installs on any Debian or Ubuntu release, the `.rpm` on RHEL, Rocky,
+AlmaLinux, Fedora and SUSE. The release pipeline installs, upgrades and removes them on Debian,
+Ubuntu, AlmaLinux 8 and the latest AlmaLinux and Fedora, on both architectures, before
+anything is published.
+
+| Architecture | Debian, Ubuntu | RHEL, Fedora, SUSE |
+|---|---|---|
+| x86_64 | `arca_X.Y.Z_amd64.deb` | `arca-X.Y.Z-1.x86_64.rpm` |
+| arm64 | `arca_X.Y.Z_arm64.deb` | `arca-X.Y.Z-1.aarch64.rpm` |
+
+=== "Debian, Ubuntu"
+
+    ```bash
+    v=0.37.0; arch=amd64        # or arm64
+    base=https://github.com/dxc-technology/arca/releases/download/v$v
+    curl -fLO "$base/arca_${v}_${arch}.deb" -fLO "$base/SHA256SUMS"
+    sha256sum --check --ignore-missing SHA256SUMS
+    sudo apt install "./arca_${v}_${arch}.deb"
+    ```
+
+=== "RHEL, Fedora, SUSE"
+
+    ```bash
+    v=0.37.0; arch=x86_64       # or aarch64
+    base=https://github.com/dxc-technology/arca/releases/download/v$v
+    curl -fLO "$base/arca-$v-1.$arch.rpm" -fLO "$base/SHA256SUMS"
+    sha256sum --check --ignore-missing SHA256SUMS
+    sudo dnf install "./arca-$v-1.$arch.rpm"      # zypper install on SUSE
+    ```
+
+The package installs:
+
+| Path | What |
+|---|---|
+| `/usr/bin/arca` | the server and its [CLI](../guide/cli.md) |
+| `/usr/lib/systemd/system/arca.service` | the [hardened systemd unit](../operations/deployment.md#native-binary-systemd) |
+| `/etc/arca/config.toml` | the sample configuration, `0640 root:arca`; an upgrade never overwrites it |
+| `/var/lib/arca` | the data directory, `0750 arca:arca` |
+| `/usr/share/doc/arca/` | `LICENSE-AGPL-3.0`, `NOTICE`, `THIRD-PARTY-NOTICES.md` |
+
+It also creates the `arca` system user. It **does not start** Arca: review
+`/etc/arca/config.toml` (it listens on `0.0.0.0:9000` over plain HTTP until
+[TLS](../guide/tls.md) is configured), then:
+
+```bash
+sudo systemctl enable --now arca
+sudo journalctl -u arca          # the root credentials are printed on the first start
+```
+
+**Upgrades** install the newer package the same way. The package never restarts the server,
+which keeps running the previous version until you restart it: in a
+[cluster](../guide/ha.md), restart one node at a time, so an upgrade never takes every node
+down at once. **Removing** the package stops and disables the service and keeps
+`/var/lib/arca` and the `arca` user; `apt purge` also deletes the configuration.
+
+!!! note "No package repository yet"
+    The packages are downloaded from the release page; there is no apt or dnf repository to
+    add yet, so an upgrade means installing the newer file. The packages are not signed either:
+    `SHA256SUMS` is the integrity check. `dnf install` of a local file warns that it skipped
+    the OpenPGP check; plain `rpm -i` on rpm 6 (Fedora 43 and later) refuses an unsigned
+    package unless given `--nosignature`.
+
+A host already running the binary by hand moves to the package as described in
+[Deployment](../operations/deployment.md#moving-a-manual-install-to-the-package).
+
 ## Standalone Binary
 
 From v0.31.1 on, every [GitHub release](https://github.com/dxc-technology/arca/releases)

@@ -199,10 +199,10 @@ How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table")
 | Storage backends | 33 | `bin/test postgres`, `migrate-db`, `migrate-topology`: PostgreSQL metadata, SQLite to PostgreSQL migration, single node to cluster migration |
 | Cluster and replication | 72 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
 | Notifications and connectors | 105 | `bin/test notifications`, `connectors`: event delivery and the 12 connectors |
-| Shell libraries and tooling | 304 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, Ceph report and perf suite tooling |
-| **Arca tests** | **2,773** | **All tests written for this project** |
+| Shell libraries and tooling | 326 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
+| **Arca tests** | **2,795** | **All tests written for this project** |
 | [Ceph s3-tests](https://dxc-technology.github.io/arca/s3-compatibility/) | 825 | 383 pass, 351 fail, 91 skip, 0 unexpected failures (RGW-only extensions excluded; 2 pass on AWS behaviour where RGW differs) |
-| **Total** | **3,598** | |
+| **Total** | **3,620** | |
 
 ## License
 

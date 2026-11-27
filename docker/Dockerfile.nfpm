@@ -1,0 +1,5 @@
+# nfpm, which builds the release .deb and .rpm packages (package_build in
+# bin/lib/packages.sh). Its output is distributed, so the tag is pinned like a
+# deployed base image: bump it with "Base Image Pinning and Upgrades" in
+# DEVELOPMENT.md.
+FROM goreleaser/nfpm:v2.49.0

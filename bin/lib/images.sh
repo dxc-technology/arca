@@ -24,7 +24,8 @@
 #                                            bindir, archive arca's binary too
 #   binary_archive <image> <version> <arch> <outdir>  release archive of the
 #                                            arca binary in a local image
-#   binary_checksums <dir>                   SHA256SUMS of the archives in dir
+#   binary_checksums <dir>                   SHA256SUMS of the archives and
+#                                            packages in dir
 #   image_push_digest <image> <version> <platforms>    push untagged, print digest
 #   publish_index <image> <version> <repo@digest>...   tag the multi-arch index
 #   image_verify_public <image> <version>    every release tag pullable without
@@ -258,14 +259,15 @@ binary_archive() {  # binary_archive <local image> <version> <arch> <outdir>
     return "$rc"
 }
 
-# SHA256SUMS of the release archives in a directory, written next to them.
+# SHA256SUMS of the release archives and packages (bin/lib/packages.sh) in a
+# directory, written next to them.
 binary_checksums() {    # binary_checksums <dir>
     local dir="$1"
     if ! compgen -G "$dir/*.tar.gz" >/dev/null; then
         echo "Error: no release archive in $dir" >&2
         return 1
     fi
-    (cd "$dir" && sha256sum -- *.tar.gz > SHA256SUMS)
+    (cd "$dir" && shopt -s nullglob && sha256sum -- *.tar.gz *.deb *.rpm > SHA256SUMS)
 }
 
 # Push an image, untagged, by digest; prints the digest. Tags are applied only

@@ -10,9 +10,12 @@
 # shared with the local `bin/build --push` fallback.
 #
 # The arca builds also archive their static binary, taken from the very image
-# that was scanned; once every build passed, the binaries job adds SHA256SUMS
-# and keeps them as the `release-binaries` artifact, which bin/release attaches
-# to the GitHub release (step 12 of RELEASING.md).
+# that was scanned; once every build passed, the binaries job packs each
+# archive into a .deb and an .rpm (bin/lib/packages.sh), adds SHA256SUMS and
+# keeps them all as the `release-binaries` artifact, which bin/release attaches
+# to the GitHub release (step 12 of RELEASING.md). The packages job installs,
+# upgrades and removes them on every test distribution, natively on each
+# architecture, and the images are tagged only once it passed too.
 #
 # Publishing with GITHUB_TOKEN links each package to this repository, and the
 # package inherits the repository's access settings.
@@ -100,7 +103,7 @@ jobs:
           retention-days: 1
 
   binaries:
-    name: Release binaries
+    name: Release binaries and packages
     needs: build
     runs-on: ubuntu-26.04
     permissions:
@@ -115,6 +118,17 @@ jobs:
           pattern: binary-*
           path: ${{ runner.temp }}/release-binaries
           merge-multiple: true
+
+      # From the archives, so each package carries the scanned binary.
+      - name: Packages
+        run: |
+          source bin/lib/images.sh
+          source bin/lib/packages.sh
+          version="$(release_version)"
+          for arch in amd64 arm64; do
+            package_build "$RUNNER_TEMP/release-binaries/arca-$version-linux-$arch.tar.gz" \
+              "$version" "$arch" "$RUNNER_TEMP/release-binaries"
+          done
 
       - name: Checksums
         run: |
@@ -131,9 +145,42 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  packages:
+    name: Test packages (${{ matrix.arch }})
+    needs: binaries
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-binaries
+          path: ${{ runner.temp }}/release-binaries
+
+      - name: Install, upgrade and remove
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          source bin/lib/images.sh
+          source bin/lib/packages.sh
+          package_verify "$RUNNER_TEMP/release-binaries" "$(release_version)" "$ARCH"
+
   merge:
     name: Publish ${{ matrix.image }}
-    needs: build
+    # The packages too: a release whose packages fail publishes no tag at all.
+    needs: [build, packages]
     runs-on: ubuntu-26.04
     permissions:
       contents: read

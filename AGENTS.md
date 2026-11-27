@@ -43,6 +43,7 @@ All development happens inside Docker containers, never install libraries on the
 ```bash
 bin/build [--dev|--console]      # production / development (has shell) / console image
 bin/build --binary [--arch amd64]  # extract (cross-compiled) Linux binary to build/arca-<arch>
+bin/build --packages [--arch amd64]  # .deb + .rpm into build/packages/, tested as in the release
 bin/build --push                 # publish the release at HEAD to ghcr.io (fallback; CI does it)
 bin/release vX.Y.Z               # create the GitHub release
 
@@ -81,7 +82,7 @@ Self-contained test modes run in their own compose project and never touch the d
 
 ### Base images
 
-Deployed images pin their base to an exact tag; **never write a pinned version anywhere but the `FROM` line** (`CHANGELOG.md` excepted). Test and tooling images stay unpinned on purpose, except the docs image (bumped only on request, in its own commit). A bump is never a drive-by edit: follow "Base Image Pinning and Upgrades" in `DEVELOPMENT.md`. All four images must scan clean with `trivy`.
+Deployed images pin their base to an exact tag; **never write a pinned version anywhere but the `FROM` line** (`CHANGELOG.md` excepted). Test and tooling images stay unpinned on purpose, except the docs image (bumped only on request, in its own commit) and nfpm (`docker/Dockerfile.nfpm`: its packages are distributed). A bump is never a drive-by edit: follow "Base Image Pinning and Upgrades" in `DEVELOPMENT.md`. All four images must scan clean with `trivy`.
 
 ## Documentation
 

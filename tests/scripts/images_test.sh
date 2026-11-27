@@ -611,6 +611,18 @@ test_binary_checksums_cover_every_archive_and_verify() {
     (cd "$dir" && sha256sum -c SHA256SUMS >/dev/null)
 }
 
+test_binary_checksums_cover_the_packages_too() {
+    local dir
+    dir="$(mktemp -d)"
+    echo a > "$dir/arca-1.2.3-linux-amd64.tar.gz"
+    echo b > "$dir/arca_1.2.3_amd64.deb"
+    echo c > "$dir/arca-1.2.3-1.x86_64.rpm"
+    binary_checksums "$dir" || return 1
+    assert_eq 3 "$(wc -l < "$dir/SHA256SUMS" | tr -d ' ')" &&
+    assert_contains "$(cat "$dir/SHA256SUMS")" "  arca_1.2.3_amd64.deb" &&
+    assert_contains "$(cat "$dir/SHA256SUMS")" "  arca-1.2.3-1.x86_64.rpm"
+}
+
 test_binary_checksums_fail_without_archives() {
     assert_fails binary_checksums "$(mktemp -d)"
 }

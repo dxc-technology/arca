@@ -495,6 +495,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#linux-packages-deb-rpm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux Packages (.deb, .rpm)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#standalone-binary" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1544,6 +1555,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#linux-packages-deb-rpm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux Packages (.deb, .rpm)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#standalone-binary" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1794,6 +1816,107 @@ a running container was built from.</p>
 </div>
 </div>
 </div>
+<h2 id="linux-packages-deb-rpm">Linux Packages (.deb, .rpm)<a class="headerlink" href="#linux-packages-deb-rpm" title="Permanent link">&para;</a></h2>
+<p>From v0.37.0 on, every <a href="https://github.com/dxc-technology/arca/releases">GitHub release</a> also
+carries the server as a <code>.deb</code> and an <code>.rpm</code> package per architecture, listed in the same
+<code>SHA256SUMS</code>. They contain the static binary of the release archive below, so they have no
+dependency: the <code>.deb</code> installs on any Debian or Ubuntu release, the <code>.rpm</code> on RHEL, Rocky,
+AlmaLinux, Fedora and SUSE. The release pipeline installs, upgrades and removes them on Debian,
+Ubuntu, AlmaLinux 8 and the latest AlmaLinux and Fedora, on both architectures, before
+anything is published.</p>
+<table>
+<thead>
+<tr>
+<th>Architecture</th>
+<th>Debian, Ubuntu</th>
+<th>RHEL, Fedora, SUSE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x86_64</td>
+<td><code>arca_X.Y.Z_amd64.deb</code></td>
+<td><code>arca-X.Y.Z-1.x86_64.rpm</code></td>
+</tr>
+<tr>
+<td>arm64</td>
+<td><code>arca_X.Y.Z_arm64.deb</code></td>
+<td><code>arca-X.Y.Z-1.aarch64.rpm</code></td>
+</tr>
+</tbody>
+</table>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Debian, Ubuntu</label><label for="__tabbed_2_2">RHEL, Fedora, SUSE</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">v</span><span class="o">=</span><span class="m">0</span>.37.0<span class="p">;</span><span class="w"> </span><span class="nv">arch</span><span class="o">=</span>amd64<span class="w">        </span><span class="c1"># or arm64</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nv">base</span><span class="o">=</span>https://github.com/dxc-technology/arca/releases/download/v<span class="nv">$v</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>curl<span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/arca_</span><span class="si">${</span><span class="nv">v</span><span class="si">}</span><span class="s2">_</span><span class="si">${</span><span class="nv">arch</span><span class="si">}</span><span class="s2">.deb&quot;</span><span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/SHA256SUMS&quot;</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>sha256sum<span class="w"> </span>--check<span class="w"> </span>--ignore-missing<span class="w"> </span>SHA256SUMS
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;./arca_</span><span class="si">${</span><span class="nv">v</span><span class="si">}</span><span class="s2">_</span><span class="si">${</span><span class="nv">arch</span><span class="si">}</span><span class="s2">.deb&quot;</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nv">v</span><span class="o">=</span><span class="m">0</span>.37.0<span class="p">;</span><span class="w"> </span><span class="nv">arch</span><span class="o">=</span>x86_64<span class="w">       </span><span class="c1"># or aarch64</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nv">base</span><span class="o">=</span>https://github.com/dxc-technology/arca/releases/download/v<span class="nv">$v</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>curl<span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/arca-</span><span class="nv">$v</span><span class="s2">-1.</span><span class="nv">$arch</span><span class="s2">.rpm&quot;</span><span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/SHA256SUMS&quot;</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>sha256sum<span class="w"> </span>--check<span class="w"> </span>--ignore-missing<span class="w"> </span>SHA256SUMS
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;./arca-</span><span class="nv">$v</span><span class="s2">-1.</span><span class="nv">$arch</span><span class="s2">.rpm&quot;</span><span class="w">      </span><span class="c1"># zypper install on SUSE</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>The package installs:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/usr/bin/arca</code></td>
+<td>the server and its <a href="../../guide/cli/">CLI</a></td>
+</tr>
+<tr>
+<td><code>/usr/lib/systemd/system/arca.service</code></td>
+<td>the <a href="../../operations/deployment/#native-binary-systemd">hardened systemd unit</a></td>
+</tr>
+<tr>
+<td><code>/etc/arca/config.toml</code></td>
+<td>the sample configuration, <code>0640 root:arca</code>; an upgrade never overwrites it</td>
+</tr>
+<tr>
+<td><code>/var/lib/arca</code></td>
+<td>the data directory, <code>0750 arca:arca</code></td>
+</tr>
+<tr>
+<td><code>/usr/share/doc/arca/</code></td>
+<td><code>LICENSE-AGPL-3.0</code>, <code>NOTICE</code>, <code>THIRD-PARTY-NOTICES.md</code></td>
+</tr>
+</tbody>
+</table>
+<p>It also creates the <code>arca</code> system user. It <strong>does not start</strong> Arca: review
+<code>/etc/arca/config.toml</code> (it listens on <code>0.0.0.0:9000</code> over plain HTTP until
+<a href="../../guide/tls/">TLS</a> is configured), then:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>arca
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>arca<span class="w">          </span><span class="c1"># the root credentials are printed on the first start</span>
+</code></pre></div>
+<p><strong>Upgrades</strong> install the newer package the same way. The package never restarts the server,
+which keeps running the previous version until you restart it: in a
+<a href="../../guide/ha/">cluster</a>, restart one node at a time, so an upgrade never takes every node
+down at once. <strong>Removing</strong> the package stops and disables the service and keeps
+<code>/var/lib/arca</code> and the <code>arca</code> user; <code>apt purge</code> also deletes the configuration.</p>
+<div class="admonition note">
+<p class="admonition-title">No package repository yet</p>
+<p>The packages are downloaded from the release page; there is no apt or dnf repository to
+add yet, so an upgrade means installing the newer file. The packages are not signed either:
+<code>SHA256SUMS</code> is the integrity check. <code>dnf install</code> of a local file warns that it skipped
+the OpenPGP check; plain <code>rpm -i</code> on rpm 6 (Fedora 43 and later) refuses an unsigned
+package unless given <code>--nosignature</code>.</p>
+</div>
+<p>A host already running the binary by hand moves to the package as described in
+<a href="../../operations/deployment/#moving-a-manual-install-to-the-package">Deployment</a>.</p>
 <h2 id="standalone-binary">Standalone Binary<a class="headerlink" href="#standalone-binary" title="Permanent link">&para;</a></h2>
 <p>From v0.31.1 on, every <a href="https://github.com/dxc-technology/arca/releases">GitHub release</a>
 carries the server binary for Linux, <code>arca-X.Y.Z-linux-amd64.tar.gz</code> and
@@ -1801,13 +1924,13 @@ carries the server binary for Linux, <code>arca-X.Y.Z-linux-amd64.tar.gz</code> 
 the release image, built and scanned by the release pipeline, so it runs on any Linux of that
 architecture with no dependency. Each archive also contains the licence (<code>LICENSE-AGPL-3.0</code>),
 <code>NOTICE</code> and <code>THIRD-PARTY-NOTICES.md</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">v</span><span class="o">=</span><span class="m">0</span>.36.1<span class="p">;</span><span class="w"> </span><span class="nv">arch</span><span class="o">=</span>amd64<span class="w">        </span><span class="c1"># or arm64</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nv">base</span><span class="o">=</span>https://github.com/dxc-technology/arca/releases/download/v<span class="nv">$v</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>curl<span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/arca-</span><span class="nv">$v</span><span class="s2">-linux-</span><span class="nv">$arch</span><span class="s2">.tar.gz&quot;</span><span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/SHA256SUMS&quot;</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>sha256sum<span class="w"> </span>--check<span class="w"> </span>--ignore-missing<span class="w"> </span>SHA256SUMS
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">&quot;arca-</span><span class="nv">$v</span><span class="s2">-linux-</span><span class="nv">$arch</span><span class="s2">.tar.gz&quot;</span>
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>./arca-<span class="nv">$v</span>-linux-<span class="nv">$arch</span>/arca<span class="w"> </span>--version
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>./arca-<span class="nv">$v</span>-linux-<span class="nv">$arch</span>/arca<span class="w"> </span>serve<span class="w"> </span>--config-path<span class="w"> </span>/etc/arca/config.toml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nv">v</span><span class="o">=</span><span class="m">0</span>.36.1<span class="p">;</span><span class="w"> </span><span class="nv">arch</span><span class="o">=</span>amd64<span class="w">        </span><span class="c1"># or arm64</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nv">base</span><span class="o">=</span>https://github.com/dxc-technology/arca/releases/download/v<span class="nv">$v</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>curl<span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/arca-</span><span class="nv">$v</span><span class="s2">-linux-</span><span class="nv">$arch</span><span class="s2">.tar.gz&quot;</span><span class="w"> </span>-fLO<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$base</span><span class="s2">/SHA256SUMS&quot;</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>sha256sum<span class="w"> </span>--check<span class="w"> </span>--ignore-missing<span class="w"> </span>SHA256SUMS
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">&quot;arca-</span><span class="nv">$v</span><span class="s2">-linux-</span><span class="nv">$arch</span><span class="s2">.tar.gz&quot;</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>./arca-<span class="nv">$v</span>-linux-<span class="nv">$arch</span>/arca<span class="w"> </span>--version
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>./arca-<span class="nv">$v</span>-linux-<span class="nv">$arch</span>/arca<span class="w"> </span>serve<span class="w"> </span>--config-path<span class="w"> </span>/etc/arca/config.toml
 </code></pre></div>
 <p>Start from <a href="https://github.com/dxc-technology/arca/blob/main/config/default.toml"><code>config/default.toml</code></a>
 and see <a href="../../guide/configuration/">Configuration</a>. The notification connectors that deliver
@@ -1815,12 +1938,12 @@ over HTTPS (webhook, Elasticsearch) use the system CA bundle: without one the se
 starts, and those connectors report <code>HTTP client unavailable</code> until a bundle is installed.</p>
 <p>To build the binary yourself instead, extract it from a local build (without Docker on the
 target server):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># Build for host architecture</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>bin/build<span class="w"> </span>--binary
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1"># Cross-compile for a specific architecture</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>bin/build<span class="w"> </span>--binary<span class="w"> </span>--arch<span class="w"> </span>amd64
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>bin/build<span class="w"> </span>--binary<span class="w"> </span>--arch<span class="w"> </span>arm64
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1"># Build for host architecture</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>bin/build<span class="w"> </span>--binary
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="c1"># Cross-compile for a specific architecture</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>bin/build<span class="w"> </span>--binary<span class="w"> </span>--arch<span class="w"> </span>amd64
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>bin/build<span class="w"> </span>--binary<span class="w"> </span>--arch<span class="w"> </span>arm64
 </code></pre></div>
 <p>The binary is written to <code>build/arca-&lt;arch&gt;</code> (e.g., <code>build/arca-arm64</code>). These are Linux ELF binaries, they cannot run on macOS directly.</p>
 <h2 id="docker-images">Docker Images<a class="headerlink" href="#docker-images" title="Permanent link">&para;</a></h2>
@@ -1857,27 +1980,27 @@ and <code>ghcr.io/dxc-technology/arca-console:production</code> — never with a
 so a build of your working tree can neither pass for a release nor shadow the
 published <code>latest</code>.</p>
 <p>Switch between them using <code>BUILD_TARGET</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Production (default)</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="c1"># Development</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build<span class="w"> </span>--dev
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="c1"># Production (default)</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="c1"># Development</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build<span class="w"> </span>--dev
 </code></pre></div>
 <h2 id="running-tests">Running Tests<a class="headerlink" href="#running-tests" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># All tests (unit + integration)</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>bin/test
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="c1"># Unit tests only</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>bin/test<span class="w"> </span>unit
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1"># Integration tests only (server must be running)</span>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>bin/test<span class="w"> </span>integration
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="c1"># Ceph s3-tests compatibility suite (stops your server and wipes its data volume)</span>
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>bin/s3-tests
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="c1"># Tests of the s3-tests report generator (no server needed)</span>
-<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>bin/test<span class="w"> </span>s3-report
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># All tests (unit + integration)</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>bin/test
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="c1"># Unit tests only</span>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>bin/test<span class="w"> </span>unit
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="c1"># Integration tests only (server must be running)</span>
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>bin/test<span class="w"> </span>integration
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>
+<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="c1"># Ceph s3-tests compatibility suite (stops your server and wipes its data volume)</span>
+<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>bin/s3-tests
+<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a>
+<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="c1"># Tests of the s3-tests report generator (no server needed)</span>
+<a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a>bin/test<span class="w"> </span>s3-report
 </code></pre></div>
 <p>The <a href="https://github.com/ceph/s3-tests">Ceph s3-tests</a> suite runs the industry-standard S3 compatibility tests against a fresh Arca instance with encryption enabled: <code>bin/s3-tests</code> stops the running server, deletes its data volume for a clean state and leaves the server stopped at the end. Results are saved to <code>s3-tests/results.xml</code>, an HTML report to <code>s3-tests/report.html</code>, and a machine-readable summary to <code>s3-tests/summary.json</code>. Ceph/RGW-only extensions are excluded from the score, and a test where Ceph expects RGW's answer while Arca deliberately gives AWS's counts as passed only when it fails on exactly that documented assertion (listed under "AWS Divergences" in the report).</p>
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>

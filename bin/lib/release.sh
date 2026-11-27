@@ -15,13 +15,17 @@
 #   release_flags <version>                  gh flag: --latest, --latest=false
 #                                            or --prerelease
 #   release_archive_names <version>          binary archives a release carries
+#   release_package_names <version>          .deb and .rpm packages it carries
 #   release_assets_verify <dir> <version>    check a downloaded release-binaries
-#                                            artifact (archives, SHA256SUMS)
+#                                            artifact (archives, packages,
+#                                            SHA256SUMS)
 #   release_preview_html <version> <notes> <out.html> <flag> [assets dir]
 #                                            the release page as GitHub shows it
 
 # shellcheck source=bin/lib/images.sh
 source "$(dirname "${BASH_SOURCE[0]}")/images.sh"
+# shellcheck source=bin/lib/packages.sh
+source "$(dirname "${BASH_SOURCE[0]}")/packages.sh"
 
 GITHUB_REPO="dxc-technology/arca"
 GITHUB_URL="https://github.com/$GITHUB_REPO"
@@ -102,6 +106,15 @@ release_archive_names() {   # release_archive_names <version>
     done
 }
 
+# The packages a release carries, a .deb and an .rpm per published platform
+# (built by package_build in packages.sh).
+release_package_names() {   # release_package_names <version>
+    local platform
+    for platform in ${PUBLISH_PLATFORMS//,/ }; do
+        package_file_names "$1" "${platform##*/}" || return 1
+    done
+}
+
 _sha256_check() {   # _sha256_check <SHA256SUMS>
     if command -v sha256sum >/dev/null 2>&1; then
         sha256sum -c "$1"
@@ -111,8 +124,8 @@ _sha256_check() {   # _sha256_check <SHA256SUMS>
 }
 
 # A downloaded release-binaries artifact is complete and intact: every archive
-# the release must carry is there and listed in SHA256SUMS, and every listed
-# file matches its checksum.
+# and package the release must carry is there and listed in SHA256SUMS, and
+# every listed file matches its checksum.
 release_assets_verify() {   # release_assets_verify <dir> <version>
     local dir="$1" version="$2" name
     if [[ ! -f "$dir/SHA256SUMS" ]]; then
@@ -128,7 +141,7 @@ release_assets_verify() {   # release_assets_verify <dir> <version>
             echo "Error: $name is not listed in SHA256SUMS" >&2
             return 1
         fi
-    done < <(release_archive_names "$version")
+    done < <(release_archive_names "$version"; release_package_names "$version")
     if ! (cd "$dir" && _sha256_check SHA256SUMS) >/dev/null 2>&1; then
         echo "Error: checksum mismatch in the release-binaries artifact" >&2
         return 1
@@ -146,7 +159,7 @@ _human_size() {     # _human_size <file>
 _assets_html() {    # _assets_html <assets dir or empty>
     local dir="$1" file items="" count=2
     if [[ -n "$dir" ]]; then
-        for file in "$dir"/*.tar.gz "$dir/SHA256SUMS"; do
+        for file in "$dir"/*.tar.gz "$dir"/*.deb "$dir"/*.rpm "$dir/SHA256SUMS"; do
             [[ -f "$file" ]] || continue
             items+="<li><span>$(basename "$file")</span><span class=\"size\">$(_human_size "$file")</span></li>"
             count=$((count + 1))

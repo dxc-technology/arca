@@ -1,0 +1,83 @@
+# nfpm definition of Arca's .deb and .rpm packages. Never run by hand:
+# package_build (bin/lib/packages.sh) copies it into a staging directory next
+# to the files it lists, and sets ARCA_PKG_VERSION and ARCA_PKG_ARCH.
+#
+# The binary is the static (musl) one of the release archive, so the packages
+# have no runtime dependency and install on any Debian/Ubuntu (.deb) or
+# RHEL/Fedora/SUSE family system (.rpm) of that architecture.
+name: arca
+version: ${ARCA_PKG_VERSION}
+version_schema: semver
+release: "1"
+arch: ${ARCA_PKG_ARCH}
+platform: linux
+section: net
+priority: optional
+maintainer: Pietro Pizzo <pietro.pizzo@dxc.com>
+vendor: DXC Technology
+homepage: https://dxc-technology.github.io/arca/
+license: AGPL-3.0-or-later
+description: |-
+  S3-compatible object storage server
+  Arca is a drop-in replacement for AWS S3, MinIO and other S3-compatible
+  services: single node or symmetric HA cluster, SQLite or PostgreSQL
+  metadata, encryption at rest, versioning, replication and notifications.
+
+contents:
+  - src: ./arca
+    dst: /usr/bin/arca
+    file_info:
+      mode: 0755
+
+  - src: ./arca.service
+    dst: /usr/lib/systemd/system/arca.service
+    file_info:
+      mode: 0644
+
+  # Readable by the service, never world-readable: it can hold keys.
+  - dst: /etc/arca
+    type: dir
+    file_info:
+      mode: 0750
+      owner: root
+      group: arca
+
+  - src: ./config.toml
+    dst: /etc/arca/config.toml
+    type: config|noreplace
+    file_info:
+      mode: 0640
+      owner: root
+      group: arca
+
+  # Owned by the package so it is created with the right owner, but never
+  # emptied: a package manager only removes a directory that is empty.
+  - dst: /var/lib/arca
+    type: dir
+    file_info:
+      mode: 0750
+      owner: arca
+      group: arca
+
+  # Plain files, not `type: doc`: nfpm leaves doc files out of the .deb, and
+  # the licence texts must ship with the binary.
+  - src: ./LICENSE-AGPL-3.0
+    dst: /usr/share/doc/arca/LICENSE-AGPL-3.0
+    file_info:
+      mode: 0644
+  - src: ./NOTICE
+    dst: /usr/share/doc/arca/NOTICE
+    file_info:
+      mode: 0644
+  - src: ./THIRD-PARTY-NOTICES.md
+    dst: /usr/share/doc/arca/THIRD-PARTY-NOTICES.md
+    file_info:
+      mode: 0644
+
+# The same scripts serve both formats: each one tells a dpkg call from an rpm
+# one by its first argument.
+scripts:
+  preinstall: ./scripts/preinstall.sh
+  postinstall: ./scripts/postinstall.sh
+  preremove: ./scripts/preremove.sh
+  postremove: ./scripts/postremove.sh

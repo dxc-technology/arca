@@ -108,9 +108,10 @@ new_repo() {    # new_repo [tag...]
 # followed by `--`, to $GH_LOG, and answers like GitHub would:
 #   GH_RELEASE_EXISTS=1    `release view` succeeds (a release already exists)
 #   GH_RUN_CONCLUSION      what `run list` reports for the publish run (id 4242)
-#   GH_ARTIFACT            what `run download` finds: good (both archives and
-#                          SHA256SUMS), missing, corrupt (a checksum mismatch)
-#                          or amd64-only
+#   GH_ARTIFACT            what `run download` finds: good (both archives,
+#                          their .deb and .rpm and SHA256SUMS), missing, corrupt
+#                          (a checksum mismatch), amd64-only or no-rpm (the
+#                          arm64 .rpm is missing)
 mock_gh() {
     local bin
     bin="$(mktemp -d)"
@@ -128,8 +129,12 @@ download() {    # writes the release-binaries artifact of v0.3.0 into --dir
     for arch in amd64 arm64; do
         [[ "$GH_ARTIFACT" == amd64-only && "$arch" == arm64 ]] && continue
         echo "$arch" > "$dir/arca-0.3.0-linux-$arch.tar.gz"
+        echo "deb $arch" > "$dir/arca_0.3.0_$arch.deb"
     done
-    (cd "$dir" && sha256sum -- *.tar.gz > SHA256SUMS)
+    [[ "$GH_ARTIFACT" == amd64-only ]] || echo rpm > "$dir/arca-0.3.0-1.aarch64.rpm"
+    [[ "$GH_ARTIFACT" == no-rpm ]] && rm -f -- "$dir/arca-0.3.0-1.aarch64.rpm"
+    echo rpm > "$dir/arca-0.3.0-1.x86_64.rpm"
+    (cd "$dir" && sha256sum -- *.tar.gz *.deb *.rpm > SHA256SUMS)
     [[ "$GH_ARTIFACT" == corrupt ]] && echo tampered > "$dir/arca-0.3.0-linux-amd64.tar.gz"
     return 0
 }
@@ -329,7 +334,26 @@ test_release_attaches_the_verified_binaries_of_the_publish_run() {
     assert_contains "$log" $'run\ndownload\n4242\n--repo\ndxc-technology/arca\n--name\nrelease-binaries' &&
     assert_contains "$log" "/arca-0.3.0-linux-amd64.tar.gz" &&
     assert_contains "$log" "/arca-0.3.0-linux-arm64.tar.gz" &&
+    assert_contains "$log" "/arca_0.3.0_amd64.deb" &&
+    assert_contains "$log" "/arca_0.3.0_arm64.deb" &&
+    assert_contains "$log" "/arca-0.3.0-1.x86_64.rpm" &&
+    assert_contains "$log" "/arca-0.3.0-1.aarch64.rpm" &&
     assert_contains "$log" "/SHA256SUMS"
+}
+
+test_release_refuses_a_missing_package() {
+    new_repo v0.3.0
+    GH_ARTIFACT=no-rpm
+    mock_gh
+    local out
+    out="$(release_must_fail v0.3.0 --yes)" || { echo "$out"; return 1; }
+    assert_contains "$out" "arca-0.3.0-1.aarch64.rpm is missing" &&
+    assert_not_contains "$(cat "$GH_LOG")" $'release\ncreate'
+}
+
+test_release_package_names_cover_both_formats_and_platforms() {
+    assert_eq $'arca_1.2.3_amd64.deb\narca-1.2.3-1.x86_64.rpm\narca_1.2.3_arm64.deb\narca-1.2.3-1.aarch64.rpm' \
+        "$(release_package_names 1.2.3)"
 }
 
 test_release_refuses_when_the_binaries_artifact_is_missing() {
@@ -371,6 +395,7 @@ test_release_without_binaries_attaches_nothing() {
     log="$(cat "$GH_LOG")"
     assert_not_contains "$log" $'run\ndownload' &&
     assert_not_contains "$log" ".tar.gz" &&
+    assert_not_contains "$log" ".deb" &&
     assert_contains "$log" $'release\ncreate'
 }
 
@@ -381,6 +406,8 @@ test_release_preview_lists_the_assets() {
     out="$(bash "$RELEASE" v0.3.0 --dry-run)" || return 1
     preview="$(sed -n 's/^Preview: *//p' <<< "$out")"
     assert_contains "$(cat "$preview")" "arca-0.3.0-linux-arm64.tar.gz" &&
+    assert_contains "$(cat "$preview")" "arca_0.3.0_arm64.deb" &&
+    assert_contains "$(cat "$preview")" "arca-0.3.0-1.x86_64.rpm" &&
     assert_contains "$(cat "$preview")" "SHA256SUMS" &&
     assert_contains "$(cat "$preview")" "Source code (tar.gz)"
 }

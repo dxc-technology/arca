@@ -9,13 +9,17 @@ set -euo pipefail
 #   bin/build --console             Build console image
 #   bin/build --binary              Extract Linux binary to build/
 #   bin/build --binary --arch amd64 Cross-compile Linux binary for x86_64
+#   bin/build --packages [--arch A] Build the .deb and .rpm into build/packages
+#                                   and test them (as the release pipeline does)
 #   bin/build --push                Publish the release at HEAD to ghcr.io
 #                                   (multi-arch; normally done by CI)
 
 cd "$(git rev-parse --show-toplevel)"
 source bin/lib/images.sh
+source bin/lib/packages.sh
 
 BINARY=false
+PACKAGES=false
 CONSOLE=false
 PUSH=false
 ARCH=""
@@ -34,6 +38,10 @@ while [[ $# -gt 0 ]]; do
             BINARY=true
             shift
             ;;
+        --packages)
+            PACKAGES=true
+            shift
+            ;;
         --push)
             PUSH=true
             shift
@@ -47,12 +55,14 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         -h|--help)
-            echo "Usage: bin/build [--dev] [--console] [--binary [--arch ARCH]] [--push]"
+            echo "Usage: bin/build [--dev] [--console] [--binary|--packages [--arch ARCH]] [--push]"
             echo ""
             echo "Options:"
             echo "  --dev          Build development image (debian-slim, has shell)"
             echo "  --console      Build the web console image"
             echo "  --binary       Extract Linux server binary to build/ (for deployment)"
+            echo "  --packages     Build the .deb and .rpm packages into build/packages/ and"
+            echo "                 install, upgrade and remove them on the test distributions"
             echo "  --arch ARCH    Target architecture: amd64 or arm64 (default: host arch)"
             echo "  --push         Build, scan and publish both production images (amd64 + arm64)"
             echo "                 to $ARCA_REGISTRY for the release tag at HEAD. The"
@@ -68,13 +78,27 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if $PUSH && { $BINARY || $CONSOLE || [[ -n "$ARCH" || "${BUILD_TARGET:-}" == "development" ]]; }; then
+if $PUSH && { $BINARY || $PACKAGES || $CONSOLE || [[ -n "$ARCH" || "${BUILD_TARGET:-}" == "development" ]]; }; then
     echo "Error: --push takes no other option: it always publishes both production images" >&2
     exit 1
 fi
 
+if $BINARY && $PACKAGES; then
+    echo "Error: --binary and --packages are mutually exclusive" >&2
+    exit 1
+fi
+
+# --packages builds the binary the same way, then packs it.
+if $PACKAGES; then
+    if $CONSOLE || [[ "${BUILD_TARGET:-}" == "development" ]]; then
+        echo "Error: --packages takes no --dev or --console" >&2
+        exit 1
+    fi
+    BINARY=true
+fi
+
 if [[ -n "$ARCH" && "$BINARY" == false ]]; then
-    echo "Error: --arch requires --binary" >&2
+    echo "Error: --arch requires --binary or --packages" >&2
     exit 1
 fi
 
@@ -126,13 +150,29 @@ elif $BINARY; then
         -f docker/Dockerfile .
 
     mkdir -p build
-    CONTAINER=$(docker create --platform "$PLATFORM" "$IMAGE_TAG")
-    docker cp "$CONTAINER:/usr/local/bin/arca" "build/arca-${ARCH}"
-    docker rm "$CONTAINER" >/dev/null
-    docker rmi "$IMAGE_TAG" >/dev/null
+    if $PACKAGES; then
+        # The same path as the release: archive, then packages, then tests,
+        # at the version Cargo.toml carries.
+        VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p;}' Cargo.toml)"
+        OUT="build/packages"
+        mkdir -p "$OUT"
+        rm -f -- "$OUT/arca-$VERSION-linux-$ARCH.tar.gz" \
+            $(package_file_names "$VERSION" "$ARCH" | sed "s#^#$OUT/#")
+        binary_archive "$IMAGE_TAG" "$VERSION" "$ARCH" "$OUT"
+        docker rmi "$IMAGE_TAG" >/dev/null
+        package_build "$OUT/arca-$VERSION-linux-$ARCH.tar.gz" "$VERSION" "$ARCH" "$OUT"
+        package_verify "$OUT" "$VERSION" "$ARCH"
+        echo "==> Packages in $OUT/:"
+        package_file_names "$VERSION" "$ARCH"
+    else
+        CONTAINER=$(docker create --platform "$PLATFORM" "$IMAGE_TAG")
+        docker cp "$CONTAINER:/usr/local/bin/arca" "build/arca-${ARCH}"
+        docker rm "$CONTAINER" >/dev/null
+        docker rmi "$IMAGE_TAG" >/dev/null
 
-    echo "==> Binary extracted to build/arca-${ARCH}"
-    file "build/arca-${ARCH}"
+        echo "==> Binary extracted to build/arca-${ARCH}"
+        file "build/arca-${ARCH}"
+    fi
 elif $CONSOLE; then
     echo "==> Building console image..."
     docker compose -f docker/docker-compose.yml --profile console build console

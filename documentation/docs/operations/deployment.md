@@ -113,6 +113,8 @@ Certificate rotation is supported via `docker compose kill --signal=HUP arca` wi
 
 Arca can run directly on a Linux host without Docker. The binary is statically linked (musl), so it has no runtime dependencies.
 
+The simplest way is the release's [`.deb` or `.rpm` package](../getting-started/installation.md#linux-packages-deb-rpm): it does steps 1 to 4 below by itself, with the binary in `/usr/bin/arca` and the unit in `/usr/lib/systemd/system/`, and leaves the service stopped until you enable it. The steps below are the manual install, with the binary in `/usr/local/bin/arca`.
+
 ### 1. Install the Binary
 
 Build for your target architecture and copy to the host:
@@ -177,6 +179,31 @@ Uncomment the `[server.tls]` section in `/etc/arca/config.toml` and set the path
 # Replace cert files, then signal Arca to reload
 systemctl kill --signal=HUP arca
 ```
+
+### Moving a manual install to the package
+
+A host installed with the steps above can switch to the [`.deb` or `.rpm` package](../getting-started/installation.md#linux-packages-deb-rpm) in place: the package reuses the `arca` user, `/etc/arca/config.toml` and the data in `/var/lib/arca`. In a cluster, move one node at a time.
+
+1. **Move any edit of the unit to a drop-in.** A unit in `/etc/systemd/system/` overrides the packaged one in `/usr/lib/systemd/system/` and would keep running `/usr/local/bin/arca`. If you changed it (a higher `LimitNOFILE`, a data directory other than `/var/lib/arca` in `ReadWritePaths`, ...), note the changes now: step 4 puts them back with `systemctl edit arca`.
+2. **Stop Arca and remove the manual files**:
+    ```bash
+    systemctl disable --now arca
+    rm /etc/systemd/system/arca.service /usr/local/bin/arca
+    systemctl daemon-reload
+    ```
+3. **Install the package, keeping your configuration.** Both formats keep the existing `/etc/arca/config.toml` and set the packaged one aside, as `config.toml.dpkg-dist` or `config.toml.rpmnew`. dpkg asks first (answer **N**, the default); the `--force-confold` option answers for you in a non-interactive install:
+    ```bash
+    apt install -o Dpkg::Options::=--force-confold ./arca_X.Y.Z_amd64.deb   # Debian, Ubuntu
+    dnf install ./arca-X.Y.Z-1.x86_64.rpm                                 # RHEL, Fedora
+    ```
+4. **Put back the unit edits, if any, and start**:
+    ```bash
+    systemctl edit arca          # only for the changes noted in step 1
+    systemctl enable --now arca
+    arca --version
+    ```
+
+dpkg leaves the owner and mode of directories that already exist as they are, while rpm sets `/etc/arca` to `0750 root:arca` and `/var/lib/arca` to `0750 arca:arca`: check that the `arca` user can still read the certificates under `/etc/arca`.
 
 ## Kubernetes
 

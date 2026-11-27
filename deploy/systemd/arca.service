@@ -1,6 +1,10 @@
 # Arca — systemd service unit
 #
-# Install:
+# The .deb and .rpm packages ship this very file, with the binary in
+# /usr/bin/arca instead (package_build in bin/lib/packages.sh rewrites the
+# ExecStart path), and do every step below themselves.
+#
+# Manual install:
 #   1. Copy the arca binary to /usr/local/bin/arca
 #   2. Copy your config to /etc/arca/config.toml
 #   3. Create a dedicated user:  useradd --system --home-dir /var/lib/arca --shell /usr/sbin/nologin arca
