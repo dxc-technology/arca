@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 760 322" style="max-width:640px" role="img" aria-labelledby="crate-dependencies-title crate-dependencies-desc">
+<title id="crate-dependencies-title">Workspace crate dependencies</title>
+<desc id="crate-dependencies-desc">arca-server depends on all four crates; arca-proto on arca-core and arca-auth; arca-storage on arca-core. arca-auth and arca-core are leaves.</desc>
+<defs><marker id="crate-dependencies-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="crate-dependencies-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-blue"><rect class="dg-box" x="250" y="20" width="260" height="52" rx="8"/><text class="dg-title" x="380" y="42.58" text-anchor="middle">arca-server</text><text class="dg-sub" x="380" y="58.1" text-anchor="middle">binary, wiring, workers</text></g>
+<g class="dg-teal"><rect class="dg-box" x="200" y="130" width="180" height="52" rx="8"/><text class="dg-title" x="290" y="152.58" text-anchor="middle">arca-proto</text><text class="dg-sub" x="290" y="168.1" text-anchor="middle">S3 + Admin HTTP adapter</text></g>
+<g class="dg-orange"><rect class="dg-box" x="560" y="130" width="180" height="52" rx="8"/><text class="dg-title" x="650" y="152.58" text-anchor="middle">arca-storage</text><text class="dg-sub" x="650" y="168.1" text-anchor="middle">metadata and blob stores</text></g>
+<g class="dg-violet"><rect class="dg-box" x="10" y="250" width="180" height="52" rx="8"/><text class="dg-title" x="100" y="272.58" text-anchor="middle">arca-auth</text><text class="dg-sub" x="100" y="288.1" text-anchor="middle">SigV4, no I/O</text></g>
+<g class="dg-green"><rect class="dg-box" x="380" y="250" width="180" height="52" rx="8"/><text class="dg-title" x="470" y="272.58" text-anchor="middle">arca-core</text><text class="dg-sub" x="470" y="288.1" text-anchor="middle">types and traits, no I/O</text></g>
+<path class="dg-edge" d="M300,72 L300,130" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M510,46 L642,46 Q650,46 650,54 L650,130" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M470,72 L470,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M250,46 L108,46 Q100,46 100,54 L100,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M250,182 L250,208 Q250,216 242,216 L148,216 Q140,216 140,224 L140,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M330,182 L330,208 Q330,216 338,216 L422,216 Q430,216 430,224 L430,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M650,182 L650,208 Q650,216 642,216 L518,216 Q510,216 510,224 L510,250" marker-end="url(#crate-dependencies-arrow)"/>
+</svg>

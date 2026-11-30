@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 820 290" style="max-width:720px" role="img" aria-labelledby="ha-overview-title ha-overview-desc">
+<title id="ha-overview-title">How a write reaches every node</title>
+<desc id="ha-overview-desc">An S3 client writes through the load balancer to one node, which replicates the write to the other two nodes: every node holds the full dataset.</desc>
+<defs><marker id="ha-overview-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="ha-overview-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-grey"><rect class="dg-box" x="10" y="123" width="110" height="44" rx="22"/><text class="dg-title" x="65" y="149.08" text-anchor="middle">S3 client</text></g>
+<g class="dg-blue"><rect class="dg-box" x="210" y="119" width="140" height="52" rx="8"/><text class="dg-title" x="280" y="149.08" text-anchor="middle">Load balancer</text></g>
+<rect class="dg-panel" x="390" y="14" width="420" height="262" rx="12"/>
+<text class="dg-panel-label" x="406" y="36" text-anchor="start">Arca cluster · every node holds the full dataset</text>
+<g class="dg-green"><rect class="dg-box" x="420" y="119" width="170" height="52" rx="8"/><text class="dg-title" x="505" y="141.58" text-anchor="middle">Node A</text><text class="dg-sub" x="505" y="157.1" text-anchor="middle">receives the write</text></g>
+<g class="dg-teal"><rect class="dg-box" x="650" y="56" width="140" height="52" rx="8"/><text class="dg-title" x="720" y="86.08" text-anchor="middle">Node B</text></g>
+<g class="dg-teal"><rect class="dg-box" x="650" y="200" width="140" height="52" rx="8"/><text class="dg-title" x="720" y="230.08" text-anchor="middle">Node C</text></g>
+<path class="dg-edge" d="M120,145 L210,145" marker-end="url(#ha-overview-arrow)"/>
+<text class="dg-elabel" x="165" y="137" text-anchor="middle">read / write</text>
+<path class="dg-edge" d="M350,145 L420,145" marker-end="url(#ha-overview-arrow)"/>
+<path class="dg-edge dg-dashed" d="M590,135 L612,135 Q620,135 620,127 L620,90 Q620,82 628,82 L650,82" marker-end="url(#ha-overview-arrow)"/>
+<path class="dg-edge dg-dashed" d="M590,155 L612,155 Q620,155 620,163 L620,218 Q620,226 628,226 L650,226" marker-end="url(#ha-overview-arrow)"/>
+<text class="dg-elabel" x="628" y="124" text-anchor="start">replicate</text>
+<text class="dg-elabel" x="628" y="176" text-anchor="start">replicate</text>
+</svg>

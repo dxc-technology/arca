@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 900 268" style="max-width:780px" role="img" aria-labelledby="identity-model-title identity-model-desc">
+<title id="identity-model-title">Users, credentials, teams and grants</title>
+<desc id="identity-model-desc">Two credentials authenticate as the user alice. alice has the S3FullAccess grant directly and is a member of the teams backend-devs (S3ReadOnlyAccess) and ops (AdministratorAccess).</desc>
+<defs><marker id="identity-model-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="identity-model-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-violet"><rect class="dg-box" x="10" y="84" width="150" height="48" rx="8"/><text class="dg-title" x="85" y="104.58" text-anchor="middle">Credential</text><text class="dg-sub" x="85" y="120.1" text-anchor="middle">access + secret key</text></g>
+<g class="dg-violet"><rect class="dg-box" x="10" y="140" width="150" height="48" rx="8"/><text class="dg-title" x="85" y="160.58" text-anchor="middle">Credential</text><text class="dg-sub" x="85" y="176.1" text-anchor="middle">access + secret key</text></g>
+<g class="dg-blue"><rect class="dg-box" x="270" y="84" width="140" height="104" rx="8"/><text class="dg-title" x="340" y="132.58" text-anchor="middle">User</text><text class="dg-sub" x="340" y="148.1" text-anchor="middle">alice</text></g>
+<g class="dg-teal"><rect class="dg-box" x="490" y="112" width="140" height="48" rx="8"/><text class="dg-title" x="560" y="132.58" text-anchor="middle">Team</text><text class="dg-sub" x="560" y="148.1" text-anchor="middle">backend-devs</text></g>
+<g class="dg-teal"><rect class="dg-box" x="490" y="202" width="140" height="48" rx="8"/><text class="dg-title" x="560" y="222.58" text-anchor="middle">Team</text><text class="dg-sub" x="560" y="238.1" text-anchor="middle">ops</text></g>
+<g class="dg-orange"><rect class="dg-box" x="740" y="22" width="150" height="48" rx="8"/><text class="dg-title" x="815" y="42.58" text-anchor="middle">Grant</text><text class="dg-sub" x="815" y="58.1" text-anchor="middle">S3FullAccess</text></g>
+<g class="dg-orange"><rect class="dg-box" x="740" y="112" width="150" height="48" rx="8"/><text class="dg-title" x="815" y="132.58" text-anchor="middle">Grant</text><text class="dg-sub" x="815" y="148.1" text-anchor="middle">S3ReadOnlyAccess</text></g>
+<g class="dg-orange"><rect class="dg-box" x="740" y="202" width="150" height="48" rx="8"/><text class="dg-title" x="815" y="222.58" text-anchor="middle">Grant</text><text class="dg-sub" x="815" y="238.1" text-anchor="middle">AdministratorAccess</text></g>
+<path class="dg-edge" d="M160,108 L270,108" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="215" y="100" text-anchor="middle">authenticates as</text>
+<path class="dg-edge" d="M160,164 L270,164" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="215" y="156" text-anchor="middle">authenticates as</text>
+<path class="dg-edge" d="M340,84 L340,54 Q340,46 348,46 L740,46" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="560" y="38" text-anchor="middle">direct grant</text>
+<path class="dg-edge" d="M410,136 L490,136" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="450" y="128" text-anchor="middle">member of</text>
+<path class="dg-edge" d="M340,188 L340,218 Q340,226 348,226 L490,226" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="415" y="218" text-anchor="middle">member of</text>
+<path class="dg-edge" d="M630,136 L740,136" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="685" y="128" text-anchor="middle">team grant</text>
+<path class="dg-edge" d="M630,226 L740,226" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="685" y="218" text-anchor="middle">team grant</text>
+</svg>

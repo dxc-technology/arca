@@ -72,54 +72,9 @@ continuing from the MVP phases (0–11).
 
 ### Dependency Overview
 
-```mermaid
-graph LR
-    12["12 TLS"] --> 15["15 Presigned URLs\n+ SSE-C"]
-    13["13 SSE-S3"] --> 14["14 SSE-KMS\nVault/OpenBAO"]
-    14 --> 15
-    13 --> 16["16 Access Control\n+ Policies"]
-    13 --> 19["19 Object\nTagging"]
-    19 --> 20["20 Lifecycle\nRules"]
-    16 --> 17["17 Object\nVersioning"]
-    17 --> 21["21 Object Lock\nWORM"]
-    20 --> 25["25 Notifications\n+ Events"]
-    25 --> 26["26 Notification\nConnectors"]
-    13 --> 27["27 Transparent\nCompression"]
-    17 --> 28["28 Replication"]
-    13 --> 23["23 Performance\n+ Hardening"]
-    24["24 PostgreSQL\nBackend"] --> 28
-    28 --> 29["29 Multi-Node\nHigh Availability"]
-    29 --> H291["29.1 HA\nHardening"]
-    29 --> 30["30 Migration\n+ Maintenance"]
-    13 --> 30
-    24 --> 30
-    18 --> 31["31 OpenTelemetry\nIntegration"]
-
-    style 12 fill:#c62828,color:#fff
-    style 13 fill:#c62828,color:#fff
-    style 14 fill:#c62828,color:#fff
-    style 15 fill:#e65100,color:#fff
-    style 16 fill:#e65100,color:#fff
-    style 17 fill:#e65100,color:#fff
-    style 18 fill:#e65100,color:#fff
-    style 19 fill:#2e7d32,color:#fff
-    style 20 fill:#2e7d32,color:#fff
-    style 21 fill:#2e7d32,color:#fff
-    style 22 fill:#2e7d32,color:#fff
-    style 23 fill:#2e7d32,color:#fff
-    style 24 fill:#2e7d32,color:#fff
-    style 25 fill:#1565c0,color:#fff
-    style 26 fill:#1565c0,color:#fff
-    style 27 fill:#2e7d32,color:#fff
-    style 28 fill:#1565c0,color:#fff
-    style 29 fill:#1565c0,color:#fff
-    style H291 fill:#e65100,color:#fff
-    style 30 fill:#1565c0,color:#fff
-    style 31 fill:#1565c0,color:#fff
-
-    18["18 Monitoring\n+ Audit"]
-    22["22 S3 API\nCompleteness"]
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/roadmap-dependencies.svg"
+</div>
 
 <span style="font-size:.8em">
 **Legend**: <span class="legend-p0">P0 Critical</span> · <span class="legend-p1">P1 High</span> · <span class="legend-p2">P2 Medium</span> · <span class="legend-p3">P3 Low</span> — Arrows indicate dependencies

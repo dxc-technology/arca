@@ -9,6 +9,9 @@ copyright: 'Contains AI-generated code, see the <a href="https://github.com/dxc-
 
 docs_dir: docs
 site_dir: ../docs
+# Inlined into the pages by pymdownx.snippets, not published as files.
+exclude_docs: |
+  assets/diagrams/
 
 theme:
   name: material
@@ -78,11 +81,11 @@ nav:
 markdown_extensions:
   - admonition
   - pymdownx.details
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          class: mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.superfences
+  # Diagrams are SVG files inlined into the page, so they follow the theme.
+  - pymdownx.snippets:
+      base_path: [docs]
+      check_paths: true
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite

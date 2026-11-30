@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The Kubernetes console manifest uses proxy mode.** It set `ARCA_ENDPOINT=http://arca:9000`, a name the browser cannot resolve, so the console only worked with Arca exposed under that name. It now sets `ARCA_UPSTREAM`, documents the Ingress body-size annotation and ships a commented NetworkPolicy that admits only the console to Arca.
 - **The console's HTTPS host port in Compose is configurable** (`CONSOLE_TLS_HOST_PORT`, default 9443), so self-contained test modes can start a console next to the developer's.
+- **Documentation diagrams are hand-drawn SVGs instead of Mermaid.** The eleven diagrams of the architecture, access control, encryption, HA and roadmap pages are SVG files in `documentation/docs/assets/diagrams/`, inlined into the page so they follow the light/dark toggle, with straight connectors and no crossings. Three were corrected along the way: the authentication flow now follows the code's order (credential lookup before the signature check, an inactive key answers `InvalidAccessKeyId`, and the request-date and deleted-user checks are shown), the middleware order includes the outermost failure-log layer, and the system overview shows that the console uses the S3 API as well as the Admin API. The envelope encryption diagram now shows that the KEK wraps the per-object DEK.
 
 ## [0.36.1] — 2026-11-26
 

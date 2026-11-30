@@ -2221,12 +2221,29 @@
 <h2 id="system-overview">System Overview<a class="headerlink" href="#system-overview" title="Permanent link">&para;</a></h2>
 <p>Arca ships as one server binary (<code>arca</code>) plus a separate web console (<code>console/</code>, a static web application that talks to the Admin API like any other client). A node serves the S3 API, the Admin API (<code>/admin/*</code>) and, when clustered, the inter-node API (<code>/cluster/v1/*</code>) on a single port.</p>
 <p>Object bytes live as UUID-named blob files on the local filesystem, each with a JSON sidecar (<code>.meta</code>). Metadata (buckets, objects, versions, identities, configuration, journals) lives in a metadata backend: embedded SQLite (default) or an external PostgreSQL server.</p>
-<pre class="mermaid"><code>graph LR
-    C["S3 clients&lt;br/&gt;aws-cli · boto3 · mc · rclone"] --&gt;|"S3 API"| A["Arca node"]
-    CON["Web console"] --&gt;|"Admin API /admin/*"| A
-    A --&gt; DB[("Metadata backend&lt;br/&gt;SQLite or PostgreSQL")]
-    A --&gt; FS["Filesystem&lt;br/&gt;UUID blobs + .meta sidecars"]
-    A &lt;--&gt;|"/cluster/v1/* (HA only)"| P["Peer nodes"]</code></pre>
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 860 330" style="max-width:760px" role="img" aria-labelledby="system-overview-title system-overview-desc">
+<title id="system-overview-title">Arca system overview</title>
+<desc id="system-overview-desc">S3 clients and the web console call an Arca node, which stores metadata in SQLite or PostgreSQL and object bytes on the filesystem, and talks to peer nodes when clustered.</desc>
+<defs><marker id="system-overview-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="system-overview-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-grey"><rect class="dg-box" x="20" y="30" width="210" height="60" rx="8"/><text class="dg-title" x="125" y="56.58" text-anchor="middle">S3 clients</text><text class="dg-sub" x="125" y="72.1" text-anchor="middle">aws-cli · boto3 · mc · rclone</text></g>
+<g class="dg-violet"><rect class="dg-box" x="20" y="130" width="210" height="60" rx="8"/><text class="dg-title" x="125" y="156.58" text-anchor="middle">Web console</text><text class="dg-sub" x="125" y="172.1" text-anchor="middle">direct or proxy mode</text></g>
+<g class="dg-blue"><rect class="dg-box" x="330" y="30" width="180" height="160" rx="8"/><text class="dg-title" x="420" y="99.08" text-anchor="middle">Arca node</text><text class="dg-sub" x="420" y="114.6" text-anchor="middle">S3 API · Admin API</text><text class="dg-sub" x="420" y="129.6" text-anchor="middle">one port</text></g>
+<g class="dg-orange"><rect class="dg-box" x="620" y="30" width="220" height="60" rx="8"/><text class="dg-title" x="730" y="56.58" text-anchor="middle">Metadata backend</text><text class="dg-sub" x="730" y="72.1" text-anchor="middle">SQLite or PostgreSQL</text></g>
+<g class="dg-teal"><rect class="dg-box" x="620" y="130" width="220" height="60" rx="8"/><text class="dg-title" x="730" y="156.58" text-anchor="middle">Filesystem</text><text class="dg-sub" x="730" y="172.1" text-anchor="middle">UUID blobs + .meta sidecars</text></g>
+<g class="dg-blue"><rect class="dg-box dg-dashed" x="330" y="262" width="180" height="50" rx="8"/><text class="dg-title" x="420" y="283.58" text-anchor="middle">Peer nodes</text><text class="dg-sub" x="420" y="299.1" text-anchor="middle">HA cluster only</text></g>
+<path class="dg-edge" d="M230,60 L330,60" marker-end="url(#system-overview-arrow)"/>
+<text class="dg-elabel" x="280" y="52" text-anchor="middle">S3 API</text>
+<path class="dg-edge" d="M230,160 L330,160" marker-end="url(#system-overview-arrow)"/>
+<text class="dg-elabel" x="280" y="152" text-anchor="middle">S3 + Admin API</text>
+<path class="dg-edge" d="M510,60 L620,60" marker-end="url(#system-overview-arrow)"/>
+<path class="dg-edge" d="M510,160 L620,160" marker-end="url(#system-overview-arrow)"/>
+<path class="dg-edge" d="M420,190 L420,262" marker-end="url(#system-overview-arrow)" marker-start="url(#system-overview-arrow-start)"/>
+<text class="dg-elabel" x="432" y="230" text-anchor="start">/cluster/v1/*</text>
+</svg>
+
+</div>
+
 <h2 id="crate-structure">Crate Structure<a class="headerlink" href="#crate-structure" title="Permanent link">&para;</a></h2>
 <p>The server is a five-crate Cargo workspace:</p>
 <table>
@@ -2265,36 +2282,79 @@
 </tr>
 </tbody>
 </table>
-<pre class="mermaid"><code>graph TD
-    SERVER["arca-server"]
-    PROTO["arca-proto"]
-    STORAGE["arca-storage"]
-    AUTH["arca-auth"]
-    CORE["arca-core"]
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 760 322" style="max-width:640px" role="img" aria-labelledby="crate-dependencies-title crate-dependencies-desc">
+<title id="crate-dependencies-title">Workspace crate dependencies</title>
+<desc id="crate-dependencies-desc">arca-server depends on all four crates; arca-proto on arca-core and arca-auth; arca-storage on arca-core. arca-auth and arca-core are leaves.</desc>
+<defs><marker id="crate-dependencies-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="crate-dependencies-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-blue"><rect class="dg-box" x="250" y="20" width="260" height="52" rx="8"/><text class="dg-title" x="380" y="42.58" text-anchor="middle">arca-server</text><text class="dg-sub" x="380" y="58.1" text-anchor="middle">binary, wiring, workers</text></g>
+<g class="dg-teal"><rect class="dg-box" x="200" y="130" width="180" height="52" rx="8"/><text class="dg-title" x="290" y="152.58" text-anchor="middle">arca-proto</text><text class="dg-sub" x="290" y="168.1" text-anchor="middle">S3 + Admin HTTP adapter</text></g>
+<g class="dg-orange"><rect class="dg-box" x="560" y="130" width="180" height="52" rx="8"/><text class="dg-title" x="650" y="152.58" text-anchor="middle">arca-storage</text><text class="dg-sub" x="650" y="168.1" text-anchor="middle">metadata and blob stores</text></g>
+<g class="dg-violet"><rect class="dg-box" x="10" y="250" width="180" height="52" rx="8"/><text class="dg-title" x="100" y="272.58" text-anchor="middle">arca-auth</text><text class="dg-sub" x="100" y="288.1" text-anchor="middle">SigV4, no I/O</text></g>
+<g class="dg-green"><rect class="dg-box" x="380" y="250" width="180" height="52" rx="8"/><text class="dg-title" x="470" y="272.58" text-anchor="middle">arca-core</text><text class="dg-sub" x="470" y="288.1" text-anchor="middle">types and traits, no I/O</text></g>
+<path class="dg-edge" d="M300,72 L300,130" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M510,46 L642,46 Q650,46 650,54 L650,130" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M470,72 L470,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M250,46 L108,46 Q100,46 100,54 L100,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M250,182 L250,208 Q250,216 242,216 L148,216 Q140,216 140,224 L140,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M330,182 L330,208 Q330,216 338,216 L422,216 Q430,216 430,224 L430,250" marker-end="url(#crate-dependencies-arrow)"/>
+<path class="dg-edge" d="M650,182 L650,208 Q650,216 642,216 L518,216 Q510,216 510,224 L510,250" marker-end="url(#crate-dependencies-arrow)"/>
+</svg>
 
-    SERVER --&gt; PROTO
-    SERVER --&gt; STORAGE
-    SERVER --&gt; AUTH
-    SERVER --&gt; CORE
-    PROTO --&gt; AUTH
-    PROTO --&gt; CORE
-    STORAGE --&gt; CORE</code></pre>
+</div>
+
 <p><code>arca-auth</code> is a leaf: it shares no types with the rest of the workspace. <code>arca-proto</code> never depends on <code>arca-storage</code>; where a handler needs a capability that only a concrete store has (SSE-C keys, raw blob access for the cluster endpoints), <code>arca-core</code> defines a trait for it (<code>SsecBlobOps</code>, <code>RawBlobOps</code>) and <code>arca-server</code> injects the implementation into <code>AppState</code>.</p>
 <p>There is no separate use-case layer: S3 and Admin handlers in <code>arca-proto/src/handlers/</code> orchestrate the work themselves, calling <code>state.metadata</code>, <code>state.blob</code> (or <code>state.blob_for_write(bucket)</code>) and the other stores held by <code>AppState</code>.</p>
 <h2 id="request-flow">Request Flow<a class="headerlink" href="#request-flow" title="Permanent link">&para;</a></h2>
 <h3 id="middleware-order">Middleware order<a class="headerlink" href="#middleware-order" title="Permanent link">&para;</a></h3>
 <p>The order below is the one built by <code>build_router</code> (<code>arca-proto/src/router.rs</code>) and <code>async_main</code> (<code>arca-server/src/main.rs</code>), outermost first:</p>
-<pre class="mermaid"><code>flowchart TD
-    REQ(["HTTP request"]) --&gt; L1["CloseOnUnreadBodyLayer&lt;br/&gt;Connection: close if the body was left unread"]
-    L1 --&gt; L2["NormalizeLayer&lt;br/&gt;save OriginalUri, virtual-host rewrite&lt;br/&gt;(only when server.domain is set), strip trailing slash"]
-    L2 --&gt; L3["Request ID"] --&gt; L4["Validate&lt;br/&gt;header count, null bytes, metadata size"]
-    L4 --&gt; L5["Per-IP rate limit"] --&gt; L6["Audit"] --&gt; L7["Trace"] --&gt; L8["CORS"]
-    L8 --&gt; R{"Route"}
-    R --&gt;|"/admin/*"| ADM["Admin auth (JSON errors)&lt;br/&gt;health and metrics are public"]
-    R --&gt;|"/cluster/v1/*"| CL["Cluster auth&lt;br/&gt;(v1/health is public)"]
-    R --&gt;|"S3 routes"| S1["Maintenance drain"]
-    S1 --&gt; S2["SigV4 auth + authorization"] --&gt; S3["Per-credential rate limit"]
-    S3 --&gt; H["S3 handler"]</code></pre>
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 800 600" style="max-width:800px" role="img" aria-labelledby="middleware-order-title middleware-order-desc">
+<title id="middleware-order-title">Middleware order</title>
+<desc id="middleware-order-desc">A request crosses CloseOnUnreadBodyLayer and NormalizeLayer before routing, then the router layers shared by every route (failure log, request ID, validation, per-IP rate limit, audit, trace, CORS), then the route's own layers: admin auth, cluster auth, or for S3 the maintenance drain, SigV4 auth and the per-credential rate limit.</desc>
+<defs><marker id="middleware-order-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="middleware-order-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<text class="dg-panel-label" x="20" y="24" text-anchor="start">Tower layers, before routing</text>
+<g class="dg-grey"><rect class="dg-box" x="20" y="40" width="110" height="44" rx="22"/><text class="dg-title" x="75" y="66.08" text-anchor="middle">Request</text></g>
+<g class="dg-violet"><rect class="dg-box" x="170" y="36" width="270" height="52" rx="8"/><text class="dg-title" x="305" y="58.58" text-anchor="middle">CloseOnUnreadBodyLayer</text><text class="dg-sub" x="305" y="74.1" text-anchor="middle">Connection: close if body unread</text></g>
+<g class="dg-violet"><rect class="dg-box" x="480" y="36" width="300" height="52" rx="8"/><text class="dg-title" x="630" y="58.58" text-anchor="middle">NormalizeLayer</text><text class="dg-sub" x="630" y="74.1" text-anchor="middle">OriginalUri, virtual host, trailing /</text></g>
+<path class="dg-edge" d="M130,62 L170,62" marker-end="url(#middleware-order-arrow)"/>
+<path class="dg-edge" d="M440,62 L480,62" marker-end="url(#middleware-order-arrow)"/>
+<path class="dg-edge" d="M630,88 L630,104 Q630,112 622,112 L74,112 Q66,112 66,120 L66,150" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-panel-label" x="82" y="140" text-anchor="start">Router layers, every route</text>
+<g class="dg-blue"><rect class="dg-box" x="20" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="68" y="174.08" text-anchor="middle">Failure log</text></g>
+<g class="dg-blue"><rect class="dg-box" x="130" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="178" y="174.08" text-anchor="middle">Request ID</text></g>
+<path class="dg-edge" d="M116,170 L130,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="240" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="288" y="174.08" text-anchor="middle">Validate</text></g>
+<path class="dg-edge" d="M226,170 L240,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="350" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="398" y="174.08" text-anchor="middle">Per-IP limit</text></g>
+<path class="dg-edge" d="M336,170 L350,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="460" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="508" y="174.08" text-anchor="middle">Audit</text></g>
+<path class="dg-edge" d="M446,170 L460,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="570" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="618" y="174.08" text-anchor="middle">Trace</text></g>
+<path class="dg-edge" d="M556,170 L570,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="680" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="728" y="174.08" text-anchor="middle">CORS</text></g>
+<path class="dg-edge" d="M666,170 L680,170" marker-end="url(#middleware-order-arrow)"/>
+<path class="dg-edge" d="M728,190 L728,206 Q728,214 720,214 L408,214 Q400,214 400,222 L400,236" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-grey"><rect class="dg-box" x="345" y="236" width="110" height="40" rx="20"/><text class="dg-title" x="400" y="260.08" text-anchor="middle">Route</text></g>
+<path class="dg-edge" d="M400,276 L400,292 Q400,300 392,300 L143,300 Q135,300 135,308 L135,330" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-elabel" x="145" y="320" text-anchor="start">/admin/*</text>
+<path class="dg-edge" d="M400,300 L400,330" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-elabel" x="410" y="320" text-anchor="start">/cluster/v1/*</text>
+<path class="dg-edge" d="M400,300 L657,300 Q665,300 665,308 L665,330" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-elabel" x="675" y="320" text-anchor="start">S3 routes</text>
+<g class="dg-teal"><rect class="dg-box" x="20" y="330" width="230" height="64" rx="8"/><text class="dg-title" x="135" y="351.08" text-anchor="middle">Admin auth</text><text class="dg-sub" x="135" y="366.6" text-anchor="middle">JSON errors</text><text class="dg-sub" x="135" y="381.6" text-anchor="middle">health and metrics public</text></g>
+<g class="dg-teal"><rect class="dg-box" x="285" y="330" width="230" height="64" rx="8"/><text class="dg-title" x="400" y="358.58" text-anchor="middle">Cluster auth</text><text class="dg-sub" x="400" y="374.1" text-anchor="middle">v1/health public</text></g>
+<g class="dg-orange"><rect class="dg-box" x="550" y="330" width="230" height="52" rx="8"/><text class="dg-title" x="665" y="352.58" text-anchor="middle">Maintenance drain</text><text class="dg-sub" x="665" y="368.1" text-anchor="middle">503 while a job drains the node</text></g>
+<path class="dg-edge" d="M665,382 L665,404" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-orange"><rect class="dg-box" x="550" y="404" width="230" height="52" rx="8"/><text class="dg-title" x="665" y="426.58" text-anchor="middle">SigV4 auth</text><text class="dg-sub" x="665" y="442.1" text-anchor="middle">identity and authorization</text></g>
+<path class="dg-edge" d="M665,456 L665,478" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-orange"><rect class="dg-box" x="550" y="478" width="230" height="40" rx="8"/><text class="dg-title" x="665" y="502.08" text-anchor="middle">Per-credential limit</text></g>
+<path class="dg-edge" d="M665,518 L665,540" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-green"><rect class="dg-box" x="550" y="540" width="230" height="40" rx="8"/><text class="dg-title" x="665" y="564.08" text-anchor="middle">S3 handler</text></g>
+</svg>
+
+</div>
+
 <ul>
 <li><strong>Outside the router.</strong> <code>NormalizeLayer</code> and <code>CloseOnUnreadBodyLayer</code> wrap the <code>Router</code> as plain Tower layers, because middleware attached with Axum's <code>Router::layer</code> runs only <em>after</em> a route has been matched. <code>NormalizeLayer</code> must rewrite the path before routing (clients such as <code>mc</code> send <code>/bucket/</code>, and a virtual-hosted-style request carries the bucket in the <code>Host</code> header); auth then verifies the signature against the saved <code>OriginalUri</code>. <code>CloseOnUnreadBodyLayer</code> is outermost so it also sees responses produced by middleware (an auth reject answers before any handler runs); on HTTP/1.x it adds <code>Connection: close</code> whenever the request body was not read to the end, so unread bytes cannot desync the next request on a keep-alive connection.</li>
 <li><strong>Common layers.</strong> Request ID, validation, per-IP rate limiting, audit, tracing and CORS apply to every route. Rate limiters and the audit writer are no-ops when disabled in configuration; audit entries are handed to a background writer over a bounded channel.</li>
@@ -2685,21 +2745,42 @@
 </table>
 <p>Sidecars serve two purposes: runtime reads (the encryption, compression and composite layers read them to decide how to decode a blob) and offline rebuilds (<code>arca recover</code>). The sidecar format is documented for operators in <a href="../../operations/recovery/">Disaster Recovery</a>.</p>
 <h3 id="putobject-write-path">PutObject write path<a class="headerlink" href="#putobject-write-path" title="Permanent link">&para;</a></h3>
-<pre class="mermaid"><code>sequenceDiagram
-    participant H as put_object handler
-    participant B as Blob stack
-    participant F as FsBlobStore
-    participant M as Metadata stack
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 880 616" style="max-width:880px" role="img" aria-labelledby="putobject-sequence-title putobject-sequence-desc">
+<title id="putobject-sequence-title">PutObject write path</title>
+<desc id="putobject-sequence-desc">The put_object handler runs early checks, streams the body through the blob stack to FsBlobStore, verifies the body digests, writes the sidecar, commits the metadata row with its precondition, then deletes either the new blob (refused) or the old one.</desc>
+<defs><marker id="putobject-sequence-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="putobject-sequence-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<line class="dg-lifeline" x1="110" y1="64" x2="110" y2="600"/>
+<g class="dg-violet"><rect class="dg-box" x="20" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="110" y="42.08" text-anchor="middle">put_object handler</text></g>
+<line class="dg-lifeline" x1="330" y1="64" x2="330" y2="600"/>
+<g class="dg-teal"><rect class="dg-box" x="240" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="330" y="42.08" text-anchor="middle">Blob stack</text></g>
+<line class="dg-lifeline" x1="550" y1="64" x2="550" y2="600"/>
+<g class="dg-orange"><rect class="dg-box" x="460" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="550" y="42.08" text-anchor="middle">FsBlobStore</text></g>
+<line class="dg-lifeline" x1="770" y1="64" x2="770" y2="600"/>
+<g class="dg-blue"><rect class="dg-box" x="680" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="770" y="42.08" text-anchor="middle">Metadata stack</text></g>
+<g class="dg-grey"><rect class="dg-box" x="15" y="82" width="190" height="48" rx="8"/><text class="dg-sub" x="110" y="102.1" text-anchor="middle">Early checks: bucket, size,</text><text class="dg-sub" x="110" y="117.1" text-anchor="middle">tags, early precondition</text></g>
+<path class="dg-edge" d="M110,168 L330,168" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="220" y="159" text-anchor="middle">put_with_hints(blob_id, body)</text>
+<path class="dg-edge" d="M330,214 L550,214" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="440" y="190" text-anchor="middle">put, after compression</text>
+<text class="dg-elabel" x="440" y="205" text-anchor="middle">and encryption, if any</text>
+<g class="dg-grey"><rect class="dg-box" x="455" y="230" width="190" height="48" rx="8"/><text class="dg-sub" x="550" y="250.1" text-anchor="middle">MD5 + write {id}.tmp</text><text class="dg-sub" x="550" y="265.1" text-anchor="middle">fsync, rename to {id}</text></g>
+<g class="dg-grey"><rect class="dg-box" x="15" y="296" width="190" height="48" rx="8"/><text class="dg-sub" x="110" y="316.1" text-anchor="middle">Verify body digests</text><text class="dg-sub" x="110" y="331.1" text-anchor="middle">mismatch: delete blob, 400</text></g>
+<path class="dg-edge" d="M110,394 L330,394" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="220" y="370" text-anchor="middle">write_sidecar</text>
+<text class="dg-elabel" x="220" y="385" text-anchor="middle">cluster: blob + sidecar fan out</text>
+<path class="dg-edge" d="M110,446 L770,446" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="440" y="437" text-anchor="middle">put_object_tagged_if(record, precondition, tags)</text>
+<path class="dg-edge dg-dashed" d="M770,492 L110,492" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="440" y="483" text-anchor="middle">(old record, version id), or 412 / 404</text>
+<path class="dg-edge" d="M110,574 L330,574" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="220" y="535" text-anchor="middle">refused: delete the new blob</text>
+<text class="dg-elabel" x="220" y="550" text-anchor="middle">accepted: delete the old blob</text>
+<text class="dg-elabel" x="220" y="565" text-anchor="middle">(in the background)</text>
+</svg>
 
-    H-&gt;&gt;H: early checks (bucket, early precondition reject, size, tags)
-    H-&gt;&gt;B: put_with_hints(blob_id, body stream)
-    B-&gt;&gt;F: put (after compression / encryption, if any)
-    F-&gt;&gt;F: bounded channel to blocking worker: MD5 + write {id}.tmp, rename to {id}
-    H-&gt;&gt;H: verify body digests (mismatch: delete the new blob, 400)
-    H-&gt;&gt;B: write_sidecar (cluster: blob + sidecar fan out here)
-    H-&gt;&gt;M: put_object_tagged_if(record, precondition, tags)
-    M--&gt;&gt;H: (old record, version id) or 412 / 404
-    H-&gt;&gt;B: refused: delete the new blob; accepted: delete the old blob in background</code></pre>
+</div>
+
 <ol>
 <li>The request body becomes a <code>ByteStream</code> (<code>handlers/body.rs</code>); AWS chunked encoding (<code>x-amz-content-sha256: STREAMING-*</code>) is decoded on the fly, its trailing headers are collected, <code>max_body_size</code> is enforced while streaming, and the digests the request declares are computed (see <a href="#request-body-integrity">Request body integrity</a>).</li>
 <li><code>FsBlobStore::put</code> runs a producer/consumer pipeline: the async task forwards chunks through a bounded channel (capacity 4) to a <code>spawn_blocking</code> worker that MD5-hashes and writes each chunk. The worker writes <code>{id}.tmp</code>, opened with <code>create_new</code> (<code>O_CREAT | O_EXCL</code>), <code>fsync</code>s it when the stream ends, and the file is then renamed to its final name and the directory <code>fsync</code>ed. The ETag is the hex MD5 of the plaintext: the encryption and compression layers report the plaintext digest.</li>

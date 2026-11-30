@@ -1677,32 +1677,37 @@
 <p>Arca implements a role-based access control (RBAC) system inspired by AWS IAM. This page explains the identity model, how authentication works, and how permissions are granted to users.</p>
 <h2 id="identity-model">Identity Model<a class="headerlink" href="#identity-model" title="Permanent link">&para;</a></h2>
 <p>The access control system is built around four entities: <strong>users</strong>, <strong>credentials</strong>, <strong>teams</strong>, and <strong>grants</strong>.</p>
-<pre class="mermaid"><code>graph TD
-    CRED1["Credential&lt;br/&gt;&lt;small&gt;access key + secret key&lt;/small&gt;"]
-    CRED2["Credential&lt;br/&gt;&lt;small&gt;access key + secret key&lt;/small&gt;"]
-    USER["User&lt;br/&gt;&lt;small&gt;alice&lt;/small&gt;"]
-    TEAM1["Team&lt;br/&gt;&lt;small&gt;backend-devs&lt;/small&gt;"]
-    TEAM2["Team&lt;br/&gt;&lt;small&gt;ops&lt;/small&gt;"]
-    GRANT1["Grant&lt;br/&gt;&lt;small&gt;S3FullAccess&lt;/small&gt;"]
-    GRANT2["Grant&lt;br/&gt;&lt;small&gt;S3ReadOnlyAccess&lt;/small&gt;"]
-    GRANT3["Grant&lt;br/&gt;&lt;small&gt;AdministratorAccess&lt;/small&gt;"]
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 900 268" style="max-width:780px" role="img" aria-labelledby="identity-model-title identity-model-desc">
+<title id="identity-model-title">Users, credentials, teams and grants</title>
+<desc id="identity-model-desc">Two credentials authenticate as the user alice. alice has the S3FullAccess grant directly and is a member of the teams backend-devs (S3ReadOnlyAccess) and ops (AdministratorAccess).</desc>
+<defs><marker id="identity-model-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="identity-model-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-violet"><rect class="dg-box" x="10" y="84" width="150" height="48" rx="8"/><text class="dg-title" x="85" y="104.58" text-anchor="middle">Credential</text><text class="dg-sub" x="85" y="120.1" text-anchor="middle">access + secret key</text></g>
+<g class="dg-violet"><rect class="dg-box" x="10" y="140" width="150" height="48" rx="8"/><text class="dg-title" x="85" y="160.58" text-anchor="middle">Credential</text><text class="dg-sub" x="85" y="176.1" text-anchor="middle">access + secret key</text></g>
+<g class="dg-blue"><rect class="dg-box" x="270" y="84" width="140" height="104" rx="8"/><text class="dg-title" x="340" y="132.58" text-anchor="middle">User</text><text class="dg-sub" x="340" y="148.1" text-anchor="middle">alice</text></g>
+<g class="dg-teal"><rect class="dg-box" x="490" y="112" width="140" height="48" rx="8"/><text class="dg-title" x="560" y="132.58" text-anchor="middle">Team</text><text class="dg-sub" x="560" y="148.1" text-anchor="middle">backend-devs</text></g>
+<g class="dg-teal"><rect class="dg-box" x="490" y="202" width="140" height="48" rx="8"/><text class="dg-title" x="560" y="222.58" text-anchor="middle">Team</text><text class="dg-sub" x="560" y="238.1" text-anchor="middle">ops</text></g>
+<g class="dg-orange"><rect class="dg-box" x="740" y="22" width="150" height="48" rx="8"/><text class="dg-title" x="815" y="42.58" text-anchor="middle">Grant</text><text class="dg-sub" x="815" y="58.1" text-anchor="middle">S3FullAccess</text></g>
+<g class="dg-orange"><rect class="dg-box" x="740" y="112" width="150" height="48" rx="8"/><text class="dg-title" x="815" y="132.58" text-anchor="middle">Grant</text><text class="dg-sub" x="815" y="148.1" text-anchor="middle">S3ReadOnlyAccess</text></g>
+<g class="dg-orange"><rect class="dg-box" x="740" y="202" width="150" height="48" rx="8"/><text class="dg-title" x="815" y="222.58" text-anchor="middle">Grant</text><text class="dg-sub" x="815" y="238.1" text-anchor="middle">AdministratorAccess</text></g>
+<path class="dg-edge" d="M160,108 L270,108" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="215" y="100" text-anchor="middle">authenticates as</text>
+<path class="dg-edge" d="M160,164 L270,164" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="215" y="156" text-anchor="middle">authenticates as</text>
+<path class="dg-edge" d="M340,84 L340,54 Q340,46 348,46 L740,46" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="560" y="38" text-anchor="middle">direct grant</text>
+<path class="dg-edge" d="M410,136 L490,136" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="450" y="128" text-anchor="middle">member of</text>
+<path class="dg-edge" d="M340,188 L340,218 Q340,226 348,226 L490,226" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="415" y="218" text-anchor="middle">member of</text>
+<path class="dg-edge" d="M630,136 L740,136" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="685" y="128" text-anchor="middle">team grant</text>
+<path class="dg-edge" d="M630,226 L740,226" marker-end="url(#identity-model-arrow)"/>
+<text class="dg-elabel" x="685" y="218" text-anchor="middle">team grant</text>
+</svg>
 
-    CRED1 --&gt;|"authenticates as"| USER
-    CRED2 --&gt;|"authenticates as"| USER
-    USER --&gt;|"direct grant"| GRANT1
-    USER --&gt;|"member of"| TEAM1
-    USER --&gt;|"member of"| TEAM2
-    TEAM1 --&gt;|"team grant"| GRANT2
-    TEAM2 --&gt;|"team grant"| GRANT3
+</div>
 
-    style USER fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style CRED1 fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style CRED2 fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style TEAM1 fill:#00695c,stroke:#26a69a,stroke-width:2px,color:#fff
-    style TEAM2 fill:#00695c,stroke:#26a69a,stroke-width:2px,color:#fff
-    style GRANT1 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style GRANT2 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style GRANT3 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff</code></pre>
 <h3 id="users">Users<a class="headerlink" href="#users" title="Permanent link">&para;</a></h3>
 <p>A <strong>user</strong> represents an identity in the system. Users have a unique <code>username</code> and an optional description. Users don't have passwords: authentication is handled through credentials.</p>
 <p>A special <strong>root</strong> user is created automatically at database initialization. The root user has <code>AdministratorAccess</code> and cannot be modified or deleted.</p>
@@ -1753,31 +1758,55 @@
 <p>Every S3 operation maps to its AWS action: a bucket configuration has its own pair (<code>s3:GetLifecycleConfiguration</code> / <code>s3:PutLifecycleConfiguration</code>, <code>s3:GetBucketVersioning</code> / <code>s3:PutBucketVersioning</code>, ...), object tags, retention and legal hold have theirs, and a request naming a <code>versionId</code> needs the <code>*Version*</code> variant (<code>s3:GetObjectVersion</code>, <code>s3:DeleteObjectVersion</code>). <code>s3:CreateBucket</code> only creates buckets, <code>s3:ListBucket</code> only lists objects and <code>s3:GetObject</code> only reads object content. The full list is in the <a href="../../reference/admin-api/#policy-document-format">Admin API reference</a>.</p>
 <h2 id="authentication-flow">Authentication Flow<a class="headerlink" href="#authentication-flow" title="Permanent link">&para;</a></h2>
 <p>Every S3 and Admin API request goes through this authentication flow:</p>
-<pre class="mermaid"><code>flowchart TD
-    REQ(["Incoming request"]) --&gt; SIG["Verify SigV4 signature&lt;br/&gt;&lt;small&gt;extract access_key_id from Authorization header&lt;/small&gt;"]
-    SIG --&gt;|"invalid signature"| DENY1["403 SignatureDoesNotMatch"]
-    SIG --&gt;|"valid"| CRED["Look up credential&lt;br/&gt;&lt;small&gt;by access_key_id&lt;/small&gt;"]
-    CRED --&gt;|"not found"| DENY2["403 InvalidAccessKeyId"]
-    CRED --&gt;|"inactive"| DENY3["403 AccessDenied"]
-    CRED --&gt;|"active"| USER["Resolve user&lt;br/&gt;&lt;small&gt;credential.user_id -&gt; users table&lt;/small&gt;"]
-    USER --&gt; ROOT{"Is root user?"}
-    ROOT --&gt;|"yes"| ALLOW(["Allowed&lt;br/&gt;&lt;small&gt;root bypasses policy checks&lt;/small&gt;"])
-    ROOT --&gt;|"no"| POLICY["Evaluate effective grants&lt;br/&gt;&lt;small&gt;direct + team grants&lt;/small&gt;"]
-    POLICY --&gt;|"allowed"| ALLOW2(["Allowed"])
-    POLICY --&gt;|"denied / no match"| DENY4["403 AccessDenied"]
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 800 700" style="max-width:680px" role="img" aria-labelledby="auth-flow-title auth-flow-desc">
+<title id="auth-flow-title">S3 authentication flow</title>
+<desc id="auth-flow-desc">The request's Authorization header or presigned query is read, the credential looked up, the request date and SigV4 signature checked, and the user resolved. Root is allowed; any other user is allowed only when its effective grants allow the action. Each failed check answers 403.</desc>
+<defs><marker id="auth-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="auth-flow-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-grey"><rect class="dg-box" x="130" y="14" width="160" height="40" rx="20"/><text class="dg-title" x="210" y="38.08" text-anchor="middle">Request</text></g>
+<path class="dg-edge" d="M210,54 L210,80" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="80" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="102.58" text-anchor="middle">Read credentials</text><text class="dg-sub" x="210" y="118.1" text-anchor="middle">Authorization header or presigned query</text></g>
+<path class="dg-edge" d="M360,106 L520,106" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="98" text-anchor="middle">missing</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="86" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="110.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,132 L210,160" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="160" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="182.58" text-anchor="middle">Look up credential</text><text class="dg-sub" x="210" y="198.1" text-anchor="middle">by access key ID</text></g>
+<path class="dg-edge" d="M360,186 L520,186" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="178" text-anchor="middle">unknown or inactive</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="166" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="190.08" text-anchor="middle">403 InvalidAccessKeyId</text></g>
+<path class="dg-edge" d="M210,212 L210,240" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="240" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="262.58" text-anchor="middle">Check request date</text><text class="dg-sub" x="210" y="278.1" text-anchor="middle">within the replay window</text></g>
+<path class="dg-edge" d="M360,266 L520,266" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="258" text-anchor="middle">stale</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="246" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="270.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,292 L210,320" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="320" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="342.58" text-anchor="middle">Verify SigV4 signature</text><text class="dg-sub" x="210" y="358.1" text-anchor="middle">with the credential's secret key</text></g>
+<path class="dg-edge" d="M360,346 L520,346" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="338" text-anchor="middle">mismatch</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="326" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="350.08" text-anchor="middle">403 SignatureDoesNotMatch</text></g>
+<path class="dg-edge" d="M210,372 L210,400" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="400" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="422.58" text-anchor="middle">Resolve user</text><text class="dg-sub" x="210" y="438.1" text-anchor="middle">credential's user_id</text></g>
+<path class="dg-edge" d="M360,426 L520,426" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="418" text-anchor="middle">user deleted</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="406" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="430.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,452 L210,480" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-amber"><rect class="dg-box" x="60" y="480" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="510.08" text-anchor="middle">Root user?</text></g>
+<path class="dg-edge" d="M360,506 L520,506" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="498" text-anchor="middle">yes</text>
+<g class="dg-green"><rect class="dg-box" x="520" y="480" width="260" height="52" rx="8"/><text class="dg-title" x="650" y="502.58" text-anchor="middle">Allowed</text><text class="dg-sub" x="650" y="518.1" text-anchor="middle">root bypasses policy checks</text></g>
+<path class="dg-edge" d="M210,532 L210,560" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="220" y="550" text-anchor="start">no</text>
+<g class="dg-teal"><rect class="dg-box" x="60" y="560" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="582.58" text-anchor="middle">Evaluate effective grants</text><text class="dg-sub" x="210" y="598.1" text-anchor="middle">direct + team grants</text></g>
+<path class="dg-edge" d="M360,586 L520,586" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="578" text-anchor="middle">deny or no match</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="566" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="590.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,612 L210,640" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="220" y="630" text-anchor="start">allow</text>
+<g class="dg-green"><rect class="dg-box" x="130" y="640" width="160" height="40" rx="20"/><text class="dg-title" x="210" y="664.08" text-anchor="middle">Allowed</text></g>
+</svg>
 
-    style REQ fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style SIG fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style CRED fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style USER fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style ROOT fill:#ef6c00,stroke:#ff9800,stroke-width:2px,color:#fff
-    style POLICY fill:#00695c,stroke:#26a69a,stroke-width:2px,color:#fff
-    style DENY1 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style DENY2 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style DENY3 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style DENY4 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style ALLOW fill:#2e7d32,stroke:#4caf50,stroke-width:2px,color:#fff
-    style ALLOW2 fill:#2e7d32,stroke:#4caf50,stroke-width:2px,color:#fff</code></pre>
+</div>
+
 <p>The SigV4 signature is verified against the credential's secret key. If valid, the credential resolves to a user, and the user's effective permissions determine whether the request is allowed.</p>
 <h2 id="effective-grants">Effective Grants<a class="headerlink" href="#effective-grants" title="Permanent link">&para;</a></h2>
 <p>A user's <strong>effective grants</strong> are the union of:</p>
@@ -1785,29 +1814,30 @@
 <li><strong>Direct grants</strong> attached to the user via <code>user_grants</code></li>
 <li><strong>Team grants</strong> from all teams the user belongs to, via <code>team_members</code> + <code>team_grants</code></li>
 </ol>
-<pre class="mermaid"><code>flowchart LR
-    subgraph DIRECT["Direct grants"]
-        G1["S3FullAccess"]
-    end
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 780 280" style="max-width:640px" role="img" aria-labelledby="effective-grants-title effective-grants-desc">
+<title id="effective-grants-title">Effective grants</title>
+<desc id="effective-grants-desc">The user's direct grants and the grants of every team it belongs to are merged into one set of policies, which the policy evaluation checks.</desc>
+<defs><marker id="effective-grants-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="effective-grants-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<rect class="dg-panel" x="10" y="14" width="230" height="76" rx="12"/>
+<text class="dg-panel-label" x="26" y="36" text-anchor="start">Direct grants</text>
+<g class="dg-orange"><rect class="dg-box" x="26" y="46" width="198" height="34" rx="8"/><text class="dg-title" x="125" y="67.08" text-anchor="middle">S3FullAccess</text></g>
+<rect class="dg-panel" x="10" y="102" width="230" height="76" rx="12"/>
+<text class="dg-panel-label" x="26" y="124" text-anchor="start">Team: backend-devs</text>
+<g class="dg-orange"><rect class="dg-box" x="26" y="134" width="198" height="34" rx="8"/><text class="dg-title" x="125" y="155.08" text-anchor="middle">S3ReadOnlyAccess</text></g>
+<rect class="dg-panel" x="10" y="190" width="230" height="76" rx="12"/>
+<text class="dg-panel-label" x="26" y="212" text-anchor="start">Team: ops</text>
+<g class="dg-orange"><rect class="dg-box" x="26" y="222" width="198" height="34" rx="8"/><text class="dg-title" x="125" y="243.08" text-anchor="middle">AdministratorAccess</text></g>
+<g class="dg-violet"><rect class="dg-box" x="340" y="110" width="170" height="60" rx="8"/><text class="dg-title" x="425" y="136.58" text-anchor="middle">Union</text><text class="dg-sub" x="425" y="152.1" text-anchor="middle">of all policies</text></g>
+<g class="dg-green"><rect class="dg-box" x="590" y="110" width="180" height="60" rx="8"/><text class="dg-title" x="680" y="136.58" text-anchor="middle">Policy evaluation</text><text class="dg-sub" x="680" y="152.1" text-anchor="middle">explicit deny wins</text></g>
+<path class="dg-edge" d="M240,52 L282,52 Q290,52 290,60 L290,117 Q290,125 298,125 L340,125" marker-end="url(#effective-grants-arrow)"/>
+<path class="dg-edge" d="M240,140 L340,140" marker-end="url(#effective-grants-arrow)"/>
+<path class="dg-edge" d="M240,228 L282,228 Q290,228 290,220 L290,163 Q290,155 298,155 L340,155" marker-end="url(#effective-grants-arrow)"/>
+<path class="dg-edge" d="M510,140 L590,140" marker-end="url(#effective-grants-arrow)"/>
+</svg>
 
-    subgraph TEAM_A["Team: backend-devs"]
-        G2["S3ReadOnlyAccess"]
-    end
+</div>
 
-    subgraph TEAM_B["Team: ops"]
-        G3["AdministratorAccess"]
-    end
-
-    DIRECT --&gt; UNION
-    TEAM_A --&gt; UNION
-    TEAM_B --&gt; UNION
-    UNION["Union of all policies"] --&gt; EVAL["Policy evaluation"]
-
-    style G1 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style G2 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style G3 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style UNION fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style EVAL fill:#2e7d32,stroke:#4caf50,stroke-width:2px,color:#fff</code></pre>
 <p>Policy evaluation follows the standard IAM logic:</p>
 <ol>
 <li>Collect all <code>Statement</code> entries from all effective grants</li>

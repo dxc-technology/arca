@@ -8,3 +8,63 @@
 [data-md-color-scheme="default"] .legend-p1 { color: #e65100 !important; }
 [data-md-color-scheme="default"] .legend-p2 { color: #2e7d32 !important; }
 [data-md-color-scheme="default"] .legend-p3 { color: #1565c0 !important; }
+
+/* Diagrams: hand-written SVGs in assets/diagrams/, inlined with snippets so
+   they follow the light/dark toggle. Each box group sets a hue class, which
+   picks the stroke (--dg-s) and fill (--dg-f) of its shapes. */
+.arca-figure { margin: 1.6em 0; text-align: center; }
+.arca-diagram {
+  display: block; width: 100%; height: auto; margin: 0 auto;
+  font-family: var(--md-text-font-family, "Roboto"), sans-serif;
+}
+[data-md-color-scheme="default"] .arca-diagram {
+  --dg-ink: #1f2430; --dg-muted: #5b6475; --dg-line: #757d8f;
+  --dg-panel-f: rgba(96, 110, 140, .05); --dg-panel-s: #cfd4de;
+  --dg-grey-s: #78869a;   --dg-grey-f: #f1f3f6;
+  --dg-blue-s: #3f51b5;   --dg-blue-f: #e8eaf6;
+  --dg-teal-s: #00897b;   --dg-teal-f: #e0f2f1;
+  --dg-violet-s: #6a3fb5; --dg-violet-f: #efe9f8;
+  --dg-orange-s: #e65100; --dg-orange-f: #fff1e3;
+  --dg-amber-s: #ef8f00;  --dg-amber-f: #fff6e0;
+  --dg-green-s: #2e7d32;  --dg-green-f: #e8f5e9;
+  --dg-red-s: #c62828;    --dg-red-f: #ffebee;
+}
+[data-md-color-scheme="slate"] .arca-diagram {
+  --dg-ink: #e4e7ee; --dg-muted: #a5adbd; --dg-line: #8e96a8;
+  --dg-panel-f: rgba(255, 255, 255, .035); --dg-panel-s: #464d5e;
+  --dg-grey-s: #a3b0c0;   --dg-grey-f: rgba(160, 176, 192, .12);
+  --dg-blue-s: #8c9eff;   --dg-blue-f: rgba(92, 107, 192, .2);
+  --dg-teal-s: #4db6ac;   --dg-teal-f: rgba(38, 166, 154, .16);
+  --dg-violet-s: #b39ddb; --dg-violet-f: rgba(126, 87, 194, .2);
+  --dg-orange-s: #ffab66; --dg-orange-f: rgba(255, 138, 51, .15);
+  --dg-amber-s: #ffca5c;  --dg-amber-f: rgba(255, 193, 7, .14);
+  --dg-green-s: #81c784;  --dg-green-f: rgba(102, 187, 106, .16);
+  --dg-red-s: #ef9a9a;    --dg-red-f: rgba(239, 83, 80, .17);
+}
+.arca-diagram .dg-grey   { --dg-s: var(--dg-grey-s);   --dg-f: var(--dg-grey-f); }
+.arca-diagram .dg-blue   { --dg-s: var(--dg-blue-s);   --dg-f: var(--dg-blue-f); }
+.arca-diagram .dg-teal   { --dg-s: var(--dg-teal-s);   --dg-f: var(--dg-teal-f); }
+.arca-diagram .dg-violet { --dg-s: var(--dg-violet-s); --dg-f: var(--dg-violet-f); }
+.arca-diagram .dg-orange { --dg-s: var(--dg-orange-s); --dg-f: var(--dg-orange-f); }
+.arca-diagram .dg-amber  { --dg-s: var(--dg-amber-s);  --dg-f: var(--dg-amber-f); }
+.arca-diagram .dg-green  { --dg-s: var(--dg-green-s);  --dg-f: var(--dg-green-f); }
+.arca-diagram .dg-red    { --dg-s: var(--dg-red-s);    --dg-f: var(--dg-red-f); }
+.arca-diagram .dg-box { fill: var(--dg-f); stroke: var(--dg-s); stroke-width: 1.5; }
+.arca-diagram .dg-dot { fill: var(--dg-s); }
+.arca-diagram .dg-panel { fill: var(--dg-panel-f); stroke: var(--dg-panel-s); stroke-width: 1; }
+.arca-diagram .dg-edge { fill: none; stroke: var(--dg-line); stroke-width: 1.5; }
+.arca-diagram .dg-dashed { stroke-dasharray: 5 4; }
+.arca-diagram .dg-arrow { fill: var(--dg-line); }
+.arca-diagram .dg-lifeline { stroke: var(--dg-panel-s); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.arca-diagram text { fill: var(--dg-ink); }
+.arca-diagram .dg-title { font-size: 14px; font-weight: 600; }
+.arca-diagram .dg-sub { font-size: 12px; fill: var(--dg-muted); }
+.arca-diagram .dg-sub-strong { font-size: 12px; font-weight: 600; }
+.arca-diagram .dg-panel-label {
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  fill: var(--dg-muted);
+}
+.arca-diagram .dg-elabel {
+  font-size: 12px; fill: var(--dg-muted);
+  paint-order: stroke; stroke: var(--md-default-bg-color); stroke-width: 4px; stroke-linejoin: round;
+}

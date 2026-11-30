@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 800 700" style="max-width:680px" role="img" aria-labelledby="auth-flow-title auth-flow-desc">
+<title id="auth-flow-title">S3 authentication flow</title>
+<desc id="auth-flow-desc">The request's Authorization header or presigned query is read, the credential looked up, the request date and SigV4 signature checked, and the user resolved. Root is allowed; any other user is allowed only when its effective grants allow the action. Each failed check answers 403.</desc>
+<defs><marker id="auth-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="auth-flow-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-grey"><rect class="dg-box" x="130" y="14" width="160" height="40" rx="20"/><text class="dg-title" x="210" y="38.08" text-anchor="middle">Request</text></g>
+<path class="dg-edge" d="M210,54 L210,80" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="80" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="102.58" text-anchor="middle">Read credentials</text><text class="dg-sub" x="210" y="118.1" text-anchor="middle">Authorization header or presigned query</text></g>
+<path class="dg-edge" d="M360,106 L520,106" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="98" text-anchor="middle">missing</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="86" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="110.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,132 L210,160" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="160" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="182.58" text-anchor="middle">Look up credential</text><text class="dg-sub" x="210" y="198.1" text-anchor="middle">by access key ID</text></g>
+<path class="dg-edge" d="M360,186 L520,186" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="178" text-anchor="middle">unknown or inactive</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="166" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="190.08" text-anchor="middle">403 InvalidAccessKeyId</text></g>
+<path class="dg-edge" d="M210,212 L210,240" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="240" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="262.58" text-anchor="middle">Check request date</text><text class="dg-sub" x="210" y="278.1" text-anchor="middle">within the replay window</text></g>
+<path class="dg-edge" d="M360,266 L520,266" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="258" text-anchor="middle">stale</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="246" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="270.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,292 L210,320" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="320" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="342.58" text-anchor="middle">Verify SigV4 signature</text><text class="dg-sub" x="210" y="358.1" text-anchor="middle">with the credential's secret key</text></g>
+<path class="dg-edge" d="M360,346 L520,346" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="338" text-anchor="middle">mismatch</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="326" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="350.08" text-anchor="middle">403 SignatureDoesNotMatch</text></g>
+<path class="dg-edge" d="M210,372 L210,400" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="60" y="400" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="422.58" text-anchor="middle">Resolve user</text><text class="dg-sub" x="210" y="438.1" text-anchor="middle">credential's user_id</text></g>
+<path class="dg-edge" d="M360,426 L520,426" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="418" text-anchor="middle">user deleted</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="406" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="430.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,452 L210,480" marker-end="url(#auth-flow-arrow)"/>
+<g class="dg-amber"><rect class="dg-box" x="60" y="480" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="510.08" text-anchor="middle">Root user?</text></g>
+<path class="dg-edge" d="M360,506 L520,506" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="498" text-anchor="middle">yes</text>
+<g class="dg-green"><rect class="dg-box" x="520" y="480" width="260" height="52" rx="8"/><text class="dg-title" x="650" y="502.58" text-anchor="middle">Allowed</text><text class="dg-sub" x="650" y="518.1" text-anchor="middle">root bypasses policy checks</text></g>
+<path class="dg-edge" d="M210,532 L210,560" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="220" y="550" text-anchor="start">no</text>
+<g class="dg-teal"><rect class="dg-box" x="60" y="560" width="300" height="52" rx="8"/><text class="dg-title" x="210" y="582.58" text-anchor="middle">Evaluate effective grants</text><text class="dg-sub" x="210" y="598.1" text-anchor="middle">direct + team grants</text></g>
+<path class="dg-edge" d="M360,586 L520,586" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="450" y="578" text-anchor="middle">deny or no match</text>
+<g class="dg-red"><rect class="dg-box" x="520" y="566" width="260" height="40" rx="8"/><text class="dg-title" x="650" y="590.08" text-anchor="middle">403 AccessDenied</text></g>
+<path class="dg-edge" d="M210,612 L210,640" marker-end="url(#auth-flow-arrow)"/>
+<text class="dg-elabel" x="220" y="630" text-anchor="start">allow</text>
+<g class="dg-green"><rect class="dg-box" x="130" y="640" width="160" height="40" rx="20"/><text class="dg-title" x="210" y="664.08" text-anchor="middle">Allowed</text></g>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 800 600" style="max-width:800px" role="img" aria-labelledby="middleware-order-title middleware-order-desc">
+<title id="middleware-order-title">Middleware order</title>
+<desc id="middleware-order-desc">A request crosses CloseOnUnreadBodyLayer and NormalizeLayer before routing, then the router layers shared by every route (failure log, request ID, validation, per-IP rate limit, audit, trace, CORS), then the route's own layers: admin auth, cluster auth, or for S3 the maintenance drain, SigV4 auth and the per-credential rate limit.</desc>
+<defs><marker id="middleware-order-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="middleware-order-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<text class="dg-panel-label" x="20" y="24" text-anchor="start">Tower layers, before routing</text>
+<g class="dg-grey"><rect class="dg-box" x="20" y="40" width="110" height="44" rx="22"/><text class="dg-title" x="75" y="66.08" text-anchor="middle">Request</text></g>
+<g class="dg-violet"><rect class="dg-box" x="170" y="36" width="270" height="52" rx="8"/><text class="dg-title" x="305" y="58.58" text-anchor="middle">CloseOnUnreadBodyLayer</text><text class="dg-sub" x="305" y="74.1" text-anchor="middle">Connection: close if body unread</text></g>
+<g class="dg-violet"><rect class="dg-box" x="480" y="36" width="300" height="52" rx="8"/><text class="dg-title" x="630" y="58.58" text-anchor="middle">NormalizeLayer</text><text class="dg-sub" x="630" y="74.1" text-anchor="middle">OriginalUri, virtual host, trailing /</text></g>
+<path class="dg-edge" d="M130,62 L170,62" marker-end="url(#middleware-order-arrow)"/>
+<path class="dg-edge" d="M440,62 L480,62" marker-end="url(#middleware-order-arrow)"/>
+<path class="dg-edge" d="M630,88 L630,104 Q630,112 622,112 L74,112 Q66,112 66,120 L66,150" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-panel-label" x="82" y="140" text-anchor="start">Router layers, every route</text>
+<g class="dg-blue"><rect class="dg-box" x="20" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="68" y="174.08" text-anchor="middle">Failure log</text></g>
+<g class="dg-blue"><rect class="dg-box" x="130" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="178" y="174.08" text-anchor="middle">Request ID</text></g>
+<path class="dg-edge" d="M116,170 L130,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="240" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="288" y="174.08" text-anchor="middle">Validate</text></g>
+<path class="dg-edge" d="M226,170 L240,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="350" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="398" y="174.08" text-anchor="middle">Per-IP limit</text></g>
+<path class="dg-edge" d="M336,170 L350,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="460" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="508" y="174.08" text-anchor="middle">Audit</text></g>
+<path class="dg-edge" d="M446,170 L460,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="570" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="618" y="174.08" text-anchor="middle">Trace</text></g>
+<path class="dg-edge" d="M556,170 L570,170" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-blue"><rect class="dg-box" x="680" y="150" width="96" height="40" rx="8"/><text class="dg-title" x="728" y="174.08" text-anchor="middle">CORS</text></g>
+<path class="dg-edge" d="M666,170 L680,170" marker-end="url(#middleware-order-arrow)"/>
+<path class="dg-edge" d="M728,190 L728,206 Q728,214 720,214 L408,214 Q400,214 400,222 L400,236" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-grey"><rect class="dg-box" x="345" y="236" width="110" height="40" rx="20"/><text class="dg-title" x="400" y="260.08" text-anchor="middle">Route</text></g>
+<path class="dg-edge" d="M400,276 L400,292 Q400,300 392,300 L143,300 Q135,300 135,308 L135,330" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-elabel" x="145" y="320" text-anchor="start">/admin/*</text>
+<path class="dg-edge" d="M400,300 L400,330" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-elabel" x="410" y="320" text-anchor="start">/cluster/v1/*</text>
+<path class="dg-edge" d="M400,300 L657,300 Q665,300 665,308 L665,330" marker-end="url(#middleware-order-arrow)"/>
+<text class="dg-elabel" x="675" y="320" text-anchor="start">S3 routes</text>
+<g class="dg-teal"><rect class="dg-box" x="20" y="330" width="230" height="64" rx="8"/><text class="dg-title" x="135" y="351.08" text-anchor="middle">Admin auth</text><text class="dg-sub" x="135" y="366.6" text-anchor="middle">JSON errors</text><text class="dg-sub" x="135" y="381.6" text-anchor="middle">health and metrics public</text></g>
+<g class="dg-teal"><rect class="dg-box" x="285" y="330" width="230" height="64" rx="8"/><text class="dg-title" x="400" y="358.58" text-anchor="middle">Cluster auth</text><text class="dg-sub" x="400" y="374.1" text-anchor="middle">v1/health public</text></g>
+<g class="dg-orange"><rect class="dg-box" x="550" y="330" width="230" height="52" rx="8"/><text class="dg-title" x="665" y="352.58" text-anchor="middle">Maintenance drain</text><text class="dg-sub" x="665" y="368.1" text-anchor="middle">503 while a job drains the node</text></g>
+<path class="dg-edge" d="M665,382 L665,404" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-orange"><rect class="dg-box" x="550" y="404" width="230" height="52" rx="8"/><text class="dg-title" x="665" y="426.58" text-anchor="middle">SigV4 auth</text><text class="dg-sub" x="665" y="442.1" text-anchor="middle">identity and authorization</text></g>
+<path class="dg-edge" d="M665,456 L665,478" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-orange"><rect class="dg-box" x="550" y="478" width="230" height="40" rx="8"/><text class="dg-title" x="665" y="502.08" text-anchor="middle">Per-credential limit</text></g>
+<path class="dg-edge" d="M665,518 L665,540" marker-end="url(#middleware-order-arrow)"/>
+<g class="dg-green"><rect class="dg-box" x="550" y="540" width="230" height="40" rx="8"/><text class="dg-title" x="665" y="564.08" text-anchor="middle">S3 handler</text></g>
+</svg>

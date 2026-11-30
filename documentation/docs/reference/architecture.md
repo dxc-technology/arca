@@ -10,14 +10,9 @@ Arca ships as one server binary (`arca`) plus a separate web console (`console/`
 
 Object bytes live as UUID-named blob files on the local filesystem, each with a JSON sidecar (`.meta`). Metadata (buckets, objects, versions, identities, configuration, journals) lives in a metadata backend: embedded SQLite (default) or an external PostgreSQL server.
 
-```mermaid
-graph LR
-    C["S3 clients<br/>aws-cli · boto3 · mc · rclone"] -->|"S3 API"| A["Arca node"]
-    CON["Web console"] -->|"Admin API /admin/*"| A
-    A --> DB[("Metadata backend<br/>SQLite or PostgreSQL")]
-    A --> FS["Filesystem<br/>UUID blobs + .meta sidecars"]
-    A <-->|"/cluster/v1/* (HA only)"| P["Peer nodes"]
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/system-overview.svg"
+</div>
 
 ## Crate Structure
 
@@ -31,22 +26,9 @@ The server is a five-crate Cargo workspace:
 | **arca-storage** | Storage implementations: SQLite and PostgreSQL metadata stores, filesystem blob store, encryption/compression/SSE-C decorators, metadata cache, backend migration copier. | arca-core |
 | **arca-server** | The binary: configuration, CLI, store composition and wiring, background workers, cluster decorators and membership, TLS, notification connectors, outbound replication, offline tools (`recover`, `fsck`, `gc`, migrations). | all four |
 
-```mermaid
-graph TD
-    SERVER["arca-server"]
-    PROTO["arca-proto"]
-    STORAGE["arca-storage"]
-    AUTH["arca-auth"]
-    CORE["arca-core"]
-
-    SERVER --> PROTO
-    SERVER --> STORAGE
-    SERVER --> AUTH
-    SERVER --> CORE
-    PROTO --> AUTH
-    PROTO --> CORE
-    STORAGE --> CORE
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/crate-dependencies.svg"
+</div>
 
 `arca-auth` is a leaf: it shares no types with the rest of the workspace. `arca-proto` never depends on `arca-storage`; where a handler needs a capability that only a concrete store has (SSE-C keys, raw blob access for the cluster endpoints), `arca-core` defines a trait for it (`SsecBlobOps`, `RawBlobOps`) and `arca-server` injects the implementation into `AppState`.
 
@@ -58,19 +40,9 @@ There is no separate use-case layer: S3 and Admin handlers in `arca-proto/src/ha
 
 The order below is the one built by `build_router` (`arca-proto/src/router.rs`) and `async_main` (`arca-server/src/main.rs`), outermost first:
 
-```mermaid
-flowchart TD
-    REQ(["HTTP request"]) --> L1["CloseOnUnreadBodyLayer<br/>Connection: close if the body was left unread"]
-    L1 --> L2["NormalizeLayer<br/>save OriginalUri, virtual-host rewrite<br/>(only when server.domain is set), strip trailing slash"]
-    L2 --> L3["Request ID"] --> L4["Validate<br/>header count, null bytes, metadata size"]
-    L4 --> L5["Per-IP rate limit"] --> L6["Audit"] --> L7["Trace"] --> L8["CORS"]
-    L8 --> R{"Route"}
-    R -->|"/admin/*"| ADM["Admin auth (JSON errors)<br/>health and metrics are public"]
-    R -->|"/cluster/v1/*"| CL["Cluster auth<br/>(v1/health is public)"]
-    R -->|"S3 routes"| S1["Maintenance drain"]
-    S1 --> S2["SigV4 auth + authorization"] --> S3["Per-credential rate limit"]
-    S3 --> H["S3 handler"]
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/middleware-order.svg"
+</div>
 
 - **Outside the router.** `NormalizeLayer` and `CloseOnUnreadBodyLayer` wrap the `Router` as plain Tower layers, because middleware attached with Axum's `Router::layer` runs only *after* a route has been matched. `NormalizeLayer` must rewrite the path before routing (clients such as `mc` send `/bucket/`, and a virtual-hosted-style request carries the bucket in the `Host` header); auth then verifies the signature against the saved `OriginalUri`. `CloseOnUnreadBodyLayer` is outermost so it also sees responses produced by middleware (an auth reject answers before any handler runs); on HTTP/1.x it adds `Connection: close` whenever the request body was not read to the end, so unread bytes cannot desync the next request on a keep-alive connection.
 - **Common layers.** Request ID, validation, per-IP rate limiting, audit, tracing and CORS apply to every route. Rate limiters and the audit writer are no-ops when disabled in configuration; audit entries are handed to a background writer over a bounded channel.
@@ -230,23 +202,9 @@ Sidecars serve two purposes: runtime reads (the encryption, compression and comp
 
 ### PutObject write path
 
-```mermaid
-sequenceDiagram
-    participant H as put_object handler
-    participant B as Blob stack
-    participant F as FsBlobStore
-    participant M as Metadata stack
-
-    H->>H: early checks (bucket, early precondition reject, size, tags)
-    H->>B: put_with_hints(blob_id, body stream)
-    B->>F: put (after compression / encryption, if any)
-    F->>F: bounded channel to blocking worker: MD5 + write {id}.tmp, rename to {id}
-    H->>H: verify body digests (mismatch: delete the new blob, 400)
-    H->>B: write_sidecar (cluster: blob + sidecar fan out here)
-    H->>M: put_object_tagged_if(record, precondition, tags)
-    M-->>H: (old record, version id) or 412 / 404
-    H->>B: refused: delete the new blob; accepted: delete the old blob in background
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/putobject-sequence.svg"
+</div>
 
 1. The request body becomes a `ByteStream` (`handlers/body.rs`); AWS chunked encoding (`x-amz-content-sha256: STREAMING-*`) is decoded on the fly, its trailing headers are collected, `max_body_size` is enforced while streaming, and the digests the request declares are computed (see [Request body integrity](#request-body-integrity)).
 2. `FsBlobStore::put` runs a producer/consumer pipeline: the async task forwards chunks through a bounded channel (capacity 4) to a `spawn_blocking` worker that MD5-hashes and writes each chunk. The worker writes `{id}.tmp`, opened with `create_new` (`O_CREAT | O_EXCL`), `fsync`s it when the stream ends, and the file is then renamed to its final name and the directory `fsync`ed. The ETag is the hex MD5 of the plaintext: the encryption and compression layers report the plaintext digest.

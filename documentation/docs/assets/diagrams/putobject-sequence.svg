@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 880 616" style="max-width:880px" role="img" aria-labelledby="putobject-sequence-title putobject-sequence-desc">
+<title id="putobject-sequence-title">PutObject write path</title>
+<desc id="putobject-sequence-desc">The put_object handler runs early checks, streams the body through the blob stack to FsBlobStore, verifies the body digests, writes the sidecar, commits the metadata row with its precondition, then deletes either the new blob (refused) or the old one.</desc>
+<defs><marker id="putobject-sequence-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="putobject-sequence-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<line class="dg-lifeline" x1="110" y1="64" x2="110" y2="600"/>
+<g class="dg-violet"><rect class="dg-box" x="20" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="110" y="42.08" text-anchor="middle">put_object handler</text></g>
+<line class="dg-lifeline" x1="330" y1="64" x2="330" y2="600"/>
+<g class="dg-teal"><rect class="dg-box" x="240" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="330" y="42.08" text-anchor="middle">Blob stack</text></g>
+<line class="dg-lifeline" x1="550" y1="64" x2="550" y2="600"/>
+<g class="dg-orange"><rect class="dg-box" x="460" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="550" y="42.08" text-anchor="middle">FsBlobStore</text></g>
+<line class="dg-lifeline" x1="770" y1="64" x2="770" y2="600"/>
+<g class="dg-blue"><rect class="dg-box" x="680" y="16" width="180" height="44" rx="8"/><text class="dg-title" x="770" y="42.08" text-anchor="middle">Metadata stack</text></g>
+<g class="dg-grey"><rect class="dg-box" x="15" y="82" width="190" height="48" rx="8"/><text class="dg-sub" x="110" y="102.1" text-anchor="middle">Early checks: bucket, size,</text><text class="dg-sub" x="110" y="117.1" text-anchor="middle">tags, early precondition</text></g>
+<path class="dg-edge" d="M110,168 L330,168" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="220" y="159" text-anchor="middle">put_with_hints(blob_id, body)</text>
+<path class="dg-edge" d="M330,214 L550,214" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="440" y="190" text-anchor="middle">put, after compression</text>
+<text class="dg-elabel" x="440" y="205" text-anchor="middle">and encryption, if any</text>
+<g class="dg-grey"><rect class="dg-box" x="455" y="230" width="190" height="48" rx="8"/><text class="dg-sub" x="550" y="250.1" text-anchor="middle">MD5 + write {id}.tmp</text><text class="dg-sub" x="550" y="265.1" text-anchor="middle">fsync, rename to {id}</text></g>
+<g class="dg-grey"><rect class="dg-box" x="15" y="296" width="190" height="48" rx="8"/><text class="dg-sub" x="110" y="316.1" text-anchor="middle">Verify body digests</text><text class="dg-sub" x="110" y="331.1" text-anchor="middle">mismatch: delete blob, 400</text></g>
+<path class="dg-edge" d="M110,394 L330,394" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="220" y="370" text-anchor="middle">write_sidecar</text>
+<text class="dg-elabel" x="220" y="385" text-anchor="middle">cluster: blob + sidecar fan out</text>
+<path class="dg-edge" d="M110,446 L770,446" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="440" y="437" text-anchor="middle">put_object_tagged_if(record, precondition, tags)</text>
+<path class="dg-edge dg-dashed" d="M770,492 L110,492" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="440" y="483" text-anchor="middle">(old record, version id), or 412 / 404</text>
+<path class="dg-edge" d="M110,574 L330,574" marker-end="url(#putobject-sequence-arrow)"/>
+<text class="dg-elabel" x="220" y="535" text-anchor="middle">refused: delete the new blob</text>
+<text class="dg-elabel" x="220" y="550" text-anchor="middle">accepted: delete the old blob</text>
+<text class="dg-elabel" x="220" y="565" text-anchor="middle">(in the background)</text>
+</svg>

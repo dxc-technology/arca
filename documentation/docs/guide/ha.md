@@ -11,28 +11,9 @@ The reasoning behind the cluster's design (what was decided, why, and which alte
 A client talks to any node through the load balancer. Whichever node receives a
 write fans it out to its peers, so every node ends up holding the full dataset:
 
-```mermaid
-flowchart LR
-    Client(["S3 client"]) -->|"read / write"| LB{{"Load balancer"}}
-    LB --> A
-    subgraph cluster["Arca cluster · every node holds the full dataset"]
-        direction TB
-        B["Node B"]
-        A["Node A<br/>receives the write"]
-        C["Node C"]
-        A -. "replicate" .-> B
-        A -. "replicate" .-> C
-    end
-
-    classDef client fill:#90a4ae33,stroke:#90a4ae,stroke-width:1.5px;
-    classDef lb fill:#42a5f533,stroke:#42a5f5,stroke-width:1.5px;
-    classDef recv fill:#66bb6a33,stroke:#43a047,stroke-width:2.5px;
-    classDef peer fill:#26c6da33,stroke:#26c6da,stroke-width:1.5px;
-    class Client client;
-    class LB lb;
-    class A recv;
-    class B,C peer;
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/ha-overview.svg"
+</div>
 
 The nodes are symmetric: the load balancer can route a request to **any** of
 them, and any node that takes a write replicates it to the others.
@@ -105,16 +86,9 @@ Two policies, set per cluster with `[cluster].mode`:
 
 How a 3-node cluster behaves as nodes are lost (writes need a majority of `2` in `quorum`):
 
-```mermaid
-flowchart LR
-    s3["<b>3 of 3 up</b><br/>🟢 🟢 🟢<br/>Writable<br/>quorum and available"]:::ok
-    s2["<b>2 of 3 up</b> · one lost<br/>🟢 🟢 🔴<br/>Writable<br/>quorum and available"]:::ok
-    s1["<b>1 of 3 up</b> · majority lost<br/>🟢 🔴 🔴<br/>quorum → Read-only (503)<br/>available → Writable"]:::warn
-    s3 ~~~ s2 ~~~ s1
-
-    classDef ok fill:#66bb6a33,stroke:#43a047,stroke-width:2px;
-    classDef warn fill:#ffb30033,stroke:#fb8c00,stroke-width:2px;
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/ha-node-loss.svg"
+</div>
 
 In `quorum` the cluster trades availability for safety at the majority boundary; in `available` it keeps accepting writes the whole way down. Across nodes both modes converge **eventually**: reads are always served locally, reconcile is asynchronous, and conflicts resolve **last-writer-wins (LWW)**. Two copies of the same object version (the same `version_id`, or the single null-version row of a key) are ordered by `last_modified`: a strictly newer copy replaces the whole row. On a `last_modified` tie between *different* content (different ETags), the `blob_id` is a stable tiebreaker, so two nodes that wrote the "same" null-version object at the same wall-clock instant still pick the same winner deterministically, without a coordination protocol.
 

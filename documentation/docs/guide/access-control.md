@@ -6,34 +6,9 @@ Arca implements a role-based access control (RBAC) system inspired by AWS IAM. T
 
 The access control system is built around four entities: **users**, **credentials**, **teams**, and **grants**.
 
-```mermaid
-graph TD
-    CRED1["Credential<br/><small>access key + secret key</small>"]
-    CRED2["Credential<br/><small>access key + secret key</small>"]
-    USER["User<br/><small>alice</small>"]
-    TEAM1["Team<br/><small>backend-devs</small>"]
-    TEAM2["Team<br/><small>ops</small>"]
-    GRANT1["Grant<br/><small>S3FullAccess</small>"]
-    GRANT2["Grant<br/><small>S3ReadOnlyAccess</small>"]
-    GRANT3["Grant<br/><small>AdministratorAccess</small>"]
-
-    CRED1 -->|"authenticates as"| USER
-    CRED2 -->|"authenticates as"| USER
-    USER -->|"direct grant"| GRANT1
-    USER -->|"member of"| TEAM1
-    USER -->|"member of"| TEAM2
-    TEAM1 -->|"team grant"| GRANT2
-    TEAM2 -->|"team grant"| GRANT3
-
-    style USER fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style CRED1 fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style CRED2 fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style TEAM1 fill:#00695c,stroke:#26a69a,stroke-width:2px,color:#fff
-    style TEAM2 fill:#00695c,stroke:#26a69a,stroke-width:2px,color:#fff
-    style GRANT1 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style GRANT2 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style GRANT3 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/identity-model.svg"
+</div>
 
 ### Users
 
@@ -88,33 +63,9 @@ Every S3 operation maps to its AWS action: a bucket configuration has its own pa
 
 Every S3 and Admin API request goes through this authentication flow:
 
-```mermaid
-flowchart TD
-    REQ(["Incoming request"]) --> SIG["Verify SigV4 signature<br/><small>extract access_key_id from Authorization header</small>"]
-    SIG -->|"invalid signature"| DENY1["403 SignatureDoesNotMatch"]
-    SIG -->|"valid"| CRED["Look up credential<br/><small>by access_key_id</small>"]
-    CRED -->|"not found"| DENY2["403 InvalidAccessKeyId"]
-    CRED -->|"inactive"| DENY3["403 AccessDenied"]
-    CRED -->|"active"| USER["Resolve user<br/><small>credential.user_id -> users table</small>"]
-    USER --> ROOT{"Is root user?"}
-    ROOT -->|"yes"| ALLOW(["Allowed<br/><small>root bypasses policy checks</small>"])
-    ROOT -->|"no"| POLICY["Evaluate effective grants<br/><small>direct + team grants</small>"]
-    POLICY -->|"allowed"| ALLOW2(["Allowed"])
-    POLICY -->|"denied / no match"| DENY4["403 AccessDenied"]
-
-    style REQ fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style SIG fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style CRED fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style USER fill:#1565c0,stroke:#42a5f5,stroke-width:2px,color:#fff
-    style ROOT fill:#ef6c00,stroke:#ff9800,stroke-width:2px,color:#fff
-    style POLICY fill:#00695c,stroke:#26a69a,stroke-width:2px,color:#fff
-    style DENY1 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style DENY2 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style DENY3 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style DENY4 fill:#c62828,stroke:#ef5350,stroke-width:2px,color:#fff
-    style ALLOW fill:#2e7d32,stroke:#4caf50,stroke-width:2px,color:#fff
-    style ALLOW2 fill:#2e7d32,stroke:#4caf50,stroke-width:2px,color:#fff
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/auth-flow.svg"
+</div>
 
 The SigV4 signature is verified against the credential's secret key. If valid, the credential resolves to a user, and the user's effective permissions determine whether the request is allowed.
 
@@ -125,31 +76,9 @@ A user's **effective grants** are the union of:
 1. **Direct grants** attached to the user via `user_grants`
 2. **Team grants** from all teams the user belongs to, via `team_members` + `team_grants`
 
-```mermaid
-flowchart LR
-    subgraph DIRECT["Direct grants"]
-        G1["S3FullAccess"]
-    end
-
-    subgraph TEAM_A["Team: backend-devs"]
-        G2["S3ReadOnlyAccess"]
-    end
-
-    subgraph TEAM_B["Team: ops"]
-        G3["AdministratorAccess"]
-    end
-
-    DIRECT --> UNION
-    TEAM_A --> UNION
-    TEAM_B --> UNION
-    UNION["Union of all policies"] --> EVAL["Policy evaluation"]
-
-    style G1 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style G2 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style G3 fill:#bf360c,stroke:#ff7043,stroke-width:2px,color:#fff
-    style UNION fill:#4527a0,stroke:#7e57c2,stroke-width:2px,color:#fff
-    style EVAL fill:#2e7d32,stroke:#4caf50,stroke-width:2px,color:#fff
-```
+<div class="arca-figure">
+--8<-- "assets/diagrams/effective-grants.svg"
+</div>
 
 Policy evaluation follows the standard IAM logic:
 

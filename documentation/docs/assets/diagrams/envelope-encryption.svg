@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 750 290" style="max-width:660px" role="img" aria-labelledby="envelope-encryption-title envelope-encryption-desc">
+<title id="envelope-encryption-title">Envelope encryption</title>
+<desc id="envelope-encryption-desc">A random 32-byte DEK per object encrypts the object data in 64 KiB chunks with AES-256-GCM. The master key (KEK) from config.toml wraps the DEK, and the wrapped DEK is stored in the object's .meta sidecar.</desc>
+<defs><marker id="envelope-encryption-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="envelope-encryption-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-violet"><rect class="dg-box" x="20" y="28" width="200" height="56" rx="8"/><text class="dg-title" x="120" y="52.58" text-anchor="middle">Master key (KEK)</text><text class="dg-sub" x="120" y="68.1" text-anchor="middle">from config.toml</text></g>
+<g class="dg-grey"><rect class="dg-box" x="280" y="34" width="180" height="44" rx="22"/><text class="dg-title" x="370" y="60.08" text-anchor="middle">AES-256-GCM wrap</text></g>
+<g class="dg-teal"><rect class="dg-box" x="520" y="28" width="210" height="56" rx="8"/><text class="dg-title" x="625" y="52.58" text-anchor="middle">Wrapped DEK</text><text class="dg-sub" x="625" y="68.1" text-anchor="middle">stored in the .meta sidecar</text></g>
+<g class="dg-blue"><rect class="dg-box" x="280" y="117" width="180" height="56" rx="8"/><text class="dg-title" x="370" y="141.58" text-anchor="middle">Per-object DEK</text><text class="dg-sub" x="370" y="157.1" text-anchor="middle">random 32 bytes</text></g>
+<g class="dg-grey"><rect class="dg-box" x="20" y="206" width="200" height="56" rx="8"/><text class="dg-title" x="120" y="230.58" text-anchor="middle">Object data</text><text class="dg-sub" x="120" y="246.1" text-anchor="middle">plaintext stream</text></g>
+<g class="dg-grey"><rect class="dg-box" x="280" y="212" width="180" height="44" rx="22"/><text class="dg-title" x="370" y="238.08" text-anchor="middle">AES-256-GCM encrypt</text></g>
+<g class="dg-orange"><rect class="dg-box" x="520" y="206" width="210" height="56" rx="8"/><text class="dg-title" x="625" y="230.58" text-anchor="middle">Encrypted object data</text><text class="dg-sub" x="625" y="246.1" text-anchor="middle">64 KiB chunks</text></g>
+<path class="dg-edge" d="M220,56 L280,56" marker-end="url(#envelope-encryption-arrow)"/>
+<path class="dg-edge" d="M460,56 L520,56" marker-end="url(#envelope-encryption-arrow)"/>
+<path class="dg-edge" d="M370,117 L370,78" marker-end="url(#envelope-encryption-arrow)"/>
+<path class="dg-edge" d="M370,173 L370,212" marker-end="url(#envelope-encryption-arrow)"/>
+<path class="dg-edge" d="M220,234 L280,234" marker-end="url(#envelope-encryption-arrow)"/>
+<path class="dg-edge" d="M460,234 L520,234" marker-end="url(#envelope-encryption-arrow)"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 860 330" style="max-width:760px" role="img" aria-labelledby="system-overview-title system-overview-desc">
+<title id="system-overview-title">Arca system overview</title>
+<desc id="system-overview-desc">S3 clients and the web console call an Arca node, which stores metadata in SQLite or PostgreSQL and object bytes on the filesystem, and talks to peer nodes when clustered.</desc>
+<defs><marker id="system-overview-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="system-overview-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-grey"><rect class="dg-box" x="20" y="30" width="210" height="60" rx="8"/><text class="dg-title" x="125" y="56.58" text-anchor="middle">S3 clients</text><text class="dg-sub" x="125" y="72.1" text-anchor="middle">aws-cli · boto3 · mc · rclone</text></g>
+<g class="dg-violet"><rect class="dg-box" x="20" y="130" width="210" height="60" rx="8"/><text class="dg-title" x="125" y="156.58" text-anchor="middle">Web console</text><text class="dg-sub" x="125" y="172.1" text-anchor="middle">direct or proxy mode</text></g>
+<g class="dg-blue"><rect class="dg-box" x="330" y="30" width="180" height="160" rx="8"/><text class="dg-title" x="420" y="99.08" text-anchor="middle">Arca node</text><text class="dg-sub" x="420" y="114.6" text-anchor="middle">S3 API · Admin API</text><text class="dg-sub" x="420" y="129.6" text-anchor="middle">one port</text></g>
+<g class="dg-orange"><rect class="dg-box" x="620" y="30" width="220" height="60" rx="8"/><text class="dg-title" x="730" y="56.58" text-anchor="middle">Metadata backend</text><text class="dg-sub" x="730" y="72.1" text-anchor="middle">SQLite or PostgreSQL</text></g>
+<g class="dg-teal"><rect class="dg-box" x="620" y="130" width="220" height="60" rx="8"/><text class="dg-title" x="730" y="156.58" text-anchor="middle">Filesystem</text><text class="dg-sub" x="730" y="172.1" text-anchor="middle">UUID blobs + .meta sidecars</text></g>
+<g class="dg-blue"><rect class="dg-box dg-dashed" x="330" y="262" width="180" height="50" rx="8"/><text class="dg-title" x="420" y="283.58" text-anchor="middle">Peer nodes</text><text class="dg-sub" x="420" y="299.1" text-anchor="middle">HA cluster only</text></g>
+<path class="dg-edge" d="M230,60 L330,60" marker-end="url(#system-overview-arrow)"/>
+<text class="dg-elabel" x="280" y="52" text-anchor="middle">S3 API</text>
+<path class="dg-edge" d="M230,160 L330,160" marker-end="url(#system-overview-arrow)"/>
+<text class="dg-elabel" x="280" y="152" text-anchor="middle">S3 + Admin API</text>
+<path class="dg-edge" d="M510,60 L620,60" marker-end="url(#system-overview-arrow)"/>
+<path class="dg-edge" d="M510,160 L620,160" marker-end="url(#system-overview-arrow)"/>
+<path class="dg-edge" d="M420,190 L420,262" marker-end="url(#system-overview-arrow)" marker-start="url(#system-overview-arrow-start)"/>
+<text class="dg-elabel" x="432" y="230" text-anchor="start">/cluster/v1/*</text>
+</svg>

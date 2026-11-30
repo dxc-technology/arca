@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 780 176" style="max-width:700px" role="img" aria-labelledby="ha-node-loss-title ha-node-loss-desc">
+<title id="ha-node-loss-title">A 3-node cluster losing nodes</title>
+<desc id="ha-node-loss-desc">With 3 of 3 or 2 of 3 nodes up the cluster is writable in both modes. With 1 of 3 up, quorum mode turns read-only (503) while available mode stays writable.</desc>
+<g class="dg-green"><rect class="dg-box" x="10" y="10" width="240" height="156" rx="10"/></g>
+<text class="dg-title" x="130" y="38" text-anchor="middle">3 of 3 up</text>
+<text class="dg-sub" x="130" y="56" text-anchor="middle"> </text>
+<circle class="dg-dot dg-green" cx="100" cy="84" r="9"/>
+<circle class="dg-dot dg-green" cx="130" cy="84" r="9"/>
+<circle class="dg-dot dg-green" cx="160" cy="84" r="9"/>
+<text class="dg-title" x="130" y="126" text-anchor="middle">Writable</text>
+<text class="dg-sub" x="130" y="146" text-anchor="middle">in quorum and available</text>
+<g class="dg-green"><rect class="dg-box" x="270" y="10" width="240" height="156" rx="10"/></g>
+<text class="dg-title" x="390" y="38" text-anchor="middle">2 of 3 up</text>
+<text class="dg-sub" x="390" y="56" text-anchor="middle">one node lost</text>
+<circle class="dg-dot dg-green" cx="360" cy="84" r="9"/>
+<circle class="dg-dot dg-green" cx="390" cy="84" r="9"/>
+<circle class="dg-dot dg-red" cx="420" cy="84" r="9"/>
+<text class="dg-title" x="390" y="126" text-anchor="middle">Writable</text>
+<text class="dg-sub" x="390" y="146" text-anchor="middle">in quorum and available</text>
+<g class="dg-amber"><rect class="dg-box" x="530" y="10" width="240" height="156" rx="10"/></g>
+<text class="dg-title" x="650" y="38" text-anchor="middle">1 of 3 up</text>
+<text class="dg-sub" x="650" y="56" text-anchor="middle">majority lost</text>
+<circle class="dg-dot dg-green" cx="620" cy="84" r="9"/>
+<circle class="dg-dot dg-red" cx="650" cy="84" r="9"/>
+<circle class="dg-dot dg-red" cx="680" cy="84" r="9"/>
+<text class="dg-sub-strong" x="650" y="126" text-anchor="middle">quorum: read-only (503)</text>
+<text class="dg-sub" x="650" y="146" text-anchor="middle">available: writable</text>
+</svg>

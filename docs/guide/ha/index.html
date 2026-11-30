@@ -2090,26 +2090,29 @@
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <p>A client talks to any node through the load balancer. Whichever node receives a
 write fans it out to its peers, so every node ends up holding the full dataset:</p>
-<pre class="mermaid"><code>flowchart LR
-    Client(["S3 client"]) --&gt;|"read / write"| LB{{"Load balancer"}}
-    LB --&gt; A
-    subgraph cluster["Arca cluster · every node holds the full dataset"]
-        direction TB
-        B["Node B"]
-        A["Node A&lt;br/&gt;receives the write"]
-        C["Node C"]
-        A -. "replicate" .-&gt; B
-        A -. "replicate" .-&gt; C
-    end
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 820 290" style="max-width:720px" role="img" aria-labelledby="ha-overview-title ha-overview-desc">
+<title id="ha-overview-title">How a write reaches every node</title>
+<desc id="ha-overview-desc">An S3 client writes through the load balancer to one node, which replicates the write to the other two nodes: every node holds the full dataset.</desc>
+<defs><marker id="ha-overview-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M0,1 L9,5 L0,9 z"/></marker><marker id="ha-overview-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-arrow" d="M10,1 L1,5 L10,9 z"/></marker></defs>
+<g class="dg-grey"><rect class="dg-box" x="10" y="123" width="110" height="44" rx="22"/><text class="dg-title" x="65" y="149.08" text-anchor="middle">S3 client</text></g>
+<g class="dg-blue"><rect class="dg-box" x="210" y="119" width="140" height="52" rx="8"/><text class="dg-title" x="280" y="149.08" text-anchor="middle">Load balancer</text></g>
+<rect class="dg-panel" x="390" y="14" width="420" height="262" rx="12"/>
+<text class="dg-panel-label" x="406" y="36" text-anchor="start">Arca cluster · every node holds the full dataset</text>
+<g class="dg-green"><rect class="dg-box" x="420" y="119" width="170" height="52" rx="8"/><text class="dg-title" x="505" y="141.58" text-anchor="middle">Node A</text><text class="dg-sub" x="505" y="157.1" text-anchor="middle">receives the write</text></g>
+<g class="dg-teal"><rect class="dg-box" x="650" y="56" width="140" height="52" rx="8"/><text class="dg-title" x="720" y="86.08" text-anchor="middle">Node B</text></g>
+<g class="dg-teal"><rect class="dg-box" x="650" y="200" width="140" height="52" rx="8"/><text class="dg-title" x="720" y="230.08" text-anchor="middle">Node C</text></g>
+<path class="dg-edge" d="M120,145 L210,145" marker-end="url(#ha-overview-arrow)"/>
+<text class="dg-elabel" x="165" y="137" text-anchor="middle">read / write</text>
+<path class="dg-edge" d="M350,145 L420,145" marker-end="url(#ha-overview-arrow)"/>
+<path class="dg-edge dg-dashed" d="M590,135 L612,135 Q620,135 620,127 L620,90 Q620,82 628,82 L650,82" marker-end="url(#ha-overview-arrow)"/>
+<path class="dg-edge dg-dashed" d="M590,155 L612,155 Q620,155 620,163 L620,218 Q620,226 628,226 L650,226" marker-end="url(#ha-overview-arrow)"/>
+<text class="dg-elabel" x="628" y="124" text-anchor="start">replicate</text>
+<text class="dg-elabel" x="628" y="176" text-anchor="start">replicate</text>
+</svg>
 
-    classDef client fill:#90a4ae33,stroke:#90a4ae,stroke-width:1.5px;
-    classDef lb fill:#42a5f533,stroke:#42a5f5,stroke-width:1.5px;
-    classDef recv fill:#66bb6a33,stroke:#43a047,stroke-width:2.5px;
-    classDef peer fill:#26c6da33,stroke:#26c6da,stroke-width:1.5px;
-    class Client client;
-    class LB lb;
-    class A recv;
-    class B,C peer;</code></pre>
+</div>
+
 <p>The nodes are symmetric: the load balancer can route a request to <strong>any</strong> of
 them, and any node that takes a write replicates it to the others.</p>
 <h3 id="symmetry-and-identity">Symmetry and identity<a class="headerlink" href="#symmetry-and-identity" title="Permanent link">&para;</a></h3>
@@ -2192,14 +2195,38 @@ them, and any node that takes a write replicates it to the others.</p>
 <p>When a write fails the quorum (<code>503</code>), the copy already written on the serving node is <strong>not rolled back</strong> — as in any quorum system without distributed transactions, the error means <em>"not acknowledged as replicated"</em>, not <em>"undone"</em>. Anti-entropy will propagate that local copy to the peers (it survives), or a client retry simply overwrites it. What the quorum guarantees is the converse: every object write acknowledged with <code>200 OK</code> is durable on a majority of nodes at that moment (the ACK-counted writes listed above; other mutations only pass the write gate).</p>
 </div>
 <p>How a 3-node cluster behaves as nodes are lost (writes need a majority of <code>2</code> in <code>quorum</code>):</p>
-<pre class="mermaid"><code>flowchart LR
-    s3["&lt;b&gt;3 of 3 up&lt;/b&gt;&lt;br/&gt;🟢 🟢 🟢&lt;br/&gt;Writable&lt;br/&gt;quorum and available"]:::ok
-    s2["&lt;b&gt;2 of 3 up&lt;/b&gt; · one lost&lt;br/&gt;🟢 🟢 🔴&lt;br/&gt;Writable&lt;br/&gt;quorum and available"]:::ok
-    s1["&lt;b&gt;1 of 3 up&lt;/b&gt; · majority lost&lt;br/&gt;🟢 🔴 🔴&lt;br/&gt;quorum → Read-only (503)&lt;br/&gt;available → Writable"]:::warn
-    s3 ~~~ s2 ~~~ s1
+<div class="arca-figure">
+<svg xmlns="http://www.w3.org/2000/svg" class="arca-diagram" viewBox="0 0 780 176" style="max-width:700px" role="img" aria-labelledby="ha-node-loss-title ha-node-loss-desc">
+<title id="ha-node-loss-title">A 3-node cluster losing nodes</title>
+<desc id="ha-node-loss-desc">With 3 of 3 or 2 of 3 nodes up the cluster is writable in both modes. With 1 of 3 up, quorum mode turns read-only (503) while available mode stays writable.</desc>
+<g class="dg-green"><rect class="dg-box" x="10" y="10" width="240" height="156" rx="10"/></g>
+<text class="dg-title" x="130" y="38" text-anchor="middle">3 of 3 up</text>
+<text class="dg-sub" x="130" y="56" text-anchor="middle"> </text>
+<circle class="dg-dot dg-green" cx="100" cy="84" r="9"/>
+<circle class="dg-dot dg-green" cx="130" cy="84" r="9"/>
+<circle class="dg-dot dg-green" cx="160" cy="84" r="9"/>
+<text class="dg-title" x="130" y="126" text-anchor="middle">Writable</text>
+<text class="dg-sub" x="130" y="146" text-anchor="middle">in quorum and available</text>
+<g class="dg-green"><rect class="dg-box" x="270" y="10" width="240" height="156" rx="10"/></g>
+<text class="dg-title" x="390" y="38" text-anchor="middle">2 of 3 up</text>
+<text class="dg-sub" x="390" y="56" text-anchor="middle">one node lost</text>
+<circle class="dg-dot dg-green" cx="360" cy="84" r="9"/>
+<circle class="dg-dot dg-green" cx="390" cy="84" r="9"/>
+<circle class="dg-dot dg-red" cx="420" cy="84" r="9"/>
+<text class="dg-title" x="390" y="126" text-anchor="middle">Writable</text>
+<text class="dg-sub" x="390" y="146" text-anchor="middle">in quorum and available</text>
+<g class="dg-amber"><rect class="dg-box" x="530" y="10" width="240" height="156" rx="10"/></g>
+<text class="dg-title" x="650" y="38" text-anchor="middle">1 of 3 up</text>
+<text class="dg-sub" x="650" y="56" text-anchor="middle">majority lost</text>
+<circle class="dg-dot dg-green" cx="620" cy="84" r="9"/>
+<circle class="dg-dot dg-red" cx="650" cy="84" r="9"/>
+<circle class="dg-dot dg-red" cx="680" cy="84" r="9"/>
+<text class="dg-sub-strong" x="650" y="126" text-anchor="middle">quorum: read-only (503)</text>
+<text class="dg-sub" x="650" y="146" text-anchor="middle">available: writable</text>
+</svg>
 
-    classDef ok fill:#66bb6a33,stroke:#43a047,stroke-width:2px;
-    classDef warn fill:#ffb30033,stroke:#fb8c00,stroke-width:2px;</code></pre>
+</div>
+
 <p>In <code>quorum</code> the cluster trades availability for safety at the majority boundary; in <code>available</code> it keeps accepting writes the whole way down. Across nodes both modes converge <strong>eventually</strong>: reads are always served locally, reconcile is asynchronous, and conflicts resolve <strong>last-writer-wins (LWW)</strong>. Two copies of the same object version (the same <code>version_id</code>, or the single null-version row of a key) are ordered by <code>last_modified</code>: a strictly newer copy replaces the whole row. On a <code>last_modified</code> tie between <em>different</em> content (different ETags), the <code>blob_id</code> is a stable tiebreaker, so two nodes that wrote the "same" null-version object at the same wall-clock instant still pick the same winner deterministically, without a coordination protocol.</p>
 <p>Two in-place mutations change a row <em>without</em> bumping <code>last_modified</code>: Object Lock changes (retention, legal hold; matching S3) and the copy-on-write re-encryption of the <a href="../maintenance/">maintenance jobs</a>. On a tie between copies of the same content, the row therefore carries two independent registers, merged separately:</p>
 <ul>
