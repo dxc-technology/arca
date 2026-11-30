@@ -42,6 +42,7 @@ No output and exit code 0 means valid.
 - Move all `[Unreleased]` entries into a new `[X.Y.Z] — YYYY-MM-DD` section
 - Clear the `[Unreleased]` section (keep the heading)
 - Update comparison links at the bottom of the file: add `[X.Y.Z]` link, update `[Unreleased]` to compare against the new tag
+- **Show the new `[X.Y.Z]` entry to the maintainer and wait for explicit approval before committing.** The tag freezes it, and the GitHub release notes are derived from it as tagged (step 12): a correction after the tag means editing a published release.
 
 ### 6. Update README.md
 
@@ -170,6 +171,11 @@ bin/release vX.Y.Z --yes        # publishes without asking, after an approved dr
 
 `--yes` does not open the preview again: the notes come from the tag and the
 binaries from its run, so it would be identical to the one already approved.
+
+**The dry run needs the maintainer's explicit approval before anything is
+published.** Show the generated notes and the asset list, then wait for an
+explicit yes: having run the dry run, or having been asked to "release", is
+not that approval. Publish (`--yes`) only after it.
 
 The notes are never written by hand. `bin/release` (logic in
 `bin/lib/release.sh`, unit-tested by `bin/test scripts`) derives them from the
