@@ -1,4 +1,4 @@
-import { api } from '../api.js?v=write-errors-1';
+import { api } from '../api.js?v=console-proxy-1';
 import { formatBytes, formatUptime, ringColors, icons } from '../app.js';
 
 // ==================== DASHBOARD VIEW ====================
@@ -143,7 +143,10 @@ export function dashboardView() {
         return { ...c, nodes };
       }
       let host;
-      try { host = new URL(sessionStorage.getItem('arca_endpoint') || window.location.origin).host; }
+      // In proxy mode the endpoint is the console's own origin; the node is
+      // the internal upstream the requests are signed for.
+      const nodeUrl = sessionStorage.getItem('arca_sign_endpoint') || sessionStorage.getItem('arca_endpoint');
+      try { host = new URL(nodeUrl || window.location.origin).host; }
       catch { host = window.location.host; }
       return {
         ...c,
@@ -199,13 +202,14 @@ export function dashboardView() {
         ? this.cluster.disk_available_bytes : this.stats.disk_available_bytes;
     },
 
-    /// How the browser reaches Arca: 'tls' when Arca terminates TLS itself,
-    /// 'proxy' when the endpoint is https:// but Arca listens on plain HTTP
-    /// (TLS terminated by a reverse proxy in front of it), else 'http'.
+    /// How the browser reaches Arca: 'http' when the browser's endpoint is
+    /// plain HTTP, 'tls' when it is https:// and Arca terminates TLS itself,
+    /// 'proxy' when it is https:// but Arca listens on plain HTTP (TLS
+    /// terminated by a reverse proxy, or by the console in proxy mode).
     transport() {
-      if (this.info.tls_enabled) return 'tls';
       const endpoint = sessionStorage.getItem('arca_endpoint') || '';
-      return endpoint.toLowerCase().startsWith('https://') ? 'proxy' : 'http';
+      if (!endpoint.toLowerCase().startsWith('https://')) return 'http';
+      return this.info.tls_enabled ? 'tls' : 'proxy';
     },
 
     /// Compact "Ns/Nm/Nh/Nd ago" for a node's last health contact.

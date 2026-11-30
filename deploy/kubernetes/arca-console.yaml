@@ -4,14 +4,23 @@
 # Replace NAMESPACE placeholders or apply with:
 #   kubectl apply -f arca-console.yaml -n <your-namespace>
 #
+# Proxy mode: the console's nginx forwards /arca-api/ to the Arca Service, so
+# only the console needs an Ingress and Arca can stay a ClusterIP Service.
+# See "Connection modes" in the console guide.
+#
 # Prerequisites:
-#   - Arca server reachable from the cluster (set ARCA_ENDPOINT below)
+#   - Arca running in the cluster behind a Service (ARCA_UPSTREAM below)
 #   - The published ghcr.io/dxc-technology/arca-console image (public, multi-arch;
 #     no image pull secret needed), or
 #     your own build of console/Dockerfile pushed to your registry
 #
 # Customization:
-#   - Adjust ARCA_ENDPOINT to point to your Arca server (internal service or external URL)
+#   - Adjust ARCA_UPSTREAM to your Arca Service. For an https:// upstream, mount
+#     the CA that issued Arca's certificate and set ARCA_UPSTREAM_CA to it
+#   - Behind an Ingress controller, set ARCA_REAL_IP_FROM to its pod CIDR so
+#     Arca's audit log records the real client address
+#   - Direct mode instead (the browser calls Arca itself, which must then be
+#     exposed): replace ARCA_UPSTREAM with ARCA_ENDPOINT set to Arca's public URL
 #   - The image is pinned to the release tag (X.Y.Z) of the Arca server it fronts;
 #     bump it together with the server at every release
 #   - For TLS on the console itself, mount certs and use nginx-tls.conf (see console docs)
@@ -93,8 +102,12 @@ spec:
               containerPort: 8080
               protocol: TCP
           env:
-            - name: ARCA_ENDPOINT
-              value: "http://arca:9000"  # <-- adjust to your Arca service URL
+            - name: ARCA_UPSTREAM
+              value: "http://arca:9000"  # <-- your Arca Service, http(s)://host[:port]
+            # - name: ARCA_UPSTREAM_CA
+            #   value: "/etc/arca-ca/ca.crt"
+            # - name: ARCA_REAL_IP_FROM
+            #   value: "10.0.0.0/8"
           # Every path nginx or the entrypoint writes to (console/Dockerfile,
           # the Alpine nginx package defaults): pid file in /tmp, temp dirs under
           # /var/lib/nginx/tmp, /var/cache/nginx, /run/nginx, logs in /var/log/nginx.
@@ -179,8 +192,10 @@ metadata:
     app.kubernetes.io/component: console
     app.kubernetes.io/part-of: arca
   annotations:
-    # Uncomment and adjust for your ingress controller:
+    # Uploads go through the console in proxy mode: lift the ingress body
+    # limit (Arca enforces its own). Adjust for your ingress controller:
     # nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    # nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
     # cert-manager.io/cluster-issuer: "letsencrypt-prod"
 spec:
   # ingressClassName: nginx           # <-- uncomment and set your ingress class
@@ -200,3 +215,26 @@ spec:
   #   - hosts:
   #       - console.example.com
   #     secretName: arca-console-tls
+
+# Optional: let only the console (and your S3 clients) reach Arca. Requires a
+# CNI that enforces NetworkPolicy. Adjust the Arca pod labels to your
+# deployment and add a `from` entry per in-cluster S3 client.
+# ---
+# apiVersion: networking.k8s.io/v1
+# kind: NetworkPolicy
+# metadata:
+#   name: arca-ingress
+#   namespace: NAMESPACE
+# spec:
+#   podSelector:
+#     matchLabels:
+#       app.kubernetes.io/name: arca
+#   policyTypes: ["Ingress"]
+#   ingress:
+#     - from:
+#         - podSelector:
+#             matchLabels:
+#               app.kubernetes.io/name: arca-console
+#       ports:
+#         - port: 9000
+#           protocol: TCP

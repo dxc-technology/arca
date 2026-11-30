@@ -2,21 +2,21 @@
  * Contains AI-generated code: see the NOTICE file at the repository root.
  * https://github.com/dxc-technology/arca/blob/main/NOTICE
  */
-import { api } from './api.js?v=write-errors-1';
+import { api } from './api.js?v=console-proxy-1';
 import { topicFor } from './help.js';
-import { dashboardView } from './views/dashboard.js?v=live-topology-5';
-import { bucketsView, bucketSettingsView } from './views/buckets.js';
-import { bucketDetailView } from './views/bucket-detail.js?v=write-errors-1';
-import { credentialsView } from './views/credentials.js';
-import { usersView, userDetailView } from './views/users.js?v=write-errors-1';
-import { teamsView, teamDetailView } from './views/teams.js?v=write-errors-1';
-import { grantsView, grantDetailView } from './views/grants.js?v=granular-actions-1';
-import { settingsView } from './views/settings.js';
-import { auditView } from './views/audit.js?v=node-views-2';
-import { monitoringView } from './views/monitoring.js?v=node-views-2';
-import { notificationsView, bucketNotificationEditor } from './views/notifications.js?v=write-errors-1';
-import { replicationView, bucketReplicationEditor, replicationCredentials } from './views/replication.js?v=write-errors-1';
-import { maintenanceView } from './views/maintenance.js?v=maint-fix-2';
+import { dashboardView } from './views/dashboard.js?v=console-proxy-1';
+import { bucketsView, bucketSettingsView } from './views/buckets.js?v=console-proxy-1';
+import { bucketDetailView } from './views/bucket-detail.js?v=console-proxy-1';
+import { credentialsView } from './views/credentials.js?v=console-proxy-1';
+import { usersView, userDetailView } from './views/users.js?v=console-proxy-1';
+import { teamsView, teamDetailView } from './views/teams.js?v=console-proxy-1';
+import { grantsView, grantDetailView } from './views/grants.js?v=console-proxy-1';
+import { settingsView } from './views/settings.js?v=console-proxy-1';
+import { auditView } from './views/audit.js?v=console-proxy-1';
+import { monitoringView } from './views/monitoring.js?v=console-proxy-1';
+import { notificationsView, bucketNotificationEditor } from './views/notifications.js?v=console-proxy-1';
+import { replicationView, bucketReplicationEditor, replicationCredentials } from './views/replication.js?v=console-proxy-1';
+import { maintenanceView } from './views/maintenance.js?v=console-proxy-1';
 
 // ==================== SHARED SVG ICONS ====================
 // Centralized SVG strings for consistent use across views.
@@ -51,6 +51,10 @@ export function formatUptime(seconds) {
 }
 
 // ==================== MAIN APP ====================
+// Path under which the console's nginx forwards API calls to Arca in proxy
+// mode; must match the location written by console/arca-proxy-conf.sh.
+const PROXY_PREFIX = '/arca-api';
+
 // Derive a default Arca endpoint from the console URL (same host, port 9000)
 function guessArcaEndpoint() {
   const loc = window.location;
@@ -62,7 +66,11 @@ function guessArcaEndpoint() {
 export function app() {
   // Pre-compute injected endpoint before Alpine wraps the data
   const cfg = window.__ARCA_CONFIG__;
-  const hasEndpoint = cfg && cfg.endpoint && !cfg.endpoint.startsWith('ARCA_INJECT_') && cfg.endpoint.trim() !== '';
+  const injected = (v) => !!v && !v.startsWith('ARCA_INJECT_') && v.trim() !== '';
+  // Proxy mode: the console's own nginx forwards PROXY_PREFIX to Arca.
+  const upstream = cfg && injected(cfg.upstream) ? cfg.upstream : '';
+  const hasEndpoint = !!upstream || (cfg && injected(cfg.endpoint));
+  const fixedEndpoint = upstream ? window.location.origin + PROXY_PREFIX : (hasEndpoint ? cfg.endpoint : '');
   const hasSession = !!sessionStorage.getItem('arca_access_key');
 
   return {
@@ -78,7 +86,7 @@ export function app() {
     toastTimeout: null,
 
     // Login
-    loginForm: { endpoint: hasEndpoint ? cfg.endpoint : guessArcaEndpoint(), accessKey: '', secretKey: '' },
+    loginForm: { endpoint: hasEndpoint ? fixedEndpoint : guessArcaEndpoint(), accessKey: '', secretKey: '' },
     loginLoading: false,
     loginError: '',
     showEndpointField: !hasEndpoint,
@@ -157,6 +165,8 @@ export function app() {
         if (!this.loginForm.accessKey || !this.loginForm.secretKey) { this.loginError = 'Credentials are required'; this.loginLoading = false; return; }
 
         sessionStorage.setItem('arca_endpoint', endpoint);
+        if (upstream) sessionStorage.setItem('arca_sign_endpoint', upstream);
+        else sessionStorage.removeItem('arca_sign_endpoint');
         sessionStorage.setItem('arca_access_key', this.loginForm.accessKey);
         sessionStorage.setItem('arca_secret_key', this.loginForm.secretKey);
 

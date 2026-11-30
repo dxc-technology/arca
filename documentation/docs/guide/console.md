@@ -78,7 +78,7 @@ Because signing happens in the browser, the console must be served from a secure
 !!! tip
     Drop the `-d` flag to run in the foreground and see container logs in real time. Press ++ctrl+c++ to stop, or run `bin/console stop` (`docker stop arca-console` for the plain Docker run).
 
-The `ARCA_ENDPOINT` environment variable controls which Arca server the console connects to. In the default Docker Compose setup, it's set to `http://localhost:9000` so the browser (running on the host) can reach Arca directly. With `docker run`, pass it with `-e ARCA_ENDPOINT=...`. The container listens on 8080 (HTTP) and 8443 (HTTPS), mapped to host ports 9080 and 9443 by Compose. With TLS, the endpoint is not preset: enter it at the login screen.
+The `ARCA_ENDPOINT` environment variable controls which Arca server the console connects to (direct mode; for proxy mode, where only the console is exposed, see [Connection modes](#connection-modes)). In the default Docker Compose setup, it's set to `http://localhost:9000` so the browser (running on the host) can reach Arca directly. With `docker run`, pass it with `-e ARCA_ENDPOINT=...`. The container listens on 8080 (HTTP) and 8443 (HTTPS), mapped to host ports 9080 and 9443 by Compose. With TLS, the endpoint is not preset: enter it at the login screen.
 
 ## Login
 
@@ -655,15 +655,34 @@ The Settings view is available to **admin credentials only**. It manages instanc
 
 ## Custom Deployment
 
+### Connection modes
+
+The console signs every request in the browser; what changes between the two modes is where the browser sends it.
+
+| | Direct mode (default) | Proxy mode |
+|---|---|---|
+| Selected by | `ARCA_ENDPOINT`, or nothing (endpoint entered at login) | `ARCA_UPSTREAM` |
+| The browser calls | Arca, at the endpoint URL | the console itself, under `/arca-api/` |
+| Arca must be reachable from | every console user's browser | the console container only |
+| Login screen | endpoint field, unless `ARCA_ENDPOINT` presets it | no endpoint field |
+| Share links point at | the Arca endpoint | the console, under `/arca-api/` |
+
+Use **direct mode** when Arca is already exposed to its S3 clients (a host running Arca next to other services, a public S3 endpoint), when one console must reach several Arca servers (the login field), or when the console's static files are hosted elsewhere. Use **proxy mode** when only the console should be exposed, for example on Kubernetes with an Ingress on the console and Arca behind a `ClusterIP` Service.
+
+Setting both variables is an error: the container refuses to start.
+
 ### Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ARCA_ENDPOINT` | *(none)* | Arca server URL. When set, pre-fills and hides the endpoint field on the login screen. |
+| `ARCA_ENDPOINT` | *(none)* | Direct mode: the Arca URL the browser calls. Pre-fills and hides the endpoint field on the login screen. |
+| `ARCA_UPSTREAM` | *(none)* | Proxy mode: Arca's internal URL, `http(s)://host[:port]`, no path. |
+| `ARCA_UPSTREAM_CA` | system CA bundle | Proxy mode with an `https://` upstream: the CA file that verifies Arca's certificate. |
+| `ARCA_REAL_IP_FROM` | *(none)* | Proxy mode behind another proxy (an Ingress controller): its addresses or CIDRs, separated by commas or spaces. Their `X-Forwarded-For` is then trusted for the client address. |
 
-### Separate Network
+### Separate Network (direct mode)
 
-The console can run on a different host or network from Arca. The browser (not the console container) makes API requests to Arca, so the **browser** must be able to reach the Arca endpoint URL.
+The console can run on a different host or network from Arca. In direct mode the browser (not the console container) makes API requests to Arca, so the **browser** must be able to reach the Arca endpoint URL.
 
 ```yaml
 services:
@@ -675,6 +694,46 @@ services:
       - ARCA_ENDPOINT=https://s3.example.com
 ```
 
+### Proxy Mode
+
+The console's nginx forwards `/arca-api/` to `ARCA_UPSTREAM`, so Arca can stay on an internal network:
+
+```yaml
+services:
+  arca:
+    image: ghcr.io/dxc-technology/arca:latest
+    # no ports: reachable only on the compose network
+  console:
+    image: ghcr.io/dxc-technology/arca-console:latest
+    ports:
+      - "9080:8080"
+    environment:
+      - ARCA_UPSTREAM=http://arca:9000
+```
+
+To try it with the development stack, add `--proxy` to `bin/console start`.
+
+**How signing works.** SigV4 covers the `Host` header and the exact path. The browser sends `https://console.example.com/arca-api/bucket/key`, but signs it as if it were talking to `http://arca:9000/bucket/key`. nginx removes the prefix, forwards the raw path unchanged (never the decoded one, which would alter keys such as `a%2Fb` or `x+y`) and sends `Host: arca:9000`. What Arca receives is exactly what was signed. The public host name of the console plays no part, so it does not interact with `[server] domain`.
+
+**Encryption between the console and Arca.** Public TLS terminates at the console (port 8443 with mounted certificates) or at the Ingress in front of it. For the internal hop:
+
+- `ARCA_UPSTREAM=http://...` sends object data and signed requests in clear on the internal network. The secret key itself never travels (SigV4 sends signatures only), but a signed request can be replayed for a few minutes by anyone who captures it. Use it only on a network you trust, and restrict who can reach Arca (see the NetworkPolicy example in `deploy/kubernetes/arca-console.yaml`).
+- `ARCA_UPSTREAM=https://...` verifies Arca's certificate, always: against `ARCA_UPSTREAM_CA` if set, else the system CAs. The certificate must be valid for the host name in `ARCA_UPSTREAM` (e.g. `arca`): the local CA (`arca tls ensure --sans arca,...`) or cert-manager can issue one. A service mesh with mTLS is an alternative that needs nothing from the console.
+
+**What it does and does not protect.**
+
+- Arca gets no network exposure beyond the console container, there is a single public origin and certificate, and cross-origin requests are no longer needed.
+- `/arca-api/` still forwards the whole S3 and Admin API to anyone holding valid credentials. Standard S3 clients cannot use it easily (they would have to sign for Arca's internal host while sending to the console), but this is not a security boundary: authentication and authorization are still Arca's SigV4 and RBAC.
+- The secret key still lives in the browser session, as in direct mode. Proxy mode adds a `Content-Security-Policy: connect-src 'self'` header, so injected script cannot send it to another origin with `fetch` or `XMLHttpRequest`.
+- nginx replaces any client-supplied `X-Forwarded-For` with the address it sees, so Arca's audit log and per-IP rate limit are not fooled by a forged header (Arca itself trusts the header from anyone, see TD-055). Behind an Ingress, that address is the Ingress controller's: set `ARCA_REAL_IP_FROM` to its range to log the real client.
+- Arca stays reachable from anything else on the internal network until a network policy says otherwise.
+
+**Operational notes.**
+
+- nginx resolves the upstream name when it starts and fails if it cannot: start Arca first. A Kubernetes Service keeps a stable address; on plain Docker, restart the console if Arca's container address changes.
+- Request bodies and responses are streamed (`client_max_body_size 0`, no buffering), so the upload limit is Arca's own `[limits] max_body_size`. An Ingress in front of the console has its own limit (for ingress-nginx: `nginx.ingress.kubernetes.io/proxy-body-size: "0"`).
+- `/arca-api/` is reserved: the console never uses that path for its own files.
+
 ### Reverse Proxy
 
 When placing the console behind a reverse proxy:
@@ -684,11 +743,16 @@ server {
     listen 443 ssl;
     server_name console.example.com;
 
+    client_max_body_size 0;   # proxy mode: uploads go through here
+
     location / {
         proxy_pass http://console:8080;
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_request_buffering off;
+        proxy_buffering off;
     }
 }
 ```
 
-Since the console is a static single-page application, no special proxy configuration is needed — all API calls go directly from the browser to the Arca endpoint.
+In direct mode the console is a static single-page application and the API calls go from the browser straight to Arca, so the body-size and buffering settings are not needed. In proxy mode every upload and download passes through this proxy too.

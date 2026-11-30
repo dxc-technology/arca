@@ -1,13 +1,39 @@
 #!/bin/sh
-# Inject ARCA_ENDPOINT env var into index.html at container startup.
-# If ARCA_ENDPOINT is set, replaces the config placeholder so the login
-# screen hides the endpoint field. The placeholder "ARCA_INJECT_ENDPOINT_HERE"
-# only appears in the config assignment; the JS detection uses startsWith
-# to avoid sed replacing both.
+# Console startup: pick the connection mode, optionally enable HTTPS, start nginx.
+#
+# Direct mode (ARCA_ENDPOINT, or nothing): the browser calls Arca itself, so
+# Arca must be reachable from every console user. ARCA_ENDPOINT replaces the
+# config placeholder so the login screen hides the endpoint field.
+#
+# Proxy mode (ARCA_UPSTREAM): nginx forwards /arca-api/ to Arca, which then
+# only needs to be reachable from this container. See "Proxy mode" in
+# documentation/docs/guide/console.md.
+#
+# The placeholders only appear in the config assignment of index.html; the
+# JS detection uses startsWith so sed never matches its own check.
 
-if [ -n "$ARCA_ENDPOINT" ]; then
-    sed -i "s|ARCA_INJECT_ENDPOINT_HERE|${ARCA_ENDPOINT}|" \
-        /usr/share/nginx/html/index.html
+set -u
+
+HTML=/usr/share/nginx/html/index.html
+HTTP_D=/etc/nginx/http.d
+
+if [ -n "${ARCA_UPSTREAM:-}" ] && [ -n "${ARCA_ENDPOINT:-}" ]; then
+    echo "ERROR: ARCA_UPSTREAM and ARCA_ENDPOINT are mutually exclusive:" >&2
+    echo "ERROR: set ARCA_UPSTREAM for proxy mode, ARCA_ENDPOINT for direct mode." >&2
+    exit 1
+fi
+
+if [ -n "${ARCA_ENDPOINT:-}" ]; then
+    sed -i "s|ARCA_INJECT_ENDPOINT_HERE|${ARCA_ENDPOINT}|" "$HTML"
+fi
+
+# Generated files from an earlier proxy-mode start of this container.
+rm -f -- "$HTTP_D/arca-proxy.conf" "$HTTP_D/arca-proxy.server"
+
+if [ -n "${ARCA_UPSTREAM:-}" ]; then
+    sign_endpoint="$(/usr/local/bin/arca-proxy-conf "$HTTP_D")" || exit 1
+    sed -i "s|ARCA_INJECT_UPSTREAM_HERE|${sign_endpoint}|" "$HTML"
+    echo "Console proxy mode: /arca-api/ -> $sign_endpoint"
 fi
 
 # CA material must not be picked as the server certificate. Match a "ca" *word*

@@ -90,7 +90,9 @@ The console listens on 8080 (HTTP) and 8443 (HTTPS) inside the container, not on
 80/443, and runs as the unprivileged user `10001:10001`; `-p 9080:8080` publishes
 it on host port 9080, as `bin/console` does. `ARCA_ENDPOINT` is the Arca URL the
 **browser** connects to (it must be reachable from the browser, not from the
-container); leave it out to type the endpoint at the login screen. To serve HTTPS,
+container); leave it out to type the endpoint at the login screen. To keep Arca
+off the browser's network, set `ARCA_UPSTREAM` (Arca's address as the console
+container sees it) instead: see [Connection modes](../guide/console.md#connection-modes). To serve HTTPS,
 mount a directory with the certificate and key PEM files at `/etc/nginx/certs` and
 publish port 8443; the private key is group-readable by Arca's service group, so
 add `--group-add 65532`:

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Console proxy mode: expose the console only, keep Arca internal.** Set `ARCA_UPSTREAM` (e.g. `http://arca:9000`) instead of `ARCA_ENDPOINT` and the console's nginx forwards `/arca-api/` to Arca, which then only needs to be reachable from the console container: on Kubernetes, an Ingress on the console and Arca behind a `ClusterIP` Service. The browser still signs every request, for Arca's internal URL, and nginx forwards the raw path with that Host, so Arca needs no change and no forwarded-header trust. An `https://` upstream is always verified (`ARCA_UPSTREAM_CA`, else the system CAs); `ARCA_REAL_IP_FROM` trusts an Ingress controller's `X-Forwarded-For`, and any client-supplied one is otherwise replaced. Share links point at the console. The page carries `Content-Security-Policy: connect-src 'self'` in this mode. Direct mode is unchanged and remains the default; setting both variables is refused at startup. `bin/console start --proxy` tries it on the development stack, `bin/test console-proxy` tests it with plain and TLS upstreams.
+
+### Changed
+
+- **The Kubernetes console manifest uses proxy mode.** It set `ARCA_ENDPOINT=http://arca:9000`, a name the browser cannot resolve, so the console only worked with Arca exposed under that name. It now sets `ARCA_UPSTREAM`, documents the Ingress body-size annotation and ships a commented NetworkPolicy that admits only the console to Arca.
+- **The console's HTTPS host port in Compose is configurable** (`CONSOLE_TLS_HOST_PORT`, default 9443), so self-contained test modes can start a console next to the developer's.
+
 ## [0.36.1] — 2026-11-26
 
 ### Fixed

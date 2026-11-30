@@ -214,6 +214,28 @@ pick_tls_hostname() {
     return 1
 }
 
+# For a client container reaching the running server over TLS with the user's
+# own certificates: picks the DNS name to reach it under (from the served
+# certificate, see pick_tls_hostname) and writes a compose override resolving
+# that name to the arca container in <service>. Sets TLS_CLIENT_HOSTNAME and
+# TLS_CLIENT_OVERRIDE (the caller removes the file); both stay empty for plain
+# HTTP and for certs/local, whose certificate covers the name `arca`.
+resolve_tls_client_name() {  # resolve_tls_client_name <compose command> <service>
+    local compose="$1" service="$2" server ip
+    TLS_CLIENT_HOSTNAME=""
+    TLS_CLIENT_OVERRIDE=""
+    $_HAS_TLS && [[ "${ARCA_CERTS_DIR:-../certs}" != "../certs/local" ]] || return 0
+    if ! TLS_CLIENT_HOSTNAME="$($compose run --rm --no-deps -T --entrypoint python test \
+            tools/served_tls_sans.py arca 9000 | pick_tls_hostname)"; then
+        echo "Error: the served certificate has no DNS name to reach it under." >&2
+        echo "Set ARCA_TLS_HOSTNAME in docker/.env to a name it covers." >&2
+        return 1
+    fi
+    server="$($compose ps -q arca 2>/dev/null)"
+    ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$server")"
+    TLS_CLIENT_OVERRIDE="$(extra_hosts_override "$service" "$TLS_CLIENT_HOSTNAME" "$ip")" || return 1
+}
+
 # `compose run` options pointing the integration suite at the running server,
 # one per line: nothing for plain HTTP (the compose default); the local CA as
 # the trust anchor for certs/local; for the user's certificates, the name they
@@ -442,7 +464,8 @@ use_test_project() {    # use_test_project <name>
     local port
     for port in ARCA_HOST_PORT ARCA_REPLICA_HOST_PORT OPENBAO_HOST_PORT \
             POSTGRES_HOST_PORT WEBHOOK_RECEIVER_HOST_PORT \
-            ARCA_NODE1_HOST_PORT ARCA_NODE2_HOST_PORT ARCA_NODE3_HOST_PORT; do
+            ARCA_NODE1_HOST_PORT ARCA_NODE2_HOST_PORT ARCA_NODE3_HOST_PORT \
+            CONSOLE_HOST_PORT CONSOLE_TLS_HOST_PORT; do
         export "$port=127.0.0.1:0"
     done
 }

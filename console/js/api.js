@@ -126,6 +126,10 @@ export const SigV4 = {
 // ==================== API CLIENT ====================
 export function apiClient() {
   const getEndpoint = () => sessionStorage.getItem('arca_endpoint') || '';
+  // Proxy mode: requests go to the console's /arca-api/ prefix, but nginx
+  // forwards them to Arca without it and with Arca's own Host, so they are
+  // signed for that internal URL (see "Proxy mode" in the console guide).
+  const getSignEndpoint = () => sessionStorage.getItem('arca_sign_endpoint') || getEndpoint();
   const getAccessKey = () => sessionStorage.getItem('arca_access_key') || '';
   const getSecretKey = () => sessionStorage.getItem('arca_secret_key') || '';
   // Encode each segment of an S3 key path, preserving '/' separators
@@ -133,15 +137,15 @@ export function apiClient() {
 
   return {
     async request(method, path, { body = null, contentType = null, rawResponse = false, queryParams = {}, headers: extraHeaders = {}, signal = undefined } = {}) {
-      const endpoint = getEndpoint();
-      let url = endpoint + path;
+      let target = path;
 
       // Append query params
       const qp = Object.entries(queryParams).filter(([, v]) => v !== undefined);
       if (qp.length > 0) {
         const qs = qp.map(([k, v]) => v === '' ? encodeURIComponent(k) + '=' : encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
-        url += (url.includes('?') ? '&' : '?') + qs;
+        target += (target.includes('?') ? '&' : '?') + qs;
       }
+      const url = getEndpoint() + target;
 
       const headers = { ...extraHeaders };
       if (contentType) headers['Content-Type'] = contentType;
@@ -152,7 +156,7 @@ export function apiClient() {
         signBody = body; // Will use UNSIGNED-PAYLOAD
       }
 
-      await SigV4.sign(method, url, headers, signBody, getAccessKey(), getSecretKey());
+      await SigV4.sign(method, getSignEndpoint() + target, headers, signBody, getAccessKey(), getSecretKey());
 
       const fetchOpts = { method, headers, signal };
       if (body !== null && body !== undefined) fetchOpts.body = body;

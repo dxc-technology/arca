@@ -426,6 +426,8 @@ ListObjectsV2 continuation tokens are opaque to clients. Today the token is the 
 
 The Admin API lives under `/admin/*` on the S3 port, authenticated with SigV4 and answering JSON. The console is a separate application, so the server binary stays small, the two can be deployed and released independently, and the storage engine does not serve a web UI. See [Admin API](admin-api.md) and [Web Console](../guide/console.md).
 
+The browser always signs the requests itself; the console has two ways of delivering them. In direct mode the browser calls Arca, which must then be reachable from every console user. In proxy mode the console's nginx forwards `/arca-api/` to Arca over an internal network, and the browser signs for Arca's internal URL (Host and path), which nginx reproduces exactly, so Arca needs no knowledge of the proxy and no forwarded-header trust. A console backend holding the keys server-side (session cookies) would keep the secret out of the browser, but it is a new component with its own state; embedding the console in the server binary would undo the separation above. Neither is done.
+
 ## CLI
 
 The `arca` binary exposes these subcommands (clap): `serve`, `credential`, `user`, `recover`, `fsck`, `gc`, `tls`, `encryption`, `compress-existing`, `decompress-existing`, `encrypt-existing`, `decrypt-existing`, `migrate-db`, `migrate-topology`, `cluster`. Options and examples are in the [CLI Reference](../guide/cli.md).

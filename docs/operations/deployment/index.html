@@ -2228,7 +2228,7 @@
 <a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">  </span><span class="nt">periodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
 </code></pre></div>
 <h3 id="arca-console">Arca Console<a class="headerlink" href="#arca-console" title="Permanent link">&para;</a></h3>
-<p>A ready-to-use Kubernetes manifest is provided at <code>deploy/kubernetes/arca-console.yaml</code> with Deployment, Service, and Ingress resources.</p>
+<p>A ready-to-use Kubernetes manifest is provided at <code>deploy/kubernetes/arca-console.yaml</code> with Deployment, Service, and Ingress resources, plus a commented NetworkPolicy. It runs the console in <a href="../../guide/console/#connection-modes">proxy mode</a>: the Ingress exposes the console only, and the console's nginx forwards API calls to the Arca Service, which can stay <code>ClusterIP</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># Replace the namespace placeholder and apply</span>
 <a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>sed<span class="w"> </span><span class="s1">&#39;s/NAMESPACE/arca/g&#39;</span><span class="w"> </span>deploy/kubernetes/arca-console.yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-
 <a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
@@ -2253,8 +2253,20 @@
 <td>Keep <code>latest</code> or choose a tag as for the server (see "Choosing a tag" in Installation), matching your Arca server version, or your own registry</td>
 </tr>
 <tr>
-<td><code>ARCA_ENDPOINT</code></td>
-<td>URL of the Arca server (e.g. <code>http://arca:9000</code> for in-cluster)</td>
+<td><code>ARCA_UPSTREAM</code></td>
+<td>Arca's in-cluster URL (e.g. <code>http://arca:9000</code>), reached by the console pod, never by the browser</td>
+</tr>
+<tr>
+<td><code>ARCA_UPSTREAM_CA</code></td>
+<td>With an <code>https://</code> upstream: the CA that issued Arca's certificate (mount it, e.g. from a ConfigMap)</td>
+</tr>
+<tr>
+<td><code>ARCA_REAL_IP_FROM</code></td>
+<td>The Ingress controller's pod CIDR, so Arca's audit log shows the real client address</td>
+</tr>
+<tr>
+<td><code>nginx.ingress.kubernetes.io/proxy-body-size</code></td>
+<td>Uploads pass through the Ingress in proxy mode: set it to <code>"0"</code> (Arca enforces its own limit)</td>
 </tr>
 <tr>
 <td><code>host: console.example.com</code></td>
@@ -2274,6 +2286,11 @@
 <p class="admonition-title">Note</p>
 <p>The console is a lightweight nginx SPA, resource requests are minimal (50m CPU, 32Mi RAM). Scale replicas as needed for availability.</p>
 </div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Proxy mode removes Arca's network exposure, not its API surface: <code>/arca-api/</code> forwards the whole S3 and Admin API to anyone with valid credentials. The secret key still lives in the browser, and the hop from the console to Arca is plain HTTP unless <code>ARCA_UPSTREAM</code> is <code>https://</code>. See <a href="../../guide/console/#proxy-mode">Proxy Mode</a> for what it protects and what it does not.</p>
+</div>
+<p>If your S3 clients run outside the cluster too, Arca needs its own Ingress anyway; the console can still use proxy mode, or direct mode with <code>ARCA_ENDPOINT</code> set to Arca's public URL.</p>
 <h2 id="reverse-proxy">Reverse Proxy<a class="headerlink" href="#reverse-proxy" title="Permanent link">&para;</a></h2>
 <p>If you prefer external TLS termination, or need additional proxy-level features, place a reverse proxy in front of Arca.</p>
 <div class="admonition note">
@@ -2411,6 +2428,7 @@
 <h3 id="network-isolation">Network Isolation<a class="headerlink" href="#network-isolation" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Run Arca on an internal network, exposed only through a reverse proxy</li>
+<li>If only the web console needs to be reachable from outside, run it in <a href="../../guide/console/#connection-modes">proxy mode</a> and keep Arca internal</li>
 <li>Use firewall rules to restrict access to port 9000</li>
 <li>Place the <a href="../../guide/console/">web console</a> behind authentication if exposing it externally</li>
 </ul>

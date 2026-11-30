@@ -59,9 +59,14 @@ services:
     ports:
       - "${CONSOLE_HOST_PORT:-9080}:8080"
     environment:
-      # Host-facing endpoint the browser talks to. Override to match ARCA_HOST_PORT
-      # (or a reverse-proxy URL) when the default 9000 is remapped.
-      - ARCA_ENDPOINT=${ARCA_CONSOLE_ENDPOINT:-http://localhost:9000}
+      # Direct mode: host-facing endpoint the browser talks to. Override to
+      # match ARCA_HOST_PORT (or a reverse-proxy URL) when the default 9000 is
+      # remapped. `bin/console start --proxy` sets it empty (`-`, not `:-`,
+      # so an empty value is kept) and sets the upstream below instead.
+      - ARCA_ENDPOINT=${ARCA_CONSOLE_ENDPOINT-http://localhost:9000}
+      # Proxy mode: the console's nginx forwards /arca-api/ to this URL.
+      - ARCA_UPSTREAM=${ARCA_CONSOLE_UPSTREAM:-}
+      - ARCA_UPSTREAM_CA=${ARCA_CONSOLE_UPSTREAM_CA:-}
     depends_on:
       - arca
     profiles:

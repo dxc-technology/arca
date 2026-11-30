@@ -12,6 +12,7 @@ set -euo pipefail
 #   bin/test unit -p arca-core   Pass extra args to cargo test
 #   bin/test tls          Run TLS integration tests
 #   bin/test tls-permissions  Run TLS file-permission tests (non-root containers)
+#   bin/test console-proxy  Run the console proxy mode tests (self-contained)
 #   bin/test scripts      Run the bin/lib shell library tests (tests/scripts)
 #   bin/test encryption   Run encryption integration tests
 #   bin/test per-bucket-encryption  Run per-bucket encryption tests
@@ -64,21 +65,11 @@ run_integration() {
         return 1
     fi
 
-    local hostname="" override=""
-    if $_HAS_TLS && [[ "${ARCA_CERTS_DIR:-../certs}" != "../certs/local" ]]; then
-        # Your certificates: reach the server under a name they cover,
-        # resolved to the arca container, verified against the system CAs.
-        if ! hostname="$($COMPOSE run --rm --no-deps -T --entrypoint python test \
-                tools/served_tls_sans.py arca 9000 | pick_tls_hostname)"; then
-            echo "Error: the served certificate has no DNS name to test it under." >&2
-            echo "Set ARCA_TLS_HOSTNAME in docker/.env to a name it covers." >&2
-            return 1
-        fi
-        local ip
-        ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$server")"
-        override="$(extra_hosts_override test "$hostname" "$ip")" || return 1
-        echo "==> Verifying your certificate as $hostname (mapped to the arca container)"
-    fi
+    # Your certificates: reach the server under a name they cover, resolved
+    # to the arca container, verified against the system CAs.
+    resolve_tls_client_name "$COMPOSE" test || return 1
+    local hostname="$TLS_CLIENT_HOSTNAME" override="$TLS_CLIENT_OVERRIDE"
+    [[ -n "$hostname" ]] && echo "==> Verifying your certificate as $hostname (mapped to the arca container)"
 
     local args=() arg
     while IFS= read -r arg; do args+=("$arg"); done < <(integration_endpoint_args "$hostname"; integration_feature_env)
@@ -444,6 +435,79 @@ run_virtual_host() {
     trap - EXIT
     cleanup_vhost
     return $rc
+}
+
+# Console proxy mode (ARCA_UPSTREAM): the console's nginx forwards /arca-api/
+# to Arca. Two phases, each against a fresh stack: a plain HTTP upstream, then
+# an HTTPS upstream verified against a throwaway CA (the console also serves
+# HTTPS there, with a certificate covering `console`).
+run_console_proxy() {
+    echo "==> Running console proxy mode tests..."
+    use_test_project console-proxy
+
+    COMPOSE="$(compose_cmd)"
+    cleanup_console_proxy() {
+        echo "Cleaning up console proxy test..."
+        $COMPOSE --profile console --profile tls-test down -v 2>/dev/null || true
+        remove_test_certs
+    }
+    trap cleanup_console_proxy EXIT
+
+    local rc=0
+
+    echo "--- phase 1: HTTP upstream"
+    build_config
+    $COMPOSE build arca console test
+    ARCA_CONSOLE_ENDPOINT="" ARCA_CONSOLE_UPSTREAM="http://arca:9000" \
+        start_proxy_console "$COMPOSE" http://127.0.0.1:8080/ || rc=1
+    if [[ $rc -eq 0 ]]; then
+        $COMPOSE run --rm \
+            -e ARCA_ENDPOINT=http://arca:9000 \
+            -e ARCA_CONSOLE_PROXY_URL=http://console:8080 \
+            -e ARCA_CONSOLE_SIGN_ENDPOINT=http://arca:9000 \
+            test integration/test_console_proxy.py "$@" || rc=1
+    fi
+    $COMPOSE --profile console down -v 2>/dev/null || true
+
+    echo "--- phase 2: HTTPS upstream"
+    enable_tls_explicit
+    build_config
+    COMPOSE="$(compose_cmd)"
+    make_test_certs "arca,console,localhost,127.0.0.1,::1" || rc=1
+    ARCA_CONSOLE_ENDPOINT="" ARCA_CONSOLE_UPSTREAM="https://arca:9000" \
+        ARCA_CONSOLE_UPSTREAM_CA=/etc/nginx/certs/arca-ca.crt \
+        start_proxy_console "$COMPOSE" https://127.0.0.1:8443/ || rc=1
+    if [[ $rc -eq 0 ]]; then
+        $COMPOSE --profile tls-test run --rm \
+            -e ARCA_ENDPOINT=https://arca:9000 \
+            -e ARCA_CONSOLE_PROXY_URL=https://console:8443 \
+            -e ARCA_CONSOLE_SIGN_ENDPOINT=https://arca:9000 \
+            -e AWS_CA_BUNDLE=/etc/arca/certs/arca-ca.crt \
+            test integration/test_console_proxy.py "$@" || rc=1
+    fi
+
+    trap - EXIT
+    cleanup_console_proxy
+    return $rc
+}
+
+# Starts Arca, then the console (proxy mode from the caller's environment),
+# and waits until the console answers <url> from inside its container.
+start_proxy_console() {  # start_proxy_console <compose command> <url>
+    local compose="$1" url="$2" i
+    $compose up -d arca || return 1
+    wait_for_arca "$compose"
+    $compose --profile console up -d --no-deps console || return 1
+    for i in $(seq 1 30); do
+        if $compose --profile console exec -T console \
+                wget -q -O /dev/null --no-check-certificate "$url" 2>/dev/null; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "Error: the console did not start in proxy mode:" >&2
+    $compose --profile console logs console 2>&1 | tail -20 >&2
+    return 1
 }
 
 run_recrypt() {
@@ -1753,6 +1817,10 @@ case "${1:-all}" in
         shift
         run_tls "$@"
         ;;
+    console-proxy)
+        shift
+        run_console_proxy "$@"
+        ;;
     tls-permissions)
         shift
         run_tls_permissions "$@"
@@ -1850,6 +1918,7 @@ case "${1:-all}" in
         echo "  integration          Run integration tests only (server must be running)"
         echo "  tls                  Run TLS integration tests (self-contained)"
         echo "  tls-permissions      Run TLS file-permission tests (self-contained)"
+        echo "  console-proxy        Run the console proxy mode tests (self-contained)"
         echo "  scripts              Run the bin/lib shell library tests (tests/scripts)"
         echo "  encryption           Run encryption integration tests"
         echo "  compression          Run compression integration tests"

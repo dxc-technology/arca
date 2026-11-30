@@ -1,6 +1,6 @@
-import { api } from '../api.js?v=write-errors-1';
+import { api } from '../api.js?v=console-proxy-1';
 import { formatBytes } from '../app.js';
-import { nodeSelectorMixin } from '../node-selector.js?v=node-views-2';
+import { nodeSelectorMixin } from '../node-selector.js?v=console-proxy-1';
 
 // ==================== MONITORING VIEW ====================
 export function monitoringView() {

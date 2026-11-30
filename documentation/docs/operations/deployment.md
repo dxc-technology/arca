@@ -207,7 +207,7 @@ readinessProbe:
 
 ### Arca Console
 
-A ready-to-use Kubernetes manifest is provided at `deploy/kubernetes/arca-console.yaml` with Deployment, Service, and Ingress resources.
+A ready-to-use Kubernetes manifest is provided at `deploy/kubernetes/arca-console.yaml` with Deployment, Service, and Ingress resources, plus a commented NetworkPolicy. It runs the console in [proxy mode](../guide/console.md#connection-modes): the Ingress exposes the console only, and the console's nginx forwards API calls to the Arca Service, which can stay `ClusterIP`.
 
 ```bash
 # Replace the namespace placeholder and apply
@@ -223,13 +223,21 @@ Customize before applying:
 |----------------------|-------------|
 | `NAMESPACE` | Target Kubernetes namespace |
 | `image: ghcr.io/dxc-technology/arca-console:latest` | Keep `latest` or choose a tag as for the server (see "Choosing a tag" in Installation), matching your Arca server version, or your own registry |
-| `ARCA_ENDPOINT` | URL of the Arca server (e.g. `http://arca:9000` for in-cluster) |
+| `ARCA_UPSTREAM` | Arca's in-cluster URL (e.g. `http://arca:9000`), reached by the console pod, never by the browser |
+| `ARCA_UPSTREAM_CA` | With an `https://` upstream: the CA that issued Arca's certificate (mount it, e.g. from a ConfigMap) |
+| `ARCA_REAL_IP_FROM` | The Ingress controller's pod CIDR, so Arca's audit log shows the real client address |
+| `nginx.ingress.kubernetes.io/proxy-body-size` | Uploads pass through the Ingress in proxy mode: set it to `"0"` (Arca enforces its own limit) |
 | `host: console.example.com` | Ingress hostname for the console |
 | `ingressClassName` | Your ingress controller class (uncomment) |
 | `tls` | TLS termination at the ingress (uncomment and configure) |
 
 !!! note
     The console is a lightweight nginx SPA, resource requests are minimal (50m CPU, 32Mi RAM). Scale replicas as needed for availability.
+
+!!! warning
+    Proxy mode removes Arca's network exposure, not its API surface: `/arca-api/` forwards the whole S3 and Admin API to anyone with valid credentials. The secret key still lives in the browser, and the hop from the console to Arca is plain HTTP unless `ARCA_UPSTREAM` is `https://`. See [Proxy Mode](../guide/console.md#proxy-mode) for what it protects and what it does not.
+
+If your S3 clients run outside the cluster too, Arca needs its own Ingress anyway; the console can still use proxy mode, or direct mode with `ARCA_ENDPOINT` set to Arca's public URL.
 
 ## Reverse Proxy
 
@@ -370,6 +378,7 @@ All limits are configurable via `[server.limits]`. See the [configuration refere
 ### Network Isolation
 
 - Run Arca on an internal network, exposed only through a reverse proxy
+- If only the web console needs to be reachable from outside, run it in [proxy mode](../guide/console.md#connection-modes) and keep Arca internal
 - Use firewall rules to restrict access to port 9000
 - Place the [web console](../guide/console.md) behind authentication if exposing it externally
 

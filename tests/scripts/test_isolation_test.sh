@@ -132,15 +132,15 @@ overlay_files() {
 
 test_no_service_a_test_starts_publishes_a_fixed_host_port() {
     # A fixed host port would collide with the developer's running server
-    # (9000) or its KMS/PostgreSQL. The console and the screenshot services
-    # are never started by a test mode.
+    # (9000), its console or its KMS/PostgreSQL. The screenshot services are
+    # never started by a test mode.
     local f bad=""
     while IFS= read -r f; do
         bad+="$(awk -v file="$(basename "$f")" '
             /^  [a-z][a-z0-9-]*:/ { service = $1; sub(":", "", service); ports = 0; next }
             /^    ports:/ { ports = 1; next }
             /^    [a-z]/ { ports = 0 }
-            ports && /^      - / && service != "console" && $0 !~ /\$\{[A-Z0-9_]*_HOST_PORT:-/ {
+            ports && /^      - / && $0 !~ /\$\{[A-Z0-9_]*_HOST_PORT:-/ {
                 print file ": " service ": " $0
             }' "$f")"
     done < <(overlay_files)
@@ -152,7 +152,6 @@ test_a_test_project_moves_every_host_port_to_an_ephemeral_loopback_one() {
     use_test_project tls
     local f var missing=""
     while IFS= read -r var; do
-        [[ "$var" == CONSOLE_HOST_PORT ]] && continue
         [[ "${!var:-}" == "127.0.0.1:0" ]] || missing+="$var=${!var:-<unset>} "
     done < <(overlay_files | xargs grep -ho '\${[A-Z0-9_]*_HOST_PORT:-' | tr -d '${:-' | sort -u)
     assert_eq "" "$missing" "host port variables not remapped by use_test_project"
@@ -276,6 +275,7 @@ isolated_mode_test() {  # isolated_mode_test <project suffix> <bin/test args...>
 }
 
 test_tls_mode_is_isolated()                  { isolated_mode_test tls tls; }
+test_console_proxy_mode_is_isolated()        { isolated_mode_test console-proxy console-proxy; }
 test_encryption_mode_is_isolated()           { isolated_mode_test encryption encryption; }
 test_compression_mode_is_isolated()          { isolated_mode_test compression compression; }
 test_per_bucket_encryption_mode_is_isolated() { isolated_mode_test per-bucket-encryption per-bucket-encryption; }

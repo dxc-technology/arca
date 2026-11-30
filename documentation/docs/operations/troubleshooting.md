@@ -42,9 +42,17 @@ Access to fetch at 'http://arca:9000' from origin 'https://console.example.com'
 has been blocked by CORS policy
 ```
 
-**Cause**: The `ARCA_ENDPOINT` environment variable in the console deployment points to an internal URL (e.g., `http://arca:9000`) that is not reachable from the user's browser. The console is a client-side SPA — all S3 and Admin API requests are made directly from the browser, not from the console's nginx container.
+**Cause**: The `ARCA_ENDPOINT` environment variable in the console deployment points to an internal URL (e.g., `http://arca:9000`) that is not reachable from the user's browser. In direct mode (`ARCA_ENDPOINT`) all S3 and Admin API requests are made directly from the browser, not from the console's nginx container.
 
-**Solution**: Set `ARCA_ENDPOINT` to a URL that the browser can reach:
+**Solution**: Either keep Arca internal and switch the console to [proxy mode](../guide/console.md#connection-modes), where the console's nginx forwards the requests:
+
+```yaml
+env:
+  - name: ARCA_UPSTREAM
+    value: "http://arca:9000"   # Reachable from the console pod
+```
+
+or stay in direct mode and set `ARCA_ENDPOINT` to a URL that the browser can reach:
 
 ```yaml
 env:
@@ -53,7 +61,7 @@ env:
 ```
 
 !!! warning
-    `http://arca:9000` (a Kubernetes internal service name) works for server-to-server communication but is not resolvable from a user's browser. Use the external/ingress URL instead.
+    In direct mode, `http://arca:9000` (a Kubernetes internal service name) is not resolvable from a user's browser. Use the external/ingress URL, or proxy mode.
 
 ### Console shows "Network Error" or requests time out
 
@@ -428,15 +436,34 @@ livenessProbe:
 
 **Symptom**: The console Pod is running, health checks pass, but the browser shows a blank page.
 
-**Cause**: The `ARCA_ENDPOINT` environment variable is not set, so the console cannot inject the server URL. The login form renders but the endpoint field is empty and requests fail silently.
+**Cause**: Neither `ARCA_ENDPOINT` nor `ARCA_UPSTREAM` is set, so the console cannot inject the server URL. The login form renders but the endpoint field is empty and requests fail silently.
 
-**Solution**: Verify the environment variable is set in the deployment:
+**Solution**: Verify the environment variables in the deployment:
 
 ```bash
-kubectl exec -n arca deploy/arca-console -- printenv ARCA_ENDPOINT
+kubectl exec -n arca deploy/arca-console -- printenv ARCA_UPSTREAM ARCA_ENDPOINT
 ```
 
-If empty, update the deployment to set it to the browser-accessible Arca URL.
+Set exactly one: `ARCA_UPSTREAM` to Arca's internal Service URL (proxy mode), or `ARCA_ENDPOINT` to the browser-accessible Arca URL (direct mode).
+
+### Console Pod restarts in proxy mode
+
+**Symptom**: With `ARCA_UPSTREAM` set, the console container exits right after starting.
+
+**Cause**: The logs (`kubectl logs deploy/arca-console`) name it:
+
+- `ARCA_UPSTREAM and ARCA_ENDPOINT are mutually exclusive`: remove one of the two.
+- `ARCA_UPSTREAM must be http(s)://host[:port] with no path`: the value has a path, a trailing component or an unsupported character.
+- `host not found in upstream`: nginx resolves the upstream name at startup. Check the Service name and namespace, and that Arca's Service exists before the console starts.
+- `ARCA_UPSTREAM_CA is not a readable file`: mount the CA file (for example from a ConfigMap) at the configured path.
+
+### Console uploads fail with 413 in proxy mode
+
+**Symptom**: Small uploads work, larger ones fail with `413 Request Entity Too Large`.
+
+**Cause**: In proxy mode uploads pass through every proxy in front of the console. The console's nginx does not limit body size, but an Ingress controller usually does (ingress-nginx defaults to 1 MB).
+
+**Solution**: Lift the limit on the Ingress, e.g. `nginx.ingress.kubernetes.io/proxy-body-size: "0"`. Arca still enforces its own `[limits] max_body_size`.
 
 ## Debugging Tips
 

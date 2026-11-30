@@ -1532,6 +1532,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#console-pod-restarts-in-proxy-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console Pod restarts in proxy mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#console-uploads-fail-with-413-in-proxy-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console uploads fail with 413 in proxy mode
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2044,6 +2066,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#console-pod-restarts-in-proxy-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console Pod restarts in proxy mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#console-uploads-fail-with-413-in-proxy-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console uploads fail with 413 in proxy mode
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2154,15 +2198,20 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Access to fetch at &#39;http://arca:9000&#39; from origin &#39;https://console.example.com&#39;
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>has been blocked by CORS policy
 </code></pre></div>
-<p><strong>Cause</strong>: The <code>ARCA_ENDPOINT</code> environment variable in the console deployment points to an internal URL (e.g., <code>http://arca:9000</code>) that is not reachable from the user's browser. The console is a client-side SPA — all S3 and Admin API requests are made directly from the browser, not from the console's nginx container.</p>
-<p><strong>Solution</strong>: Set <code>ARCA_ENDPOINT</code> to a URL that the browser can reach:</p>
+<p><strong>Cause</strong>: The <code>ARCA_ENDPOINT</code> environment variable in the console deployment points to an internal URL (e.g., <code>http://arca:9000</code>) that is not reachable from the user's browser. In direct mode (<code>ARCA_ENDPOINT</code>) all S3 and Admin API requests are made directly from the browser, not from the console's nginx container.</p>
+<p><strong>Solution</strong>: Either keep Arca internal and switch the console to <a href="../../guide/console/#connection-modes">proxy mode</a>, where the console's nginx forwards the requests:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">env</span><span class="p">:</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_ENDPOINT</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;https://s3.example.com&quot;</span><span class="w">   </span><span class="c1"># Must be reachable from the user&#39;s browser</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_UPSTREAM</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;http://arca:9000&quot;</span><span class="w">   </span><span class="c1"># Reachable from the console pod</span>
+</code></pre></div>
+<p>or stay in direct mode and set <code>ARCA_ENDPOINT</code> to a URL that the browser can reach:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">env</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_ENDPOINT</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;https://s3.example.com&quot;</span><span class="w">   </span><span class="c1"># Must be reachable from the user&#39;s browser</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p><code>http://arca:9000</code> (a Kubernetes internal service name) works for server-to-server communication but is not resolvable from a user's browser. Use the external/ingress URL instead.</p>
+<p>In direct mode, <code>http://arca:9000</code> (a Kubernetes internal service name) is not resolvable from a user's browser. Use the external/ingress URL, or proxy mode.</p>
 </div>
 <h3 id="console-shows-network-error-or-requests-time-out">Console shows "Network Error" or requests time out<a class="headerlink" href="#console-shows-network-error-or-requests-time-out" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: The console loads and the login form appears, but after entering credentials, requests hang or fail with a generic network error.</p>
@@ -2187,40 +2236,40 @@
 <li>Files have unexpected extensions (e.g., <code>.cer</code> instead of <code>.crt</code> or <code>.pem</code>)</li>
 </ul>
 <p><strong>Solution</strong>: Use explicit filenames in the config instead of relying on auto-detection:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">[server.tls]</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">cert_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/etc/arca/certs&quot;</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">cert_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;server.crt&quot;</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">key_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;server.key&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">[server.tls]</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">cert_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/etc/arca/certs&quot;</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">cert_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;server.crt&quot;</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">key_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;server.key&quot;</span>
 </code></pre></div>
 <p>For the console, ensure only the server cert and key are in <code>/etc/nginx/certs/</code>, not CA certificates (the entrypoint skips files with <code>ca</code> in the name, but other extra files may cause ambiguity).</p>
 <h3 id="self-signed-certificate-rejected-by-s3-clients">Self-signed certificate rejected by S3 clients<a class="headerlink" href="#self-signed-certificate-rejected-by-s3-clients" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: <code>aws-cli</code> or <code>mc</code> commands fail with SSL verification errors:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>SSL: CERTIFICATE_VERIFY_FAILED
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>SSL: CERTIFICATE_VERIFY_FAILED
 </code></pre></div>
 <p><strong>Cause</strong>: S3 clients verify TLS certificates by default. Self-signed certificates are not trusted.</p>
 <p><strong>Solution</strong>:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">aws-cli</label><label for="__tabbed_1_2">MinIO Client (mc)</label><label for="__tabbed_1_3">boto3 (Python)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Option 1: skip verification (development only)</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>https://arca:9000<span class="w"> </span>--no-verify-ssl
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># Option 2: trust your CA (recommended)</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AWS_CA_BUNDLE</span><span class="o">=</span>/path/to/ca.crt
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>https://arca:9000
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Option 1: skip verification (development only)</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>https://arca:9000<span class="w"> </span>--no-verify-ssl
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Option 2: trust your CA (recommended)</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AWS_CA_BUNDLE</span><span class="o">=</span>/path/to/ca.crt
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>https://arca:9000
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Trust your CA</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>mc<span class="w"> </span><span class="nb">alias</span><span class="w"> </span><span class="nb">set</span><span class="w"> </span>arca<span class="w"> </span>https://arca:9000<span class="w"> </span>ACCESS_KEY<span class="w"> </span>SECRET_KEY<span class="w"> </span>--insecure
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Trust your CA</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>mc<span class="w"> </span><span class="nb">alias</span><span class="w"> </span><span class="nb">set</span><span class="w"> </span>arca<span class="w"> </span>https://arca:9000<span class="w"> </span>ACCESS_KEY<span class="w"> </span>SECRET_KEY<span class="w"> </span>--insecure
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">boto3</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">s3</span> <span class="o">=</span> <span class="n">boto3</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s1">&#39;s3&#39;</span><span class="p">,</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="n">endpoint_url</span><span class="o">=</span><span class="s1">&#39;https://arca:9000&#39;</span><span class="p">,</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">verify</span><span class="o">=</span><span class="s1">&#39;/path/to/ca.crt&#39;</span><span class="p">,</span>  <span class="c1"># or verify=False for dev</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">boto3</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">s3</span> <span class="o">=</span> <span class="n">boto3</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s1">&#39;s3&#39;</span><span class="p">,</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="n">endpoint_url</span><span class="o">=</span><span class="s1">&#39;https://arca:9000&#39;</span><span class="p">,</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">verify</span><span class="o">=</span><span class="s1">&#39;/path/to/ca.crt&#39;</span><span class="p">,</span>  <span class="c1"># or verify=False for dev</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -2229,14 +2278,14 @@
 <p><strong>Symptom</strong>: After replacing certificate files, Arca still serves the old certificate.</p>
 <p><strong>Cause</strong>: Arca caches the TLS certificate in memory. It only reloads on SIGHUP.</p>
 <p><strong>Solution</strong>: Signal Arca to reload:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># systemd</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>systemctl<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>--signal<span class="o">=</span>HUP<span class="w"> </span>arca
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># Docker</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>--signal<span class="o">=</span>HUP<span class="w"> </span>arca
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># systemd</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>systemctl<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>--signal<span class="o">=</span>HUP<span class="w"> </span>arca
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># Docker</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>--signal<span class="o">=</span>HUP<span class="w"> </span>arca
 </code></pre></div>
 <p>Verify by checking the certificate:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nb">echo</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>arca:9000<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-noout<span class="w"> </span>-dates
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nb">echo</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>arca:9000<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-noout<span class="w"> </span>-dates
 </code></pre></div>
 <h2 id="networking">Networking<a class="headerlink" href="#networking" title="Permanent link">&para;</a></h2>
 <h3 id="health-checks-fail-behind-a-load-balancer">Health checks fail behind a load balancer<a class="headerlink" href="#health-checks-fail-behind-a-load-balancer" title="Permanent link">&para;</a></h3>
@@ -2252,14 +2301,14 @@
 <li><code>200 OK</code> with <code>{"status":"ok"}</code> when healthy</li>
 <li><code>503 Service Unavailable</code> with <code>{"status":"draining"}</code> during graceful shutdown</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Verify manually</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://arca:9000/admin/health<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Verify manually</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://arca:9000/admin/health<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>.
 </code></pre></div>
 <h3 id="clients-get-signaturedoesnotmatch-after-adding-a-reverse-proxy">Clients get "SignatureDoesNotMatch" after adding a reverse proxy<a class="headerlink" href="#clients-get-signaturedoesnotmatch-after-adding-a-reverse-proxy" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: S3 requests fail with <code>SignatureDoesNotMatch</code> after putting Arca behind a reverse proxy.</p>
 <p><strong>Cause</strong>: SigV4 signatures include the <code>Host</code> header. If the proxy changes the <code>Host</code> header (e.g., from <code>s3.example.com</code> to <code>arca:9000</code>), the signature computed by the client no longer matches.</p>
 <p><strong>Solution</strong>: Ensure the proxy forwards the original <code>Host</code> header:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
 </code></pre></div>
 <h3 id="rate-limiting-returns-503-unexpectedly">Rate limiting returns 503 unexpectedly<a class="headerlink" href="#rate-limiting-returns-503-unexpectedly" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: Clients receive <code>503 SlowDown</code> errors under moderate load.</p>
@@ -2269,11 +2318,11 @@
 <li>Ensure the proxy sets <code>X-Forwarded-For</code> so Arca sees real client IPs.</li>
 <li>
 <p>Adjust limits in <code>[server.limits]</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">[server.limits]</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">rate_limit_per_ip_per_second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">500</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">rate_limit_per_ip_burst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1000</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">rate_limit_per_second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="n">rate_limit_burst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">[server.limits]</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">rate_limit_per_ip_per_second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">500</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">rate_limit_per_ip_burst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1000</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">rate_limit_per_second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">rate_limit_burst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span>
 </code></pre></div>
 </li>
 <li>
@@ -2290,34 +2339,34 @@
 <li><strong>Kubernetes</strong>: The PVC mount has restrictive permissions.</li>
 </ul>
 <p><strong>Solution</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># systemd</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>chown<span class="w"> </span>-R<span class="w"> </span>arca:arca<span class="w"> </span>/var/lib/arca
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1"># Docker — ensure the volume is writable</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>arca<span class="w"> </span>ls<span class="w"> </span>-la<span class="w"> </span>/data
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="c1"># Kubernetes — add a securityContext to the pod spec</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="c1"># securityContext:</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="c1">#   fsGroup: 1000</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># systemd</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>chown<span class="w"> </span>-R<span class="w"> </span>arca:arca<span class="w"> </span>/var/lib/arca
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="c1"># Docker — ensure the volume is writable</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>arca<span class="w"> </span>ls<span class="w"> </span>-la<span class="w"> </span>/data
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="c1"># Kubernetes — add a securityContext to the pod spec</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="c1"># securityContext:</span>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="c1">#   fsGroup: 1000</span>
 </code></pre></div>
 <h3 id="too-many-open-files-under-load">"Too many open files" under load<a class="headerlink" href="#too-many-open-files-under-load" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: Arca logs errors about file descriptor limits under heavy workload.</p>
 <p><strong>Cause</strong>: The default OS limit on open files (typically 1024) is too low. Each concurrent request can hold multiple file descriptors (blob file, sidecar, SQLite connection).</p>
 <p><strong>Solution</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># systemd — already set in the provided unit file</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="c1"># Verify: systemctl show arca | grep LimitNOFILE</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="c1"># Should show: LimitNOFILE=65536</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1"># Docker — add to docker-compose.yml</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>services:
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">  </span>arca:
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">    </span>ulimits:
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">      </span>nofile:
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">        </span>soft:<span class="w"> </span><span class="m">65536</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">        </span>hard:<span class="w"> </span><span class="m">65536</span>
-<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>
-<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="c1"># Docker — or on the command line</span>
-<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>docker<span class="w"> </span>run<span class="w"> </span>--ulimit<span class="w"> </span><span class="nv">nofile</span><span class="o">=</span><span class="m">65536</span>:65536<span class="w"> </span>...
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># systemd — already set in the provided unit file</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="c1"># Verify: systemctl show arca | grep LimitNOFILE</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="c1"># Should show: LimitNOFILE=65536</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="c1"># Docker — add to docker-compose.yml</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>services:
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span>arca:
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">    </span>ulimits:
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">      </span>nofile:
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">        </span>soft:<span class="w"> </span><span class="m">65536</span>
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">        </span>hard:<span class="w"> </span><span class="m">65536</span>
+<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>
+<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="c1"># Docker — or on the command line</span>
+<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>docker<span class="w"> </span>run<span class="w"> </span>--ulimit<span class="w"> </span><span class="nv">nofile</span><span class="o">=</span><span class="m">65536</span>:65536<span class="w"> </span>...
 </code></pre></div>
 <p>Up to v0.31.1, downloading a multipart object also needed one descriptor per
 part, so a large object (thousands of parts) failed with <code>open part blob: No
@@ -2327,23 +2376,23 @@ limit works around it; later releases open one part at a time.</p>
 <p><strong>Symptom</strong>: the data volume is full, or nearly, while the buckets total far less (for example a 1 TB volume full with under 500 GB of objects), writes fail with <code>write blob: No space left on device (os error 28)</code>, and <code>arca gc --reclaim</code> finds little or nothing to reclaim. (Releases up to 0.31.2 also had <code>arca fsck</code> report thousands of <code>ORPHANED_BLOB</code>, <code>MISSING_BLOB</code> and <code>ORPHANED_SIDECAR</code> entries here, because their <code>fsck</code> did not understand multipart objects.)</p>
 <p><strong>Cause</strong>: usually unfinished multipart uploads. The parts of an upload are live data until the upload is completed or aborted, so neither <code>arca gc</code> nor the GC worker reclaims them. Backup tools that upload in parts (Percona Backup for MongoDB, restic, rclone, and others) leave an upload behind whenever a backup fails and the client does not send <code>AbortMultipartUpload</code>. If the failure was a full disk, the leftovers take more of it, and the next run fails the same way: the problem feeds itself, and a backup tool can go for weeks without a restorable backup. Up to 0.31.2, uploads interrupted by a dropped connection could also leave partial temp files; a failed or cancelled write now removes its own.</p>
 <p><strong>Diagnose</strong>: <code>arca fsck</code> lists every unfinished upload (<code>UNFINISHED_UPLOAD</code>, with its start date, part count and size) and stale temp files (<code>STALE_TMP</code>), with totals in its summary; <code>arca gc</code> prints the same totals. From a client:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>mc<span class="w"> </span>ls<span class="w"> </span>--incomplete<span class="w"> </span>--recursive<span class="w"> </span>&lt;alias&gt;/&lt;bucket&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>mc<span class="w"> </span>ls<span class="w"> </span>--incomplete<span class="w"> </span>--recursive<span class="w"> </span>&lt;alias&gt;/&lt;bucket&gt;
 </code></pre></div>
 <p>A finished backup leaves no unfinished uploads, so a list that grows by the same number of entries every night is a failing job. Check the server log for the real error of that run before deleting anything.</p>
 <p><strong>Solution</strong>:</p>
 <ol>
 <li>
 <p>Abort the uploads that can no longer complete (here, everything older than a week), on the server:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--repair<span class="w"> </span>--abort-uploads-older-than<span class="w"> </span><span class="m">7</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--repair<span class="w"> </span>--abort-uploads-older-than<span class="w"> </span><span class="m">7</span>
 </code></pre></div>
 <p>It asks before each abort (<code>a</code> answers yes for the rest). From a client, <code>mc rm --incomplete --recursive --force --older-than 7d &lt;alias&gt;/&lt;bucket&gt;</code> does the same (add <code>--dry-run</code> first). Either way the parts are deleted, so check that no job is still uploading. On an HA cluster use the client command: it replicates.
 2. Reclaim stale temp files with <code>arca gc --reclaim</code> (or <code>arca fsck --repair</code>, which also offers the orphans it finds). Both keep <code>*.rewrite.tmp</code> and <code>*.pending.tmp</code>, the recovery files of an unfinished in-place rewrite.
 3. Add a lifecycle rule so it cannot build up again. <code>mc ilm rule add</code> has no option for this action, so import it as JSON (for the whole bucket, or add a <code>Prefix</code> filter):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>mc<span class="w"> </span>ilm<span class="w"> </span>import<span class="w"> </span>&lt;alias&gt;/&lt;bucket&gt;<span class="w"> </span><span class="s">&lt;&lt;&#39;EOF&#39;</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="s">{&quot;Rules&quot;:[{&quot;ID&quot;:&quot;abort-incomplete-uploads&quot;,&quot;Status&quot;:&quot;Enabled&quot;,</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="s">  &quot;Filter&quot;:{&quot;Prefix&quot;:&quot;&quot;},</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="s">  &quot;AbortIncompleteMultipartUpload&quot;:{&quot;DaysAfterInitiation&quot;:3}}]}</span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="s">EOF</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>mc<span class="w"> </span>ilm<span class="w"> </span>import<span class="w"> </span>&lt;alias&gt;/&lt;bucket&gt;<span class="w"> </span><span class="s">&lt;&lt;&#39;EOF&#39;</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="s">{&quot;Rules&quot;:[{&quot;ID&quot;:&quot;abort-incomplete-uploads&quot;,&quot;Status&quot;:&quot;Enabled&quot;,</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="s">  &quot;Filter&quot;:{&quot;Prefix&quot;:&quot;&quot;},</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="s">  &quot;AbortIncompleteMultipartUpload&quot;:{&quot;DaysAfterInitiation&quot;:3}}]}</span>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="s">EOF</span>
 </code></pre></div>
 <p>Pick a number of days longer than your slowest legitimate upload. <code>mc ilm import</code> replaces the bucket's whole lifecycle configuration, so merge with <code>mc ilm export</code> if the bucket already has rules. The rule also shows in the console, in the bucket's lifecycle settings. The worker evaluates it hourly by default (<code>[lifecycle] interval_seconds</code>).
 4. Alert on volume usage well before it is full (for example 85%).</p>
@@ -2357,11 +2406,11 @@ limit works around it; later releases open one part at a time.</p>
 <li>For moderate loads, these errors are transient and self-resolve (Arca retries internally).</li>
 <li>
 <p>For high-write workloads, switch to the PostgreSQL metadata backend:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="k">[storage]</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">metadata_backend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;postgres&quot;</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="k">[storage.postgres]</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">connection_string</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;postgresql://arca:secret@db:5432/arca&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">[storage]</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">metadata_backend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;postgres&quot;</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="k">[storage.postgres]</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">connection_string</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;postgresql://arca:secret@db:5432/arca&quot;</span>
 </code></pre></div>
 </li>
 </ul>
@@ -2374,10 +2423,10 @@ limit works around it; later releases open one part at a time.</p>
 <p><strong>Symptom</strong>: <code>GetObject</code> returns errors for objects that were encrypted with a previous master key.</p>
 <p><strong>Cause</strong>: When you rotate the master key, existing objects are still wrapped with the old key. Without the previous key configured, Arca cannot unwrap the per-object DEKs.</p>
 <p><strong>Solution</strong>: Set both the new and old keys in the config:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">[encryption]</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">master_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;new-base64-key&quot;</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="n">previous_master_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;old-base64-key&quot;</span><span class="w">      </span><span class="c1"># keeps old objects readable</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">[encryption]</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">master_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;new-base64-key&quot;</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="n">previous_master_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;old-base64-key&quot;</span><span class="w">      </span><span class="c1"># keeps old objects readable</span>
 </code></pre></div>
 <p>Then run <code>arca migrate-encryption</code> to re-wrap all DEKs with the new key. After migration completes, <code>previous_master_key</code> can be removed.</p>
 <h3 id="mixed-encrypted-and-unencrypted-objects">Mixed encrypted and unencrypted objects<a class="headerlink" href="#mixed-encrypted-and-unencrypted-objects" title="Permanent link">&para;</a></h3>
@@ -2394,27 +2443,27 @@ limit works around it; later releases open one part at a time.</p>
 <li>The data directory does not exist.</li>
 </ul>
 <p><strong>Solution</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># 1. Check config syntax by running manually</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>/usr/local/bin/arca<span class="w"> </span>serve<span class="w"> </span>--config-path<span class="w"> </span>/etc/arca/config.toml
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="c1"># 2. Verify binary architecture</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>file<span class="w"> </span>/usr/local/bin/arca
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="c1"># Should show: ELF 64-bit LSB ... x86-64 (or aarch64)</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="c1"># 3. Verify data directory exists</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># 1. Check config syntax by running manually</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>/usr/local/bin/arca<span class="w"> </span>serve<span class="w"> </span>--config-path<span class="w"> </span>/etc/arca/config.toml
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="c1"># 2. Verify binary architecture</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>file<span class="w"> </span>/usr/local/bin/arca
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="c1"># Should show: ELF 64-bit LSB ... x86-64 (or aarch64)</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="c1"># 3. Verify data directory exists</span>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca
 </code></pre></div>
 <h3 id="credentials-lost-after-restart">Credentials lost after restart<a class="headerlink" href="#credentials-lost-after-restart" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: After restarting Arca, the root credentials shown in logs are different.</p>
 <p><strong>Cause</strong>: Root credentials are generated on first startup and stored in the SQLite database. If the data directory was not persisted (e.g., Docker volume was removed, or <code>data_dir</code> pointed to a temporary location), the database was lost.</p>
 <p><strong>Solution</strong>: Ensure <code>data_dir</code> points to persistent storage and verify the SQLite database file exists:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca/metadata.db
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca/metadata.db
 </code></pre></div>
 <h2 id="kubernetes-specific">Kubernetes-Specific<a class="headerlink" href="#kubernetes-specific" title="Permanent link">&para;</a></h2>
 <h3 id="pod-stuck-in-crashloopbackoff">Pod stuck in CrashLoopBackOff<a class="headerlink" href="#pod-stuck-in-crashloopbackoff" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: The Arca pod repeatedly crashes and restarts.</p>
 <p><strong>Cause</strong>: Check the logs for the specific error:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>arca<span class="w"> </span>deploy/arca<span class="w"> </span>--previous
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>arca<span class="w"> </span>deploy/arca<span class="w"> </span>--previous
 </code></pre></div>
 <p>Common reasons:</p>
 <ul>
@@ -2423,52 +2472,65 @@ limit works around it; later releases open one part at a time.</p>
 <li>Liveness probe too aggressive (Arca still initializing).</li>
 </ul>
 <p><strong>Solution</strong>: Increase <code>initialDelaySeconds</code> on the liveness probe if the database migration takes time on first start:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nt">livenessProbe</span><span class="p">:</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">  </span><span class="nt">httpGet</span><span class="p">:</span>
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/admin/health</span>
-<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9000</span>
-<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">  </span><span class="nt">initialDelaySeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">15</span><span class="w">   </span><span class="c1"># increase if first-start migration is slow</span>
-<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="w">  </span><span class="nt">periodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="nt">livenessProbe</span><span class="p">:</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="w">  </span><span class="nt">httpGet</span><span class="p">:</span>
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/admin/health</span>
+<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9000</span>
+<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="w">  </span><span class="nt">initialDelaySeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">15</span><span class="w">   </span><span class="c1"># increase if first-start migration is slow</span>
+<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="w">  </span><span class="nt">periodSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
 </code></pre></div>
 <h3 id="console-pod-healthy-but-page-is-blank">Console Pod healthy but page is blank<a class="headerlink" href="#console-pod-healthy-but-page-is-blank" title="Permanent link">&para;</a></h3>
 <p><strong>Symptom</strong>: The console Pod is running, health checks pass, but the browser shows a blank page.</p>
-<p><strong>Cause</strong>: The <code>ARCA_ENDPOINT</code> environment variable is not set, so the console cannot inject the server URL. The login form renders but the endpoint field is empty and requests fail silently.</p>
-<p><strong>Solution</strong>: Verify the environment variable is set in the deployment:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>arca<span class="w"> </span>deploy/arca-console<span class="w"> </span>--<span class="w"> </span>printenv<span class="w"> </span>ARCA_ENDPOINT
+<p><strong>Cause</strong>: Neither <code>ARCA_ENDPOINT</code> nor <code>ARCA_UPSTREAM</code> is set, so the console cannot inject the server URL. The login form renders but the endpoint field is empty and requests fail silently.</p>
+<p><strong>Solution</strong>: Verify the environment variables in the deployment:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>arca<span class="w"> </span>deploy/arca-console<span class="w"> </span>--<span class="w"> </span>printenv<span class="w"> </span>ARCA_UPSTREAM<span class="w"> </span>ARCA_ENDPOINT
 </code></pre></div>
-<p>If empty, update the deployment to set it to the browser-accessible Arca URL.</p>
+<p>Set exactly one: <code>ARCA_UPSTREAM</code> to Arca's internal Service URL (proxy mode), or <code>ARCA_ENDPOINT</code> to the browser-accessible Arca URL (direct mode).</p>
+<h3 id="console-pod-restarts-in-proxy-mode">Console Pod restarts in proxy mode<a class="headerlink" href="#console-pod-restarts-in-proxy-mode" title="Permanent link">&para;</a></h3>
+<p><strong>Symptom</strong>: With <code>ARCA_UPSTREAM</code> set, the console container exits right after starting.</p>
+<p><strong>Cause</strong>: The logs (<code>kubectl logs deploy/arca-console</code>) name it:</p>
+<ul>
+<li><code>ARCA_UPSTREAM and ARCA_ENDPOINT are mutually exclusive</code>: remove one of the two.</li>
+<li><code>ARCA_UPSTREAM must be http(s)://host[:port] with no path</code>: the value has a path, a trailing component or an unsupported character.</li>
+<li><code>host not found in upstream</code>: nginx resolves the upstream name at startup. Check the Service name and namespace, and that Arca's Service exists before the console starts.</li>
+<li><code>ARCA_UPSTREAM_CA is not a readable file</code>: mount the CA file (for example from a ConfigMap) at the configured path.</li>
+</ul>
+<h3 id="console-uploads-fail-with-413-in-proxy-mode">Console uploads fail with 413 in proxy mode<a class="headerlink" href="#console-uploads-fail-with-413-in-proxy-mode" title="Permanent link">&para;</a></h3>
+<p><strong>Symptom</strong>: Small uploads work, larger ones fail with <code>413 Request Entity Too Large</code>.</p>
+<p><strong>Cause</strong>: In proxy mode uploads pass through every proxy in front of the console. The console's nginx does not limit body size, but an Ingress controller usually does (ingress-nginx defaults to 1 MB).</p>
+<p><strong>Solution</strong>: Lift the limit on the Ingress, e.g. <code>nginx.ingress.kubernetes.io/proxy-body-size: "0"</code>. Arca still enforces its own <code>[limits] max_body_size</code>.</p>
 <h2 id="debugging-tips">Debugging Tips<a class="headerlink" href="#debugging-tips" title="Permanent link">&para;</a></h2>
 <h3 id="enable-debug-logging">Enable debug logging<a class="headerlink" href="#enable-debug-logging" title="Permanent link">&para;</a></h3>
 <p>Set the <code>ARCA_LOG</code> environment variable for detailed output:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># systemd</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>systemctl<span class="w"> </span>edit<span class="w"> </span>arca
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="c1"># Add: Environment=ARCA_LOG=debug</span>
-<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>
-<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="c1"># Docker</span>
-<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="nv">ARCA_LOG</span><span class="o">=</span>debug<span class="w"> </span>bin/arca<span class="w"> </span>start<span class="w"> </span>-d
-<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a>
-<a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="c1"># Kubernetes — add to the container env</span>
-<a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a>env:
-<a id="__codelineno-26-10" name="__codelineno-26-10" href="#__codelineno-26-10"></a><span class="w">  </span>-<span class="w"> </span>name:<span class="w"> </span>ARCA_LOG
-<a id="__codelineno-26-11" name="__codelineno-26-11" href="#__codelineno-26-11"></a><span class="w">    </span>value:<span class="w"> </span><span class="s2">&quot;debug&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="c1"># systemd</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>systemctl<span class="w"> </span>edit<span class="w"> </span>arca
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="c1"># Add: Environment=ARCA_LOG=debug</span>
+<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a>
+<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="c1"># Docker</span>
+<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="nv">ARCA_LOG</span><span class="o">=</span>debug<span class="w"> </span>bin/arca<span class="w"> </span>start<span class="w"> </span>-d
+<a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a>
+<a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a><span class="c1"># Kubernetes — add to the container env</span>
+<a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a>env:
+<a id="__codelineno-27-10" name="__codelineno-27-10" href="#__codelineno-27-10"></a><span class="w">  </span>-<span class="w"> </span>name:<span class="w"> </span>ARCA_LOG
+<a id="__codelineno-27-11" name="__codelineno-27-11" href="#__codelineno-27-11"></a><span class="w">    </span>value:<span class="w"> </span><span class="s2">&quot;debug&quot;</span>
 </code></pre></div>
 <p>For targeted logging (e.g., only auth-related):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nv">ARCA_LOG</span><span class="o">=</span>info,arca_auth<span class="o">=</span>debug
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nv">ARCA_LOG</span><span class="o">=</span>info,arca_auth<span class="o">=</span>debug
 </code></pre></div>
 <h3 id="verify-s3-connectivity">Verify S3 connectivity<a class="headerlink" href="#verify-s3-connectivity" title="Permanent link">&para;</a></h3>
 <p>Quick smoke test from the command line:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="c1"># Health check (no auth required)</span>
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://arca:9000/admin/health<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>.
-<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>
-<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="c1"># List buckets (requires credentials)</span>
-<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>http://arca:9000
-<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>
-<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="c1"># With debug output</span>
-<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>http://arca:9000<span class="w"> </span>--debug<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-50
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="c1"># Health check (no auth required)</span>
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://arca:9000/admin/health<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>.
+<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>
+<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="c1"># List buckets (requires credentials)</span>
+<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>http://arca:9000
+<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>
+<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="c1"># With debug output</span>
+<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>aws<span class="w"> </span>s3<span class="w"> </span>ls<span class="w"> </span>--endpoint-url<span class="w"> </span>http://arca:9000<span class="w"> </span>--debug<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-50
 </code></pre></div>
 <h3 id="inspect-sigv4-signature-issues">Inspect SigV4 signature issues<a class="headerlink" href="#inspect-sigv4-signature-issues" title="Permanent link">&para;</a></h3>
 <p>If clients get <code>SignatureDoesNotMatch</code>, enable debug logging and look for:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>ARCA_LOG=debug,arca_auth=trace
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>ARCA_LOG=debug,arca_auth=trace
 </code></pre></div>
 <p>The auth module logs the canonical request and string-to-sign, which can be compared against the client's computed values. Common causes:</p>
 <ul>

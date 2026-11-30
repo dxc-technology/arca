@@ -1731,7 +1731,9 @@ In a Compose file, set <code>ulimits: nofile:</code> on the service.</p>
 80/443, and runs as the unprivileged user <code>10001:10001</code>; <code>-p 9080:8080</code> publishes
 it on host port 9080, as <code>bin/console</code> does. <code>ARCA_ENDPOINT</code> is the Arca URL the
 <strong>browser</strong> connects to (it must be reachable from the browser, not from the
-container); leave it out to type the endpoint at the login screen. To serve HTTPS,
+container); leave it out to type the endpoint at the login screen. To keep Arca
+off the browser's network, set <code>ARCA_UPSTREAM</code> (Arca's address as the console
+container sees it) instead: see <a href="../../guide/console/#connection-modes">Connection modes</a>. To serve HTTPS,
 mount a directory with the certificate and key PEM files at <code>/etc/nginx/certs</code> and
 publish port 8443; the private key is group-readable by Arca's service group, so
 add <code>--group-add 65532</code>:</p>

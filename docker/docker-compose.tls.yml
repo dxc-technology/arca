@@ -31,7 +31,7 @@ services:
     volumes:
       - ${ARCA_CERTS_DIR:-../certs}:/etc/nginx/certs:ro
     ports:
-      - "9443:8443"
+      - "${CONSOLE_TLS_HOST_PORT:-9443}:8443"
     profiles:
       - console
 

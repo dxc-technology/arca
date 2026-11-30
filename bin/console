@@ -10,6 +10,7 @@ set -euo pipefail
 #   bin/console start                Start in foreground
 #   bin/console start -d             Start in background
 #   bin/console start -d --build     Start in background, rebuild image first
+#   bin/console start -d --proxy     Proxy mode: the browser reaches Arca through the console
 #   bin/console start -d --release latest  Start the published image, no build
 #   bin/console stop                 Stop the console
 #   bin/console status               Show container status
@@ -36,10 +37,13 @@ usage() {
 }
 
 usage_start() {
-    echo "Usage: bin/console start [-d] [--build|--release <tag>]"
+    echo "Usage: bin/console start [-d] [--build|--release <tag>] [--proxy]"
     echo ""
     echo "Options:"
     echo "  -d       Run in background (detached)"
+    echo "  --proxy  Proxy mode: the console forwards API calls to Arca over the"
+    echo "           compose network, so the browser only talks to the console"
+    echo "           (http://localhost:9080, or https://localhost:9443 with TLS)"
     echo "  --build  Rebuild the Docker image before starting"
     echo "  --release <tag>"
     echo "           Run the published image (latest, X, X.Y or X.Y.Z) from ghcr.io"
@@ -63,11 +67,13 @@ cmd_start() {
     local detach=false
     local build=false
     local release=""
+    local proxy=false
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -d)       detach=true; shift ;;
             --build)  build=true; shift ;;
+            --proxy)  proxy=true; shift ;;
             --release)
                 if [[ -z "${2:-}" ]]; then
                     echo "Error: --release requires an image tag (latest, X, X.Y or X.Y.Z)" >&2
@@ -130,7 +136,43 @@ cmd_start() {
         args+=("-d")
     fi
 
-    $COMPOSE up --no-build "${args[@]+"${args[@]}"}" console
+    local override=""
+    if $proxy; then
+        configure_proxy_upstream "$COMPOSE" || exit 1
+        override="$TLS_CLIENT_OVERRIDE"
+    fi
+
+    local rc=0
+    $COMPOSE ${override:+-f "$override"} up --no-build "${args[@]+"${args[@]}"}" console || rc=$?
+    [[ -n "$override" ]] && rm -f -- "$override"
+    return "$rc"
+}
+
+# Proxy mode: point the console's nginx at the arca container instead of
+# handing the browser an endpoint. nginx resolves the name at startup, so the
+# server must already run. Over TLS the upstream is verified like any client
+# would: the local CA for certs/local, else the system CAs under a name the
+# user's certificate covers (resolve_tls_client_name, which also sets
+# TLS_CLIENT_OVERRIDE for the caller).
+configure_proxy_upstream() {  # configure_proxy_upstream <compose command>
+    local compose="$1"
+    if [[ -z "$($compose ps -q arca 2>/dev/null)" ]]; then
+        echo "Error: --proxy needs a running Arca server. Start one first, e.g.:" >&2
+        echo "  bin/arca start -d --build --dev --tls --encryption" >&2
+        return 1
+    fi
+    resolve_tls_client_name "$compose" console || return 1
+    export ARCA_CONSOLE_ENDPOINT=""
+    export ARCA_CONSOLE_UPSTREAM_CA=""
+    if ! $_HAS_TLS; then
+        export ARCA_CONSOLE_UPSTREAM="http://arca:9000"
+    elif [[ -z "$TLS_CLIENT_HOSTNAME" ]]; then
+        export ARCA_CONSOLE_UPSTREAM="https://arca:9000"
+        export ARCA_CONSOLE_UPSTREAM_CA="/etc/nginx/certs/arca-ca.crt"
+    else
+        export ARCA_CONSOLE_UPSTREAM="https://$TLS_CLIENT_HOSTNAME:9000"
+    fi
+    echo "==> Proxy mode: the console forwards /arca-api/ to $ARCA_CONSOLE_UPSTREAM"
 }
 
 cmd_stop() {

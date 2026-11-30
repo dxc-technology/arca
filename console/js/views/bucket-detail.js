@@ -1,4 +1,4 @@
-import { api } from '../api.js?v=write-errors-1';
+import { api } from '../api.js?v=console-proxy-1';
 import { formatBytes, ringColors, icons } from '../app.js';
 
 // Squarified treemap algorithm
@@ -974,11 +974,15 @@ export function bucketDetailView() {
       this.shareGenerating = true;
       this.shareError = '';
       try {
+        // Proxy mode: sign for Arca's internal URL (the Host nginx sends),
+        // then hand out the link under the console's own /arca-api/ prefix.
+        const endpoint = sessionStorage.getItem('arca_endpoint') || '';
+        const signEndpoint = sessionStorage.getItem('arca_sign_endpoint') || '';
         const resp = await api.adminPost('/presign', {
           bucket: this.bucketName,
           key: this.shareKey,
           expires: this.shareExpiry,
-          endpoint: sessionStorage.getItem('arca_endpoint') || undefined,
+          endpoint: signEndpoint || endpoint || undefined,
         });
         if (!resp.ok) {
           let errBody = {};
@@ -986,7 +990,9 @@ export function bucketDetailView() {
           throw new Error(errBody.message || errBody.error || `HTTP ${resp.status}`);
         }
         const body = await resp.json();
-        this.shareUrl = body.url;
+        this.shareUrl = signEndpoint && body.url.startsWith(signEndpoint + '/')
+          ? endpoint + body.url.slice(signEndpoint.length)
+          : body.url;
         this.shareExpiresAt = body.expires_at ? new Date(body.expires_at).toLocaleString() : '';
         await this.loadPresignedUrls();
       } catch (e) {

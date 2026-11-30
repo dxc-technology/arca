@@ -55,8 +55,10 @@ COPY js/ /usr/share/nginx/html/js/
 COPY assets/ /usr/share/nginx/html/assets/
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
+# Proxy mode (ARCA_UPSTREAM): generates the /arca-api/ nginx configuration.
+COPY arca-proxy-conf.sh /usr/local/bin/arca-proxy-conf
 
-RUN chmod +x /docker-entrypoint.sh && \
+RUN chmod +x /docker-entrypoint.sh /usr/local/bin/arca-proxy-conf && \
     mkdir -p /var/cache/nginx && \
     chown -R nginx:nginx /etc/nginx/http.d /usr/share/nginx/html \
                          /var/cache/nginx /var/lib/nginx /var/log/nginx /run/nginx
