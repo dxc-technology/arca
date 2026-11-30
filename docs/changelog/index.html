@@ -1267,7 +1267,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0370-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.37.0 — 2026-11-30
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.37.0 — 2026-11-30">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3621,7 +3632,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0370-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.37.0 — 2026-11-30
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.37.0 — 2026-11-30">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -5929,7 +5951,8 @@
 <p>All notable changes to this project are documented in this file.</p>
 <p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
-<h2 id="unreleased"><a href="https://github.com/dxc-technology/arca/compare/v0.36.1...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="unreleased"><a href="https://github.com/dxc-technology/arca/compare/v0.37.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="0370-2026-11-30"><a href="https://github.com/dxc-technology/arca/compare/v0.36.1...v0.37.0">0.37.0</a> — 2026-11-30<a class="headerlink" href="#0370-2026-11-30" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Console proxy mode: expose the console only, keep Arca internal.</strong> Set <code>ARCA_UPSTREAM</code> (e.g. <code>http://arca:9000</code>) instead of <code>ARCA_ENDPOINT</code> and the console's nginx forwards <code>/arca-api/</code> to Arca, which then only needs to be reachable from the console container: on Kubernetes, an Ingress on the console and Arca behind a <code>ClusterIP</code> Service. The browser still signs every request, for Arca's internal URL, and nginx forwards the raw path with that Host, so Arca needs no change and no forwarded-header trust. An <code>https://</code> upstream is always verified (<code>ARCA_UPSTREAM_CA</code>, else the system CAs); <code>ARCA_REAL_IP_FROM</code> trusts an Ingress controller's <code>X-Forwarded-For</code>, and any client-supplied one is otherwise replaced. Share links point at the console. The page carries <code>Content-Security-Policy: connect-src 'self'</code> in this mode, and every proxied response <code>Content-Security-Policy: sandbox; default-src 'none'</code> with <code>X-Content-Type-Options: nosniff</code>, so an uploaded HTML object opened from a share link runs no script on the console's origin, where the session's keys live. Direct mode is unchanged and remains the default; setting both variables is refused at startup. <code>bin/console start --proxy</code> tries it on the development stack, <code>bin/test console-proxy</code> tests it with plain and TLS upstreams.</li>

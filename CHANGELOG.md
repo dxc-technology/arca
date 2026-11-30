@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] — 2026-11-30
+
 ### Added
 
 - **Console proxy mode: expose the console only, keep Arca internal.** Set `ARCA_UPSTREAM` (e.g. `http://arca:9000`) instead of `ARCA_ENDPOINT` and the console's nginx forwards `/arca-api/` to Arca, which then only needs to be reachable from the console container: on Kubernetes, an Ingress on the console and Arca behind a `ClusterIP` Service. The browser still signs every request, for Arca's internal URL, and nginx forwards the raw path with that Host, so Arca needs no change and no forwarded-header trust. An `https://` upstream is always verified (`ARCA_UPSTREAM_CA`, else the system CAs); `ARCA_REAL_IP_FROM` trusts an Ingress controller's `X-Forwarded-For`, and any client-supplied one is otherwise replaced. Share links point at the console. The page carries `Content-Security-Policy: connect-src 'self'` in this mode, and every proxied response `Content-Security-Policy: sandbox; default-src 'none'` with `X-Content-Type-Options: nosniff`, so an uploaded HTML object opened from a share link runs no script on the console's origin, where the session's keys live. Direct mode is unchanged and remains the default; setting both variables is refused at startup. `bin/console start --proxy` tries it on the development stack, `bin/test console-proxy` tests it with plain and TLS upstreams.
@@ -1117,7 +1119,8 @@ Tagged but never published; its changes ship in [0.34.1](#0341-2026-10-30).
 - **Documentation site**: MkDocs with Material theme, architecture docs, user guides
 - Scratch-based production Docker image (8.6 MB)
 
-[Unreleased]: https://github.com/dxc-technology/arca/compare/v0.36.1...HEAD
+[Unreleased]: https://github.com/dxc-technology/arca/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/dxc-technology/arca/compare/v0.36.1...v0.37.0
 [0.36.1]: https://github.com/dxc-technology/arca/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/dxc-technology/arca/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/dxc-technology/arca/compare/v0.34.1...v0.35.0
