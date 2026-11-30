@@ -150,6 +150,16 @@ location ^~ /arca-api/ {
     proxy_buffering off;
     proxy_read_timeout 1h;
     proxy_send_timeout 1h;
+
+    # Objects are served from the console's own origin, where the session's
+    # keys live. An object opened as a document (a share link to an HTML
+    # file) must never run as that origin: sandbox gives it an opaque origin
+    # and no scripts, nosniff stops a text/plain object from being sniffed
+    # into HTML. A CSP on a response read with fetch() does not affect the
+    # console page that reads it. Arca's own header, if any, is replaced.
+    proxy_hide_header Content-Security-Policy;
+    add_header Content-Security-Policy "sandbox; default-src 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
 $ssl_block
 }
 EOF

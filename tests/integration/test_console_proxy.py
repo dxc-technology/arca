@@ -203,6 +203,26 @@ def test_presigned_link_through_proxy(bucket):
     assert get.content == b"shared"
 
 
+def test_objects_never_run_as_the_console_origin(bucket):
+    # An object is served from the console's origin, where the session keys
+    # live: opened as a document (a share link to an HTML file) it must get
+    # an opaque origin and no scripts. Checked on a signed read and on a
+    # presigned link, the way a victim would open it.
+    html = b"<html><script>alert(sessionStorage.length)</script></html>"
+    put = proxied("PUT", key_path(bucket, "evil.html"), body=html, headers={"Content-Type": "text/html"})
+    assert put.status_code == 200, put.text
+    body = json.dumps({"bucket": bucket, "key": "evil.html", "expires": 300, "endpoint": SIGN}).encode()
+    url = proxied("POST", "/admin/presign", body=body, headers={"Content-Type": "application/json"}).json()["url"]
+    for resp in (
+        proxied("GET", key_path(bucket, "evil.html")),
+        requests.get(PROXY + PREFIX + url[len(SIGN):], verify=CA_BUNDLE, timeout=10),
+    ):
+        assert resp.status_code == 200, resp.text
+        assert resp.content == html
+        assert resp.headers.get("Content-Security-Policy") == "sandbox; default-src 'none'"
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+
+
 def test_console_page_carries_csp_and_upstream():
     resp = requests.get(PROXY + "/", verify=CA_BUNDLE, timeout=10)
     assert resp.status_code == 200
