@@ -489,6 +489,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../access-control/" class="md-nav__link">
         
   
@@ -1556,6 +1584,17 @@
     <span class="md-ellipsis">
       
         Data Retention
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#preview-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preview Limits
       
     </span>
   </a>
@@ -2978,6 +3017,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#preview-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preview Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3128,7 +3178,7 @@
 </div>
 <p>Because signing happens in the browser, the console must be served from a secure context — <code>localhost</code> or HTTPS. See <a href="../../operations/troubleshooting/#cryptosubtle-is-undefined-or-sigv4-signing-fails">crypto.subtle is undefined</a> if the login fails to sign requests.</p>
 <h2 id="starting-the-console">Starting the Console<a class="headerlink" href="#starting-the-console" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">HTTP</label><label for="__tabbed_1_2">Published image</label><label for="__tabbed_1_3">HTTPS</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">HTTP</label><label for="__tabbed_1_2">Published image</label><label for="__tabbed_1_3">HTTPS</label><label for="__tabbed_1_4">Proxy mode</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
@@ -3156,18 +3206,33 @@
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span>ghcr.io/dxc-technology/arca-console:latest
 </code></pre></div>
 </div>
+<div class="tabbed-block">
+<p>Only the console is exposed: the browser talks to the console, which forwards the API calls to Arca. With the repository checked out, start Arca first, then:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--proxy
+</code></pre></div>
+<p>It works with or without <code>--tls</code> on the server. Over TLS the console verifies Arca's certificate (the local CA in <code>certs/local</code>, else the system CAs).</p>
+<p>With plain Docker, put both containers on one network and do not publish Arca's port:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>network<span class="w"> </span>create<span class="w"> </span>arca-net
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca<span class="w"> </span>--network<span class="w"> </span>arca-net<span class="w"> </span>-v<span class="w"> </span>arca-data:/data<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span>--ulimit<span class="w"> </span><span class="nv">nofile</span><span class="o">=</span><span class="m">65536</span>:65536<span class="w"> </span>ghcr.io/dxc-technology/arca:latest
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>--network<span class="w"> </span>arca-net<span class="w"> </span>-p<span class="w"> </span><span class="m">9080</span>:8080<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">ARCA_UPSTREAM</span><span class="o">=</span>http://arca:9000<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span>ghcr.io/dxc-technology/arca-console:latest
+</code></pre></div>
+<p>The login screen then has no endpoint field. See <a href="#proxy-mode">Proxy Mode</a> for TLS on the internal hop and what this mode protects.</p>
+</div>
 </div>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>Drop the <code>-d</code> flag to run in the foreground and see container logs in real time. Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span> to stop, or run <code>bin/console stop</code> (<code>docker stop arca-console</code> for the plain Docker run).</p>
 </div>
-<p>The <code>ARCA_ENDPOINT</code> environment variable controls which Arca server the console connects to (direct mode; for proxy mode, where only the console is exposed, see <a href="#connection-modes">Connection modes</a>). In the default Docker Compose setup, it's set to <code>http://localhost:9000</code> so the browser (running on the host) can reach Arca directly. With <code>docker run</code>, pass it with <code>-e ARCA_ENDPOINT=...</code>. The container listens on 8080 (HTTP) and 8443 (HTTPS), mapped to host ports 9080 and 9443 by Compose. With TLS, the endpoint is not preset: enter it at the login screen.</p>
+<p>The console has two <a href="#connection-modes">connection modes</a>: in <strong>direct mode</strong> (the default) the browser calls Arca itself, in <strong>proxy mode</strong> it calls only the console, which forwards to Arca. The <code>ARCA_ENDPOINT</code> environment variable controls which Arca server the browser connects to in direct mode. In the default Docker Compose setup, it's set to <code>http://localhost:9000</code> so the browser (running on the host) can reach Arca directly. With <code>docker run</code>, pass it with <code>-e ARCA_ENDPOINT=...</code>. The container listens on 8080 (HTTP) and 8443 (HTTPS), mapped to host ports 9080 and 9443 by Compose. With TLS, the endpoint is not preset: enter it at the login screen.</p>
 <h2 id="login">Login<a class="headerlink" href="#login" title="Permanent link">&para;</a></h2>
 <p><img alt="Console login screen" src="../../assets/screenshots/console-login.png" /></p>
 <p>Enter the Arca endpoint URL and your credentials:</p>
 <ul>
-<li><strong>Endpoint</strong>: the URL of your Arca server (e.g., <code>http://localhost:9000</code>)</li>
+<li><strong>Endpoint</strong>: the URL of your Arca server (e.g., <code>http://localhost:9000</code>); not asked in proxy mode</li>
 <li><strong>Access Key</strong>: your S3 access key ID</li>
 <li><strong>Secret Key</strong>: your S3 secret access key</li>
 </ul>
@@ -3630,13 +3695,20 @@ create it on another user from the <a href="#user-management">Users</a> view.</p
 <h3 id="general">General<a class="headerlink" href="#general" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>S3 Region</strong> — default region for HeadBucket, GetBucketLocation, and presigned URL generation. Can also be set per-bucket.</li>
+<li><strong>Log Level</strong> — the server's log filter, applied at once without a restart. Unlike the other settings it is never locked: a level saved here overrides <code>server.log_level</code> and <code>ARCA_LOG</code> (see <a href="../configuration/#log-level">Log level</a>).</li>
 </ul>
 <h3 id="data-retention">Data Retention<a class="headerlink" href="#data-retention" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Audit Log Retention</strong> — days to keep audit log entries (0 = keep forever, default: 90 days)</li>
 <li><strong>Notification Event Retention</strong> — days to keep notification event records (0 = keep forever, default: 7 days)</li>
 <li><strong>Metrics Retention</strong> — days to keep metrics snapshots (0 = keep forever, default: 30 days)</li>
+<li><strong>Replication Journal Retention</strong> — days to keep completed replication journal entries (0 = keep forever, default: 30 days)</li>
 </ul>
+<h3 id="preview-limits">Preview Limits<a class="headerlink" href="#preview-limits" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Images, PDF and HTML</strong>, <strong>Text and Markdown</strong>, <strong>Video</strong> — the largest object, in MB, the object browser previews (defaults: 10, 1 and 100 MB; 0 = unlimited). Larger objects can still be downloaded.</li>
+</ul>
+<p>The setting keys, their config-file equivalents and the precedence rules are listed in <a href="../configuration/#console-managed-settings">Configuration → Console-Managed Settings</a>.</p>
 <h2 id="custom-deployment">Custom Deployment<a class="headerlink" href="#custom-deployment" title="Permanent link">&para;</a></h2>
 <h3 id="connection-modes">Connection modes<a class="headerlink" href="#connection-modes" title="Permanent link">&para;</a></h3>
 <p>The console signs every request in the browser; what changes between the two modes is where the browser sends it.</p>
@@ -3712,26 +3784,26 @@ create it on another user from the <a href="#user-management">Users</a> view.</p
 </table>
 <h3 id="separate-network-direct-mode">Separate Network (direct mode)<a class="headerlink" href="#separate-network-direct-mode" title="Permanent link">&para;</a></h3>
 <p>The console can run on a different host or network from Arca. In direct mode the browser (not the console container) makes API requests to Arca, so the <strong>browser</strong> must be able to reach the Arca endpoint URL.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">services</span><span class="p">:</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">console</span><span class="p">:</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/dxc-technology/arca-console:latest</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;9080:8080&quot;</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_ENDPOINT=https://s3.example.com</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">services</span><span class="p">:</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">console</span><span class="p">:</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/dxc-technology/arca-console:latest</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;9080:8080&quot;</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_ENDPOINT=https://s3.example.com</span>
 </code></pre></div>
 <h3 id="proxy-mode">Proxy Mode<a class="headerlink" href="#proxy-mode" title="Permanent link">&para;</a></h3>
 <p>The console's nginx forwards <code>/arca-api/</code> to <code>ARCA_UPSTREAM</code>, so Arca can stay on an internal network:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">services</span><span class="p">:</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">arca</span><span class="p">:</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/dxc-technology/arca:latest</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="c1"># no ports: reachable only on the compose network</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">console</span><span class="p">:</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/dxc-technology/arca-console:latest</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;9080:8080&quot;</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_UPSTREAM=http://arca:9000</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">services</span><span class="p">:</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">arca</span><span class="p">:</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/dxc-technology/arca:latest</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="c1"># no ports: reachable only on the compose network</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span><span class="nt">console</span><span class="p">:</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/dxc-technology/arca-console:latest</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;9080:8080&quot;</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ARCA_UPSTREAM=http://arca:9000</span>
 </code></pre></div>
 <p>To try it with the development stack, add <code>--proxy</code> to <code>bin/console start</code>.</p>
 <p><strong>How signing works.</strong> SigV4 covers the <code>Host</code> header and the exact path. The browser sends <code>https://console.example.com/arca-api/bucket/key</code>, but signs it as if it were talking to <code>http://arca:9000/bucket/key</code>. nginx removes the prefix, forwards the raw path unchanged (never the decoded one, which would alter keys such as <code>a%2Fb</code> or <code>x+y</code>) and sends <code>Host: arca:9000</code>. What Arca receives is exactly what was signed. The public host name of the console plays no part, so it does not interact with <code>[server] domain</code>.</p>
@@ -3752,25 +3824,25 @@ create it on another user from the <a href="#user-management">Users</a> view.</p
 <p><strong>Operational notes.</strong></p>
 <ul>
 <li>nginx resolves the upstream name when it starts and fails if it cannot: start Arca first. A Kubernetes Service keeps a stable address; on plain Docker, restart the console if Arca's container address changes.</li>
-<li>Request bodies and responses are streamed (<code>client_max_body_size 0</code>, no buffering), so the upload limit is Arca's own <code>[limits] max_body_size</code>. An Ingress in front of the console has its own limit (for ingress-nginx: <code>nginx.ingress.kubernetes.io/proxy-body-size: "0"</code>).</li>
+<li>Request bodies and responses are streamed (<code>client_max_body_size 0</code>, no buffering), so the upload limit is Arca's own <code>[server.limits] max_body_size</code>. An Ingress in front of the console has its own limit (for ingress-nginx: <code>nginx.ingress.kubernetes.io/proxy-body-size: "0"</code>).</li>
 <li><code>/arca-api/</code> is reserved: the console never uses that path for its own files.</li>
 </ul>
 <h3 id="reverse-proxy">Reverse Proxy<a class="headerlink" href="#reverse-proxy" title="Permanent link">&para;</a></h3>
 <p>When placing the console behind a reverse proxy:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">server</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">console.example.com</span><span class="p">;</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="kn">client_max_body_size</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">   </span><span class="c1"># proxy mode: uploads go through here</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">        </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://console:8080</span><span class="p">;</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$remote_addr</span><span class="p">;</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">        </span><span class="kn">proxy_request_buffering</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
-<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">        </span><span class="kn">proxy_buffering</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
-<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">server</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">console.example.com</span><span class="p">;</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="kn">client_max_body_size</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">   </span><span class="c1"># proxy mode: uploads go through here</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">        </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://console:8080</span><span class="p">;</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$remote_addr</span><span class="p">;</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">        </span><span class="kn">proxy_request_buffering</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">        </span><span class="kn">proxy_buffering</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="p">}</span>
 </code></pre></div>
 <p>In direct mode the console is a static single-page application and the API calls go from the browser straight to Arca, so the body-size and buffering settings are not needed. In proxy mode every upload and download passes through this proxy too.</p>
 

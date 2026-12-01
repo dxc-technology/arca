@@ -165,6 +165,14 @@ Arca includes a browser-based web console for managing buckets, objects, and cre
 
     Open `https://your-domain:9443`, then enter the Arca HTTPS endpoint (e.g. `https://your-domain:9000`) and your credentials.
 
+=== "Proxy mode"
+
+    ```bash
+    bin/console start -d --proxy
+    ```
+
+    The browser talks only to the console, which forwards the API calls to Arca over the compose network, so Arca does not need to be reachable from the browser. Open [http://localhost:9080](http://localhost:9080) (or `https://localhost:9443` when Arca runs with `--tls`) and enter your credentials: there is no endpoint field. This is the mode to use when only the console should be exposed, see [Connection modes](../guide/console.md#connection-modes).
+
 !!! tip
     As with `bin/arca`, drop the `-d` flag to see console container logs in real time. Stop it with `bin/console stop` (`docker stop arca-console` for the plain Docker run).
 
@@ -179,8 +187,8 @@ Convenience scripts in `bin/` wrap docker compose commands:
 | Script | Description |
 |--------|-------------|
 | `bin/build` | Build the Docker image |
-| `bin/arca` | Manage the Arca server (`start`, `stop`, `status`, `logs`). Use `--tls` for HTTPS, `-c <path>` for a custom config. |
-| `bin/console` | Manage the web console (`start`, `stop`, `status`, `logs`). Inherits TLS and the other features from the running Arca. |
+| `bin/arca` | Manage the Arca server (`start`, `stop`, `status`, `logs`). Use `--tls` for HTTPS, `--encryption` or `--kms` for encryption at rest, `--postgres` for the [PostgreSQL metadata backend](../guide/postgresql.md), `--config <path>` for a custom config. |
+| `bin/console` | Manage the web console (`start`, `stop`, `status`, `logs`). Inherits TLS and the other features from the running Arca; `--proxy` starts it in proxy mode. |
 | `bin/test` | Run unit + integration tests (`unit`, `integration`, or both) |
 | `bin/screenshots` | Take automated console screenshots for documentation |
 | `bin/s3-tests` | Run Ceph s3-tests compatibility suite |
@@ -192,5 +200,7 @@ Convenience scripts in `bin/` wrap docker compose commands:
 ## Next Steps
 
 - [Configuration](../guide/configuration.md) — customize server settings and manage credentials
+- [PostgreSQL Metadata Backend](../guide/postgresql.md) — use PostgreSQL instead of the embedded SQLite database
+- [Production Deployment](../operations/deployment.md) — Docker Compose, systemd and Kubernetes
 - [S3 API Reference](../reference/s3-api.md) — full details on supported operations
 - [Web Console](../guide/console.md) — browser-based bucket and credential management

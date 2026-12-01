@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **PostgreSQL metadata backend guide.** A new page covers when to choose PostgreSQL over SQLite, the database and role it needs (one database per node), `[storage.postgres]`, local testing with `bin/arca start --postgres`, moving between backends and backups. It also documents that the connection to PostgreSQL is never encrypted, so a server that enforces TLS cannot be used.
+- **Configuration reference completed.** `server.region`, `server.log_level`, `storage.metadata_backend`, `[storage.postgres]`, `[notifications]` and `[replication]` were missing. A new section lists the console-managed settings with their config-file equivalents and precedence, including the log level's own (a level saved in the console overrides `ARCA_LOG`). The environment variable section says which variables exist and points to the console's. The Admin API reference gains the `/admin/settings` endpoints.
+- **Console proxy mode in the getting-started pages.** Quick Start, Installation, the console guide and the production deployment guide now show how to run the console in proxy mode with `bin/console start --proxy`, plain Docker and Docker Compose, next to direct mode.
+- Smaller fixes: the console upload limit is `[server.limits] max_body_size`; the console Settings page also has the log level, the replication journal retention and the preview limits; only `journal_retention_days` is console-managed, not `journal_max_age_days`; the connector timeouts example is not the defaults; switching the backend in the config alone starts on an empty database.
+
 ## [0.37.0] — 2026-11-30
 
 ### Added

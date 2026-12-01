@@ -487,6 +487,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guide/postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guide/access-control/" class="md-nav__link">
         
   
@@ -2412,6 +2440,7 @@ limit works around it; later releases open one part at a time.</p>
 <a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="k">[storage.postgres]</span>
 <a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">connection_string</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;postgresql://arca:secret@db:5432/arca&quot;</span>
 </code></pre></div>
+<p>Changing the config alone starts Arca on an empty database: copy the existing metadata first with <code>arca migrate-db --to postgres</code>, see <a href="../../guide/postgresql/#moving-between-backends">PostgreSQL Metadata Backend</a>.</p>
 </li>
 </ul>
 <h3 id="arca-serve-refuses-to-start-offline-rewrite-in-progress">"arca serve" refuses to start: offline rewrite in progress<a class="headerlink" href="#arca-serve-refuses-to-start-offline-rewrite-in-progress" title="Permanent link">&para;</a></h3>

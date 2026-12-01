@@ -587,6 +587,34 @@
   
   
     <li class="md-nav__item">
+      <a href="guide/postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="guide/access-control/" class="md-nav__link">
         
   
@@ -1460,8 +1488,8 @@
 <ul>
 <li><strong>S3 API compatible</strong> — works with aws-cli, boto3, rclone, and any S3 client</li>
 <li><strong>Streaming-first</strong> — never buffers full objects in memory</li>
-<li><strong>Disaster recovery</strong> — sidecar <code>.meta</code> files alongside every blob enable full database rebuild</li>
-<li><strong>Modular storage</strong> — metadata backend behind traits (SQLite now, Postgres later)</li>
+<li><strong>Disaster recovery</strong> — sidecar <code>.meta</code> files alongside every blob let <code>arca recover</code> rebuild the object index from the blob files (with <a href="operations/recovery/">known limits</a>)</li>
+<li><strong>Modular storage</strong> — metadata backend behind traits: embedded SQLite by default, or <a href="guide/postgresql/">PostgreSQL</a></li>
 <li><strong>Web console</strong> — browser-based UI for managing buckets, objects, and credentials</li>
 <li><strong>Admin API</strong> — JSON endpoints for monitoring and credential management</li>
 <li><strong>Written in Rust</strong> — memory safety, performance, zero-cost abstractions</li>

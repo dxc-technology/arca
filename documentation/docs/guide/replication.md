@@ -191,7 +191,7 @@ This matches S3's eventual-consistency semantics: replicated writes never silent
 
 ## Journal retention
 
-The existing retention-purge worker prunes `completed` journal rows older than `journal_retention_days` (default 30). A hard cap `journal_max_age_days` (default 90) prunes rows of **any** status, so even a destination that has been offline indefinitely won't blow up the journal. Both thresholds are exposed in the console Settings page next to the other retention knobs.
+The existing retention-purge worker prunes `completed` journal rows older than `journal_retention_days` (default 30). A hard cap `journal_max_age_days` (default 90) prunes rows of **any** status, so even a destination that has been offline indefinitely won't blow up the journal. The console Settings page exposes `journal_retention_days` (as Replication Journal Retention) next to the other retention knobs; `journal_max_age_days` is set in the config file only.
 
 ## TOML configuration reference
 

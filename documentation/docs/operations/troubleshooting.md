@@ -330,6 +330,8 @@ A finished backup leaves no unfinished uploads, so a list that grows by the same
     connection_string = "postgresql://arca:secret@db:5432/arca"
     ```
 
+    Changing the config alone starts Arca on an empty database: copy the existing metadata first with `arca migrate-db --to postgres`, see [PostgreSQL Metadata Backend](../guide/postgresql.md#moving-between-backends).
+
 ### "arca serve" refuses to start: offline rewrite in progress
 
 **Symptom**: `arca serve` exits immediately with `refusing to start the server. An offline rewrite was started at ... and did not finish cleanly`, naming a command (for example `arca encrypt-existing --bucket photos`) and the path `<data_dir>/.offline-rewrite-in-progress`.

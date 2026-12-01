@@ -489,6 +489,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../access-control/" class="md-nav__link">
         
   
@@ -1897,7 +1925,7 @@
 </ul>
 <p>This matches S3's eventual-consistency semantics: replicated writes never silently overwrite a newer destination version, and there is no cross-instance coordination protocol.</p>
 <h2 id="journal-retention">Journal retention<a class="headerlink" href="#journal-retention" title="Permanent link">&para;</a></h2>
-<p>The existing retention-purge worker prunes <code>completed</code> journal rows older than <code>journal_retention_days</code> (default 30). A hard cap <code>journal_max_age_days</code> (default 90) prunes rows of <strong>any</strong> status, so even a destination that has been offline indefinitely won't blow up the journal. Both thresholds are exposed in the console Settings page next to the other retention knobs.</p>
+<p>The existing retention-purge worker prunes <code>completed</code> journal rows older than <code>journal_retention_days</code> (default 30). A hard cap <code>journal_max_age_days</code> (default 90) prunes rows of <strong>any</strong> status, so even a destination that has been offline indefinitely won't blow up the journal. The console Settings page exposes <code>journal_retention_days</code> (as Replication Journal Retention) next to the other retention knobs; <code>journal_max_age_days</code> is set in the config file only.</p>
 <h2 id="toml-configuration-reference">TOML configuration reference<a class="headerlink" href="#toml-configuration-reference" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[replication]</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">poll_interval_seconds</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="mi">15</span><span class="w">     </span><span class="c1"># worker tick</span>

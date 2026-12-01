@@ -602,6 +602,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guide/postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guide/access-control/" class="md-nav__link">
         
   
@@ -1584,7 +1612,7 @@ for <code>localhost</code> on the first start, and keeps them valid. See the
 </div>
 <h2 id="start-the-web-console">Start the Web Console<a class="headerlink" href="#start-the-web-console" title="Permanent link">&para;</a></h2>
 <p>Arca includes a browser-based web console for managing buckets, objects, and credentials:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:3"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><input id="__tabbed_5_3" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">HTTP</label><label for="__tabbed_5_2">Published image</label><label for="__tabbed_5_3">HTTPS</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:4"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><input id="__tabbed_5_3" name="__tabbed_5" type="radio" /><input id="__tabbed_5_4" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">HTTP</label><label for="__tabbed_5_2">Published image</label><label for="__tabbed_5_3">HTTPS</label><label for="__tabbed_5_4">Proxy mode</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
@@ -1607,6 +1635,11 @@ for <code>localhost</code> on the first start, and keeps them valid. See the
 </code></pre></div>
 <p>The console has no <code>--tls</code> flag: it inherits TLS from the Arca server started with <code>bin/arca start -d --tls</code>.</p>
 <p>Open <code>https://your-domain:9443</code>, then enter the Arca HTTPS endpoint (e.g. <code>https://your-domain:9000</code>) and your credentials.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--proxy
+</code></pre></div>
+<p>The browser talks only to the console, which forwards the API calls to Arca over the compose network, so Arca does not need to be reachable from the browser. Open <a href="http://localhost:9080">http://localhost:9080</a> (or <code>https://localhost:9443</code> when Arca runs with <code>--tls</code>) and enter your credentials: there is no endpoint field. This is the mode to use when only the console should be exposed, see <a href="../../guide/console/#connection-modes">Connection modes</a>.</p>
 </div>
 </div>
 </div>
@@ -1632,11 +1665,11 @@ for <code>localhost</code> on the first start, and keeps them valid. See the
 </tr>
 <tr>
 <td><code>bin/arca</code></td>
-<td>Manage the Arca server (<code>start</code>, <code>stop</code>, <code>status</code>, <code>logs</code>). Use <code>--tls</code> for HTTPS, <code>-c &lt;path&gt;</code> for a custom config.</td>
+<td>Manage the Arca server (<code>start</code>, <code>stop</code>, <code>status</code>, <code>logs</code>). Use <code>--tls</code> for HTTPS, <code>--encryption</code> or <code>--kms</code> for encryption at rest, <code>--postgres</code> for the <a href="../../guide/postgresql/">PostgreSQL metadata backend</a>, <code>--config &lt;path&gt;</code> for a custom config.</td>
 </tr>
 <tr>
 <td><code>bin/console</code></td>
-<td>Manage the web console (<code>start</code>, <code>stop</code>, <code>status</code>, <code>logs</code>). Inherits TLS and the other features from the running Arca.</td>
+<td>Manage the web console (<code>start</code>, <code>stop</code>, <code>status</code>, <code>logs</code>). Inherits TLS and the other features from the running Arca; <code>--proxy</code> starts it in proxy mode.</td>
 </tr>
 <tr>
 <td><code>bin/test</code></td>
@@ -1671,6 +1704,8 @@ for <code>localhost</code> on the first start, and keeps them valid. See the
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../guide/configuration/">Configuration</a> — customize server settings and manage credentials</li>
+<li><a href="../../guide/postgresql/">PostgreSQL Metadata Backend</a> — use PostgreSQL instead of the embedded SQLite database</li>
+<li><a href="../../operations/deployment/">Production Deployment</a> — Docker Compose, systemd and Kubernetes</li>
 <li><a href="../../reference/s3-api/">S3 API Reference</a> — full details on supported operations</li>
 <li><a href="../../guide/console/">Web Console</a> — browser-based bucket and credential management</li>
 </ul>

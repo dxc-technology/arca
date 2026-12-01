@@ -314,7 +314,7 @@ The Arca Console exposes the same probe as a **Test connection** button next to 
 
 ## Tuning timeouts
 
-All connector operations inherit a per-connector timeout from `[notifications]`:
+All connector operations inherit a per-connector timeout from `[notifications]`. The values below are an example, not the defaults (the defaults are in [Configuration → Notifications](configuration.md#notifications)):
 
 ```toml
 [notifications]

@@ -16,7 +16,7 @@
         <link rel="prev" href="../../getting-started/quick-start/">
       
       
-        <link rel="next" href="../access-control/">
+        <link rel="next" href="../postgresql/">
       
       
         
@@ -687,6 +687,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#replication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cluster-high-availability" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -755,6 +777,62 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Environment Variables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#server_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#web-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Web console
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#console-managed-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console-Managed Settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Console-Managed Settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#log-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Log level
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -783,6 +861,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1747,6 +1853,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#replication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cluster-high-availability" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1815,6 +1943,62 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Environment Variables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#server_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#web-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Web console
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#console-managed-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console-Managed Settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Console-Managed Settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#log-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Log level
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1866,7 +2050,8 @@
 <li><strong>Config file</strong> — static server settings (bind address, storage paths, logging). Set once at deploy time, rarely changes.</li>
 <li><strong>Database</strong> — dynamic runtime data (credentials, users, grants). Managed via <a href="../cli/">CLI commands</a>.</li>
 </ul>
-<p>The default config file is <code>config/default.toml</code> in the repository. At runtime, the binary looks for <code>/etc/arca/config.toml</code> by default (override with <code>--config-path</code>).</p>
+<p>The default config file is <code>config/default.toml</code> in the repository, and <code>deploy/config/arca.toml</code> is a fully commented sample. At runtime, the binary looks for <code>/etc/arca/config.toml</code> by default (override with <code>--config-path</code>).</p>
+<p>This page is the reference for every setting of the config file, every environment variable and every console-managed setting. Only <code>[server]</code> and <code>[storage]</code> are required; every other section is optional and every setting has a default unless marked <em>(required)</em>. Unknown keys are ignored, so a misspelled key silently keeps its default: check the startup log after a change.</p>
 <h2 id="config-file">Config File<a class="headerlink" href="#config-file" title="Permanent link">&para;</a></h2>
 <h3 id="server">Server<a class="headerlink" href="#server" title="Permanent link">&para;</a></h3>
 <table>
@@ -1893,6 +2078,16 @@
 <td><em>(none)</em></td>
 <td>Base domain for virtual-hosted-style requests (e.g. <code>s3.example.com</code>). When set, requests to <code>bucket.s3.example.com</code> are rewritten to path-style <code>/{bucket}/...</code>. Leave unset to use path-style only.</td>
 </tr>
+<tr>
+<td><code>server.region</code></td>
+<td><em>(console-managed, <code>us-east-1</code>)</em></td>
+<td>S3 region returned by <code>GetBucketLocation</code> and <code>HeadBucket</code> and used for presigned URLs. When set here it is locked in the console; otherwise it is a <a href="#console-managed-settings">console-managed setting</a>.</td>
+</tr>
+<tr>
+<td><code>server.log_level</code></td>
+<td><code>info</code></td>
+<td>Startup log filter, in <code>tracing</code> syntax (<code>debug</code>, <code>info,arca_auth=debug</code>). <code>ARCA_LOG</code> overrides it, and a level saved from the console overrides both (see <a href="#log-level">Log level</a>).</td>
+</tr>
 </tbody>
 </table>
 <h3 id="storage">Storage<a class="headerlink" href="#storage" title="Permanent link">&para;</a></h3>
@@ -1908,7 +2103,22 @@
 <tr>
 <td><code>storage.data_dir</code></td>
 <td><code>/data</code></td>
-<td>Root directory for SQLite database (<code>arca.db</code>) and blob storage (<code>blobs/</code> subdirectory)</td>
+<td>Root directory for SQLite database (<code>arca.db</code>) and blob storage (<code>blobs/</code> subdirectory). With PostgreSQL the blobs still live here.</td>
+</tr>
+<tr>
+<td><code>storage.metadata_backend</code></td>
+<td><code>sqlite</code></td>
+<td>Metadata backend: <code>sqlite</code> or <code>postgres</code>. Left at <code>sqlite</code>, the presence of a <code>[storage.postgres]</code> section selects PostgreSQL.</td>
+</tr>
+<tr>
+<td><code>storage.postgres.connection_string</code></td>
+<td><em>(required for postgres)</em></td>
+<td><code>postgresql://user:password@host:port/database</code>, percent-encode special characters in the password. The connection is never encrypted, see the <a href="../postgresql/">PostgreSQL guide</a>.</td>
+</tr>
+<tr>
+<td><code>storage.postgres.max_connections</code></td>
+<td><code>20</code></td>
+<td>Size limit of the PostgreSQL connection pool, per node.</td>
 </tr>
 <tr>
 <td><code>storage.blob_prefix_depth</code></td>
@@ -2056,6 +2266,7 @@
 </tbody>
 </table>
 <p>When <code>[encryption.kms]</code> is present, the master key is fetched from Vault/OpenBAO at startup. See the <a href="../encryption/#kms-integration-vaultopenbao">Encryption guide</a> for details.</p>
+<p>See <a href="../postgresql/">PostgreSQL Metadata Backend</a> for requirements, the TLS limitation, migration from SQLite and backups.</p>
 <h3 id="compression">Compression<a class="headerlink" href="#compression" title="Permanent link">&para;</a></h3>
 <p>Compression is <strong>per-bucket and console-managed</strong> — it has no TOML configuration. The blob layer always wraps writes with the compression engine, which only activates on buckets that have been opted in via the console (or the <code>PUT /{bucket}?compression</code> S3 subresource). See the <a href="../compression/">Compression guide</a> for the full workflow and XML schema.</p>
 <h3 id="request-limits">Request Limits<a class="headerlink" href="#request-limits" title="Permanent link">&para;</a></h3>
@@ -2276,6 +2487,117 @@
 </tr>
 </tbody>
 </table>
+<h3 id="notifications">Notifications<a class="headerlink" href="#notifications" title="Permanent link">&para;</a></h3>
+<p>The <code>[notifications]</code> section only tunes the delivery of <a href="../connectors/">bucket event notifications</a>; notifications work without it.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notifications.channel_size</code></td>
+<td><code>10000</code></td>
+<td>Size of the in-memory queue between the request path and the delivery worker.</td>
+</tr>
+<tr>
+<td><code>notifications.max_retries</code></td>
+<td><code>3</code></td>
+<td>Delivery attempts after the first one before an event is marked failed.</td>
+</tr>
+<tr>
+<td><code>notifications.retry_base_seconds</code></td>
+<td><code>1</code></td>
+<td>Base of the exponential retry backoff (<code>base * 2^attempt</code>).</td>
+</tr>
+<tr>
+<td><code>notifications.event_retention_days</code></td>
+<td><em>(console-managed, 7)</em></td>
+<td>Days to keep notification event records, <code>0</code> = forever. When set here it is locked in the console.</td>
+</tr>
+<tr>
+<td><code>notifications.webhook_timeout_seconds</code></td>
+<td><code>30</code></td>
+<td>Webhook HTTP request timeout.</td>
+</tr>
+<tr>
+<td><code>notifications.kafka_timeout_seconds</code></td>
+<td><code>10</code></td>
+<td>Kafka connector timeout.</td>
+</tr>
+<tr>
+<td><code>notifications.grpc_timeout_seconds</code></td>
+<td><code>10</code></td>
+<td>gRPC connector timeout.</td>
+</tr>
+<tr>
+<td><code>notifications.smtp_timeout_seconds</code></td>
+<td><code>15</code></td>
+<td>SMTP connector timeout.</td>
+</tr>
+<tr>
+<td><code>notifications.amqp_timeout_seconds</code>, <code>redis_timeout_seconds</code>, <code>nats_timeout_seconds</code>, <code>mqtt_timeout_seconds</code>, <code>postgresql_timeout_seconds</code>, <code>mysql_timeout_seconds</code>, <code>mongodb_timeout_seconds</code>, <code>elasticsearch_timeout_seconds</code>, <code>syslog_timeout_seconds</code></td>
+<td><code>5</code> each</td>
+<td>Connection timeout of the other connectors.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="replication">Replication<a class="headerlink" href="#replication" title="Permanent link">&para;</a></h3>
+<p>The <code>[replication]</code> section tunes the <a href="../replication/">bucket replication</a> worker; replication rules themselves are per bucket.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>replication.poll_interval_seconds</code></td>
+<td><code>15</code></td>
+<td>How often the worker reads the journal.</td>
+</tr>
+<tr>
+<td><code>replication.batch_size</code></td>
+<td><code>100</code></td>
+<td>Journal entries claimed per tick.</td>
+</tr>
+<tr>
+<td><code>replication.max_retries</code></td>
+<td><code>10</code></td>
+<td>Delivery attempts before an entry is marked failed.</td>
+</tr>
+<tr>
+<td><code>replication.retry_base_seconds</code></td>
+<td><code>5</code></td>
+<td>Base of the exponential retry backoff, capped at one hour.</td>
+</tr>
+<tr>
+<td><code>replication.request_timeout_seconds</code></td>
+<td><code>60</code></td>
+<td>Timeout of a request to the destination.</td>
+</tr>
+<tr>
+<td><code>replication.source_endpoint_id</code></td>
+<td><code>arca</code></td>
+<td>Identifier sent as <code>x-amz-arca-replication-source</code>, so a destination that replicates back does not loop. Set a unique, stable value per deployment.</td>
+</tr>
+<tr>
+<td><code>replication.journal_retention_days</code></td>
+<td><code>30</code> (console-managed)</td>
+<td>Days to keep completed journal entries. When the <code>[replication]</code> section is present this value is locked in the console, even if left at its default.</td>
+</tr>
+<tr>
+<td><code>replication.journal_max_age_days</code></td>
+<td><code>90</code></td>
+<td>Days after which any journal entry is purged, whatever its status.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="cluster-high-availability">Cluster (High Availability)<a class="headerlink" href="#cluster-high-availability" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2399,44 +2721,49 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">bind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.0.0.0&quot;</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9000</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># domain = &quot;s3.example.com&quot;  # optional, enables virtual-hosted-style requests</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1"># [server.tls]               # optional, enables HTTPS</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># cert_dir = &quot;/etc/arca/certs&quot;</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># cert_file = &quot;arca-server.crt&quot;</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># key_file = &quot;arca-server.key&quot;</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="c1"># [server.limits]             # optional, all have sane defaults</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1"># max_body_size = 5000000000  # 5 GB (S3 single PutObject limit)</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="c1"># rate_limit_per_second = 100 # per-credential, 0 = disabled</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="c1"># rate_limit_burst = 200</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="c1"># drain_timeout_seconds = 30</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="c1"># [server.cache]              # optional, enabled by default</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="c1"># enabled = true</span>
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="c1"># bucket_cache_size = 1000</span>
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="c1"># object_cache_size = 10000</span>
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="c1"># [server.runtime]            # optional</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="c1"># worker_threads = 0           # 0 = num_cpus</span>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="c1"># max_blocking_threads = 0     # 0 = tokio&#39;s default (512)</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="c1"># [server.http]               # optional, defaults shown</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="c1"># h2_max_concurrent_streams = 200</span>
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="k">[storage]</span>
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="n">data_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/data&quot;</span>
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="c1"># blob_prefix_depth = 2  # optional, default is 2</span>
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="c1"># fsync = true           # optional, default is true (see Durability below)</span>
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>
-<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="c1"># [encryption]               # optional, enables SSE-S3</span>
-<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="c1"># enabled = true</span>
-<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="c1"># master_key = &quot;base64...&quot;   # generate with: arca encryption generate-key</span>
-<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>
-<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="c1"># Alternative: fetch master key from Vault/OpenBAO</span>
-<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="c1"># [encryption.kms]</span>
-<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="c1"># endpoint = &quot;http://vault:8200&quot;</span>
-<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="c1"># auth_method = &quot;token&quot;</span>
-<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a><span class="c1"># token = &quot;s.my-vault-token&quot;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># region = &quot;eu-west-1&quot;        # optional, locks the region (default: console-managed, us-east-1)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># [server.tls]               # optional, enables HTTPS</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># cert_dir = &quot;/etc/arca/certs&quot;</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># cert_file = &quot;arca-server.crt&quot;</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1"># key_file = &quot;arca-server.key&quot;</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1"># [server.limits]             # optional, all have sane defaults</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="c1"># max_body_size = 5000000000  # 5 GB (S3 single PutObject limit)</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="c1"># rate_limit_per_second = 100 # per-credential, 0 = disabled</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="c1"># rate_limit_burst = 200</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="c1"># drain_timeout_seconds = 30</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="c1"># [server.cache]              # optional, enabled by default</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="c1"># enabled = true</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="c1"># bucket_cache_size = 1000</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="c1"># object_cache_size = 10000</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="c1"># [server.runtime]            # optional</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="c1"># worker_threads = 0           # 0 = num_cpus</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="c1"># max_blocking_threads = 0     # 0 = tokio&#39;s default (512)</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="c1"># [server.http]               # optional, defaults shown</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="c1"># h2_max_concurrent_streams = 200</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="k">[storage]</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="n">data_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/data&quot;</span>
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="c1"># blob_prefix_depth = 2  # optional, default is 2</span>
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="c1"># fsync = true           # optional, default is true (see Durability below)</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>
+<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="c1"># [storage.postgres]          # optional, PostgreSQL instead of SQLite</span>
+<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="c1"># connection_string = &quot;postgresql://arca:change-me@db:5432/arca&quot;</span>
+<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a><span class="c1"># max_connections = 20</span>
+<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>
+<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="c1"># [encryption]               # optional, enables SSE-S3</span>
+<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="c1"># enabled = true</span>
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="c1"># master_key = &quot;base64...&quot;   # generate with: arca encryption generate-key</span>
+<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>
+<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a><span class="c1"># Alternative: fetch master key from Vault/OpenBAO</span>
+<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a><span class="c1"># [encryption.kms]</span>
+<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a><span class="c1"># endpoint = &quot;http://vault:8200&quot;</span>
+<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a><span class="c1"># auth_method = &quot;token&quot;</span>
+<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a><span class="c1"># token = &quot;s.my-vault-token&quot;</span>
 </code></pre></div>
 <h3 id="blob-storage">Blob Storage<a class="headerlink" href="#blob-storage" title="Permanent link">&para;</a></h3>
 <p>Object data is stored as blob files under <code>{data_dir}/blobs/</code>, sharded into a hierarchy of 2-character prefix directories derived from the blob UUID. The <code>blob_prefix_depth</code> setting controls how many levels of prefix directories are used.</p>
@@ -2505,7 +2832,7 @@
 <p><code>fsync = false</code> restores the throughput of releases before 0.31.0, at the cost of durability: writes stay atomic (a sidecar is never half written, the database stays consistent), but objects acknowledged shortly before a power loss or kernel crash can be missing or truncated afterwards. A process crash alone loses nothing, the data is already in the operating system. The server logs a warning at startup when <code>fsync</code> is off. Choose it only when lost uploads can be re-sent, for example for a cache or a copy that can be rebuilt from elsewhere.</p>
 <p>Audit-log entries are committed in batches whatever this setting says (when 1024 entries are queued or 1 second after the first one, and at once on graceful shutdown), so a crash can lose up to the last second of audit entries.</p>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
-<p>Credentials are stored in the SQLite database (<code>{data_dir}/arca.db</code>) and managed via the <a href="../cli/#arca-credential"><code>arca credential</code></a> CLI command:</p>
+<p>Credentials are stored in the metadata database (<code>{data_dir}/arca.db</code>, or PostgreSQL) and managed via the <a href="../cli/#arca-credential"><code>arca credential</code></a> CLI command:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Add a credential (auto-generates access key and secret key)</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;my app&quot;</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
@@ -2535,7 +2862,8 @@
 <a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>========================================
 </code></pre></div>
 <h2 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
-<p>Environment variables override the corresponding config file values. This is useful for Docker/Kubernetes deployments where you want a single base config but need to vary a few settings per instance.</p>
+<h3 id="server_1">Server<a class="headerlink" href="#server_1" title="Permanent link">&para;</a></h3>
+<p>Only the variables below are read; there is no generic <code>ARCA_&lt;SECTION&gt;_&lt;KEY&gt;</code> mapping for the other settings. The three overrides are useful for Docker and Kubernetes deployments that share one base config but vary a few settings per instance.</p>
 <table>
 <thead>
 <tr>
@@ -2558,7 +2886,7 @@
 </tr>
 <tr>
 <td><code>ARCA_LOG</code></td>
-<td>Logging level filter (default: <code>info</code>). Example: <code>ARCA_LOG=debug</code>. Supports per-module filtering (e.g. <code>ARCA_LOG=info,arca_auth=debug</code>).</td>
+<td>Log filter at startup, overriding <code>server.log_level</code> (default: <code>info</code>). Example: <code>ARCA_LOG=debug</code>. Supports per-module filtering (e.g. <code>ARCA_LOG=info,arca_auth=debug</code>).</td>
 </tr>
 <tr>
 <td><code>ARCA_ROOT_ACCESS_KEY</code></td>
@@ -2570,7 +2898,87 @@
 </tr>
 </tbody>
 </table>
-<p>When both <code>ARCA_ROOT_ACCESS_KEY</code> and <code>ARCA_ROOT_SECRET_KEY</code> are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. This is useful for Docker Compose testing setups where you need known credentials.</p>
+<p>When both <code>ARCA_ROOT_ACCESS_KEY</code> and <code>ARCA_ROOT_SECRET_KEY</code> are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. This is useful for Docker Compose testing setups where you need known credentials. Do not set them in production.</p>
+<p>The log format is not an environment variable: it is the <code>--log-format text|json</code> option of <a href="../cli/#arca-serve"><code>arca serve</code></a>.</p>
+<h3 id="web-console">Web console<a class="headerlink" href="#web-console" title="Permanent link">&para;</a></h3>
+<p>The console container has its own variables, which select its <a href="../console/#connection-modes">connection mode</a>: <code>ARCA_ENDPOINT</code> (direct mode), <code>ARCA_UPSTREAM</code>, <code>ARCA_UPSTREAM_CA</code> and <code>ARCA_REAL_IP_FROM</code> (proxy mode). They are described in <a href="../console/#environment-variables">Web Console → Environment Variables</a>.</p>
+<h2 id="console-managed-settings">Console-Managed Settings<a class="headerlink" href="#console-managed-settings" title="Permanent link">&para;</a></h2>
+<p>A few instance-wide settings live in the database instead of the config file, so they can be changed at runtime from the console's <strong>Settings</strong> view or the <a href="../../reference/admin-api/#settings">Admin API</a>. For most of them the precedence is <strong>config file &gt; database &gt; default</strong>: a value set in the config file is locked, shown read-only in the console, and the API refuses to change it (<code>409</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Setting key</th>
+<th>Config file equivalent</th>
+<th>Default</th>
+<th>Applies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>region</code></td>
+<td><code>server.region</code></td>
+<td><code>us-east-1</code></td>
+<td>Immediately</td>
+</tr>
+<tr>
+<td><code>log_level</code></td>
+<td><code>server.log_level</code> (and <code>ARCA_LOG</code>)</td>
+<td><code>info</code></td>
+<td>Immediately, see below</td>
+</tr>
+<tr>
+<td><code>audit_retention_days</code></td>
+<td><code>monitoring.audit.retention_days</code></td>
+<td><code>90</code></td>
+<td>At the next retention purge</td>
+</tr>
+<tr>
+<td><code>metrics_retention_days</code></td>
+<td><code>monitoring.metrics.retention_days</code></td>
+<td><code>30</code></td>
+<td>At the next retention purge</td>
+</tr>
+<tr>
+<td><code>notification_retention_days</code></td>
+<td><code>notifications.event_retention_days</code></td>
+<td><code>7</code></td>
+<td>At the next retention purge</td>
+</tr>
+<tr>
+<td><code>replication_retention_days</code></td>
+<td><code>replication.journal_retention_days</code></td>
+<td><code>30</code></td>
+<td>At the next retention purge</td>
+</tr>
+<tr>
+<td><code>preview_max_size_mb</code></td>
+<td>none</td>
+<td><code>10</code></td>
+<td>Console preview limit for images, PDF and HTML, <code>0</code> = unlimited</td>
+</tr>
+<tr>
+<td><code>preview_max_text_mb</code></td>
+<td>none</td>
+<td><code>1</code></td>
+<td>Console preview limit for text and Markdown, <code>0</code> = unlimited</td>
+</tr>
+<tr>
+<td><code>preview_max_video_mb</code></td>
+<td>none</td>
+<td><code>100</code></td>
+<td>Console preview limit for video, <code>0</code> = unlimited</td>
+</tr>
+</tbody>
+</table>
+<p>The retention values are in days, <code>0</code> keeps entries forever. In a <a href="../ha/">cluster</a> these settings replicate to every node.</p>
+<h3 id="log-level">Log level<a class="headerlink" href="#log-level" title="Permanent link">&para;</a></h3>
+<p>The log level is the exception to the precedence above, so that an operator can raise it on a running server without editing files:</p>
+<ol>
+<li>At startup the filter is <code>ARCA_LOG</code> if set, else <code>server.log_level</code>, else <code>info</code>.</li>
+<li>Once the database is open, a level saved from the console replaces it.</li>
+<li>Saving a level applies it at once. Resetting it (the console's reset button, or <code>DELETE /admin/settings/log_level</code>) applies <code>server.log_level</code>, or <code>info</code>, at once; <code>ARCA_LOG</code> is only read again at the next restart.</li>
+</ol>
+<p>In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart.</p>
 <h2 id="config-file-location">Config File Location<a class="headerlink" href="#config-file-location" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

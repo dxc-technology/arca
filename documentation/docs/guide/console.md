@@ -75,10 +75,33 @@ Because signing happens in the browser, the console must be served from a secure
         ghcr.io/dxc-technology/arca-console:latest
     ```
 
+=== "Proxy mode"
+
+    Only the console is exposed: the browser talks to the console, which forwards the API calls to Arca. With the repository checked out, start Arca first, then:
+
+    ```bash
+    bin/console start -d --proxy
+    ```
+
+    It works with or without `--tls` on the server. Over TLS the console verifies Arca's certificate (the local CA in `certs/local`, else the system CAs).
+
+    With plain Docker, put both containers on one network and do not publish Arca's port:
+
+    ```bash
+    docker network create arca-net
+    docker run -d --name arca --network arca-net -v arca-data:/data \
+        --ulimit nofile=65536:65536 ghcr.io/dxc-technology/arca:latest
+    docker run -d --name arca-console --network arca-net -p 9080:8080 \
+        -e ARCA_UPSTREAM=http://arca:9000 \
+        ghcr.io/dxc-technology/arca-console:latest
+    ```
+
+    The login screen then has no endpoint field. See [Proxy Mode](#proxy-mode) for TLS on the internal hop and what this mode protects.
+
 !!! tip
     Drop the `-d` flag to run in the foreground and see container logs in real time. Press ++ctrl+c++ to stop, or run `bin/console stop` (`docker stop arca-console` for the plain Docker run).
 
-The `ARCA_ENDPOINT` environment variable controls which Arca server the console connects to (direct mode; for proxy mode, where only the console is exposed, see [Connection modes](#connection-modes)). In the default Docker Compose setup, it's set to `http://localhost:9000` so the browser (running on the host) can reach Arca directly. With `docker run`, pass it with `-e ARCA_ENDPOINT=...`. The container listens on 8080 (HTTP) and 8443 (HTTPS), mapped to host ports 9080 and 9443 by Compose. With TLS, the endpoint is not preset: enter it at the login screen.
+The console has two [connection modes](#connection-modes): in **direct mode** (the default) the browser calls Arca itself, in **proxy mode** it calls only the console, which forwards to Arca. The `ARCA_ENDPOINT` environment variable controls which Arca server the browser connects to in direct mode. In the default Docker Compose setup, it's set to `http://localhost:9000` so the browser (running on the host) can reach Arca directly. With `docker run`, pass it with `-e ARCA_ENDPOINT=...`. The container listens on 8080 (HTTP) and 8443 (HTTPS), mapped to host ports 9080 and 9443 by Compose. With TLS, the endpoint is not preset: enter it at the login screen.
 
 ## Login
 
@@ -86,7 +109,7 @@ The `ARCA_ENDPOINT` environment variable controls which Arca server the console 
 
 Enter the Arca endpoint URL and your credentials:
 
-- **Endpoint**: the URL of your Arca server (e.g., `http://localhost:9000`)
+- **Endpoint**: the URL of your Arca server (e.g., `http://localhost:9000`); not asked in proxy mode
 - **Access Key**: your S3 access key ID
 - **Secret Key**: your S3 secret access key
 
@@ -646,12 +669,20 @@ The Settings view is available to **admin credentials only**. It manages instanc
 ### General
 
 - **S3 Region** — default region for HeadBucket, GetBucketLocation, and presigned URL generation. Can also be set per-bucket.
+- **Log Level** — the server's log filter, applied at once without a restart. Unlike the other settings it is never locked: a level saved here overrides `server.log_level` and `ARCA_LOG` (see [Log level](configuration.md#log-level)).
 
 ### Data Retention
 
 - **Audit Log Retention** — days to keep audit log entries (0 = keep forever, default: 90 days)
 - **Notification Event Retention** — days to keep notification event records (0 = keep forever, default: 7 days)
 - **Metrics Retention** — days to keep metrics snapshots (0 = keep forever, default: 30 days)
+- **Replication Journal Retention** — days to keep completed replication journal entries (0 = keep forever, default: 30 days)
+
+### Preview Limits
+
+- **Images, PDF and HTML**, **Text and Markdown**, **Video** — the largest object, in MB, the object browser previews (defaults: 10, 1 and 100 MB; 0 = unlimited). Larger objects can still be downloaded.
+
+The setting keys, their config-file equivalents and the precedence rules are listed in [Configuration → Console-Managed Settings](configuration.md#console-managed-settings).
 
 ## Custom Deployment
 
@@ -732,7 +763,7 @@ To try it with the development stack, add `--proxy` to `bin/console start`.
 **Operational notes.**
 
 - nginx resolves the upstream name when it starts and fails if it cannot: start Arca first. A Kubernetes Service keeps a stable address; on plain Docker, restart the console if Arca's container address changes.
-- Request bodies and responses are streamed (`client_max_body_size 0`, no buffering), so the upload limit is Arca's own `[limits] max_body_size`. An Ingress in front of the console has its own limit (for ingress-nginx: `nginx.ingress.kubernetes.io/proxy-body-size: "0"`).
+- Request bodies and responses are streamed (`client_max_body_size 0`, no buffering), so the upload limit is Arca's own `[server.limits] max_body_size`. An Ingress in front of the console has its own limit (for ingress-nginx: `nginx.ingress.kubernetes.io/proxy-body-size: "0"`).
 - `/arca-api/` is reserved: the console never uses that path for its own files.
 
 ### Reverse Proxy

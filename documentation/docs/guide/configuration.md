@@ -7,7 +7,9 @@ Arca follows a MinIO-like configuration model:
 - **Config file** — static server settings (bind address, storage paths, logging). Set once at deploy time, rarely changes.
 - **Database** — dynamic runtime data (credentials, users, grants). Managed via [CLI commands](cli.md).
 
-The default config file is `config/default.toml` in the repository. At runtime, the binary looks for `/etc/arca/config.toml` by default (override with `--config-path`).
+The default config file is `config/default.toml` in the repository, and `deploy/config/arca.toml` is a fully commented sample. At runtime, the binary looks for `/etc/arca/config.toml` by default (override with `--config-path`).
+
+This page is the reference for every setting of the config file, every environment variable and every console-managed setting. Only `[server]` and `[storage]` are required; every other section is optional and every setting has a default unless marked *(required)*. Unknown keys are ignored, so a misspelled key silently keeps its default: check the startup log after a change.
 
 ## Config File
 
@@ -18,12 +20,17 @@ The default config file is `config/default.toml` in the repository. At runtime, 
 | `server.bind` | `0.0.0.0` | Address to listen on |
 | `server.port` | `9000` | Port to listen on |
 | `server.domain` | *(none)* | Base domain for virtual-hosted-style requests (e.g. `s3.example.com`). When set, requests to `bucket.s3.example.com` are rewritten to path-style `/{bucket}/...`. Leave unset to use path-style only. |
+| `server.region` | *(console-managed, `us-east-1`)* | S3 region returned by `GetBucketLocation` and `HeadBucket` and used for presigned URLs. When set here it is locked in the console; otherwise it is a [console-managed setting](#console-managed-settings). |
+| `server.log_level` | `info` | Startup log filter, in `tracing` syntax (`debug`, `info,arca_auth=debug`). `ARCA_LOG` overrides it, and a level saved from the console overrides both (see [Log level](#log-level)). |
 
 ### Storage
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `storage.data_dir` | `/data` | Root directory for SQLite database (`arca.db`) and blob storage (`blobs/` subdirectory) |
+| `storage.data_dir` | `/data` | Root directory for SQLite database (`arca.db`) and blob storage (`blobs/` subdirectory). With PostgreSQL the blobs still live here. |
+| `storage.metadata_backend` | `sqlite` | Metadata backend: `sqlite` or `postgres`. Left at `sqlite`, the presence of a `[storage.postgres]` section selects PostgreSQL. |
+| `storage.postgres.connection_string` | *(required for postgres)* | `postgresql://user:password@host:port/database`, percent-encode special characters in the password. The connection is never encrypted, see the [PostgreSQL guide](postgresql.md). |
+| `storage.postgres.max_connections` | `20` | Size limit of the PostgreSQL connection pool, per node. |
 | `storage.blob_prefix_depth` | `2` | Number of 2-char prefix directory levels for blob file sharding (1–4). Higher values spread files across more directories, reducing files-per-directory at the cost of deeper paths. See [blob storage](#blob-storage) below. |
 | `storage.fsync` | `true` | Make every acknowledged write survive a power loss or kernel crash: blob data, sidecars and new shard directories are fsynced and SQLite commits with `synchronous=FULL`. `false` skips the fsyncs (SQLite `NORMAL`): faster on slow disks, but objects acknowledged shortly before a power loss can be lost or truncated (writes stay atomic). Applies to the live server only, the offline tools are always durable. See [durability](#durability-fsync) below. |
 | `storage.blob_gc_enabled` | `false` | Enable the opt-in single-node background worker that periodically reclaims orphaned blob files (see [`arca gc`](cli.md#arca-gc)). Ignored under clustering, where the anti-entropy worker reclaims orphans. On very large stores, prefer cron-ing `arca gc` so the full-store scan runs outside the serving process. |
@@ -66,6 +73,8 @@ When `[encryption]` is present and `enabled = true`, all new objects are encrypt
 | `encryption.kms.ca_file` | *(none)* | CA certificate for Vault TLS. |
 
 When `[encryption.kms]` is present, the master key is fetched from Vault/OpenBAO at startup. See the [Encryption guide](encryption.md#kms-integration-vaultopenbao) for details.
+
+See [PostgreSQL Metadata Backend](postgresql.md) for requirements, the TLS limitation, migration from SQLite and backups.
 
 ### Compression
 
@@ -140,6 +149,37 @@ The cache is transparent to clients: write operations (create/delete bucket, put
 |---------|---------|-------------|
 | `lifecycle.interval_seconds` | `3600` | How often the background worker evaluates bucket lifecycle rules (expirations, noncurrent-version deletes, stale-multipart aborts), in seconds (≥ 1). Fixed at startup. In a cluster only the [worker leader](ha.md#background-workers-one-leader-for-shared-work-every-node-for-its-own) runs the evaluation. |
 
+### Notifications
+
+The `[notifications]` section only tunes the delivery of [bucket event notifications](connectors.md); notifications work without it.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `notifications.channel_size` | `10000` | Size of the in-memory queue between the request path and the delivery worker. |
+| `notifications.max_retries` | `3` | Delivery attempts after the first one before an event is marked failed. |
+| `notifications.retry_base_seconds` | `1` | Base of the exponential retry backoff (`base * 2^attempt`). |
+| `notifications.event_retention_days` | *(console-managed, 7)* | Days to keep notification event records, `0` = forever. When set here it is locked in the console. |
+| `notifications.webhook_timeout_seconds` | `30` | Webhook HTTP request timeout. |
+| `notifications.kafka_timeout_seconds` | `10` | Kafka connector timeout. |
+| `notifications.grpc_timeout_seconds` | `10` | gRPC connector timeout. |
+| `notifications.smtp_timeout_seconds` | `15` | SMTP connector timeout. |
+| `notifications.amqp_timeout_seconds`, `redis_timeout_seconds`, `nats_timeout_seconds`, `mqtt_timeout_seconds`, `postgresql_timeout_seconds`, `mysql_timeout_seconds`, `mongodb_timeout_seconds`, `elasticsearch_timeout_seconds`, `syslog_timeout_seconds` | `5` each | Connection timeout of the other connectors. |
+
+### Replication
+
+The `[replication]` section tunes the [bucket replication](replication.md) worker; replication rules themselves are per bucket.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `replication.poll_interval_seconds` | `15` | How often the worker reads the journal. |
+| `replication.batch_size` | `100` | Journal entries claimed per tick. |
+| `replication.max_retries` | `10` | Delivery attempts before an entry is marked failed. |
+| `replication.retry_base_seconds` | `5` | Base of the exponential retry backoff, capped at one hour. |
+| `replication.request_timeout_seconds` | `60` | Timeout of a request to the destination. |
+| `replication.source_endpoint_id` | `arca` | Identifier sent as `x-amz-arca-replication-source`, so a destination that replicates back does not loop. Set a unique, stable value per deployment. |
+| `replication.journal_retention_days` | `30` (console-managed) | Days to keep completed journal entries. When the `[replication]` section is present this value is locked in the console, even if left at its default. |
+| `replication.journal_max_age_days` | `90` | Days after which any journal entry is purged, whatever its status. |
+
 ### Cluster (High Availability)
 
 | Setting | Default | Description |
@@ -175,6 +215,7 @@ When `[cluster]` is enabled, every node holds the full dataset and replicates wr
 bind = "0.0.0.0"
 port = 9000
 # domain = "s3.example.com"  # optional, enables virtual-hosted-style requests
+# region = "eu-west-1"        # optional, locks the region (default: console-managed, us-east-1)
 
 # [server.tls]               # optional, enables HTTPS
 # cert_dir = "/etc/arca/certs"
@@ -203,6 +244,10 @@ port = 9000
 data_dir = "/data"
 # blob_prefix_depth = 2  # optional, default is 2
 # fsync = true           # optional, default is true (see Durability below)
+
+# [storage.postgres]          # optional, PostgreSQL instead of SQLite
+# connection_string = "postgresql://arca:change-me@db:5432/arca"
+# max_connections = 20
 
 # [encryption]               # optional, enables SSE-S3
 # enabled = true
@@ -254,7 +299,7 @@ Audit-log entries are committed in batches whatever this setting says (when 1024
 
 ## Credentials
 
-Credentials are stored in the SQLite database (`{data_dir}/arca.db`) and managed via the [`arca credential`](cli.md#arca-credential) CLI command:
+Credentials are stored in the metadata database (`{data_dir}/arca.db`, or PostgreSQL) and managed via the [`arca credential`](cli.md#arca-credential) CLI command:
 
 ```bash
 # Add a credential (auto-generates access key and secret key)
@@ -291,18 +336,54 @@ On first startup, if no credentials exist, Arca auto-generates a root access key
 
 ## Environment Variables
 
-Environment variables override the corresponding config file values. This is useful for Docker/Kubernetes deployments where you want a single base config but need to vary a few settings per instance.
+### Server
+
+Only the variables below are read; there is no generic `ARCA_<SECTION>_<KEY>` mapping for the other settings. The three overrides are useful for Docker and Kubernetes deployments that share one base config but vary a few settings per instance.
 
 | Variable | Description |
 |----------|-------------|
 | `ARCA_SERVER_BIND` | Override `server.bind` (e.g. `127.0.0.1`). |
 | `ARCA_SERVER_PORT` | Override `server.port` (e.g. `8080`). |
 | `ARCA_STORAGE_DATA_DIR` | Override `storage.data_dir` (e.g. `/mnt/data`). |
-| `ARCA_LOG` | Logging level filter (default: `info`). Example: `ARCA_LOG=debug`. Supports per-module filtering (e.g. `ARCA_LOG=info,arca_auth=debug`). |
+| `ARCA_LOG` | Log filter at startup, overriding `server.log_level` (default: `info`). Example: `ARCA_LOG=debug`. Supports per-module filtering (e.g. `ARCA_LOG=info,arca_auth=debug`). |
 | `ARCA_ROOT_ACCESS_KEY` | Override root credential access key (used when no active credentials exist). For testing/CI. |
 | `ARCA_ROOT_SECRET_KEY` | Override root credential secret key (used with `ARCA_ROOT_ACCESS_KEY`). Both must be set. |
 
-When both `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY` are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. This is useful for Docker Compose testing setups where you need known credentials.
+When both `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY` are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. This is useful for Docker Compose testing setups where you need known credentials. Do not set them in production.
+
+The log format is not an environment variable: it is the `--log-format text|json` option of [`arca serve`](cli.md#arca-serve).
+
+### Web console
+
+The console container has its own variables, which select its [connection mode](console.md#connection-modes): `ARCA_ENDPOINT` (direct mode), `ARCA_UPSTREAM`, `ARCA_UPSTREAM_CA` and `ARCA_REAL_IP_FROM` (proxy mode). They are described in [Web Console → Environment Variables](console.md#environment-variables).
+
+## Console-Managed Settings
+
+A few instance-wide settings live in the database instead of the config file, so they can be changed at runtime from the console's **Settings** view or the [Admin API](../reference/admin-api.md#settings). For most of them the precedence is **config file > database > default**: a value set in the config file is locked, shown read-only in the console, and the API refuses to change it (`409`).
+
+| Setting key | Config file equivalent | Default | Applies |
+|---|---|---|---|
+| `region` | `server.region` | `us-east-1` | Immediately |
+| `log_level` | `server.log_level` (and `ARCA_LOG`) | `info` | Immediately, see below |
+| `audit_retention_days` | `monitoring.audit.retention_days` | `90` | At the next retention purge |
+| `metrics_retention_days` | `monitoring.metrics.retention_days` | `30` | At the next retention purge |
+| `notification_retention_days` | `notifications.event_retention_days` | `7` | At the next retention purge |
+| `replication_retention_days` | `replication.journal_retention_days` | `30` | At the next retention purge |
+| `preview_max_size_mb` | none | `10` | Console preview limit for images, PDF and HTML, `0` = unlimited |
+| `preview_max_text_mb` | none | `1` | Console preview limit for text and Markdown, `0` = unlimited |
+| `preview_max_video_mb` | none | `100` | Console preview limit for video, `0` = unlimited |
+
+The retention values are in days, `0` keeps entries forever. In a [cluster](ha.md) these settings replicate to every node.
+
+### Log level
+
+The log level is the exception to the precedence above, so that an operator can raise it on a running server without editing files:
+
+1. At startup the filter is `ARCA_LOG` if set, else `server.log_level`, else `info`.
+2. Once the database is open, a level saved from the console replaces it.
+3. Saving a level applies it at once. Resetting it (the console's reset button, or `DELETE /admin/settings/log_level`) applies `server.log_level`, or `info`, at once; `ARCA_LOG` is only read again at the next restart.
+
+In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart.
 
 ## Config File Location
 

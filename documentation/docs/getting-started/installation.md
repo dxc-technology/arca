@@ -2,9 +2,10 @@
 
 ## Prerequisites
 
-- **Docker** and **Docker Compose** (v2)
+- **Docker** and **Docker Compose** (v2), for the container images and to build from source. The [Linux packages](#linux-packages-deb-rpm) and the [standalone binary](#standalone-binary) need neither.
+- **Git**, to build from source or use the `bin/` scripts
 - **aws-cli** or **MinIO Client (mc)** (optional, for S3 CLI operations)
-- **Git**
+- **PostgreSQL** (optional): Arca embeds SQLite by default, see [PostgreSQL Metadata Backend](../guide/postgresql.md)
 
 ## Pre-built Images
 
@@ -90,9 +91,30 @@ The console listens on 8080 (HTTP) and 8443 (HTTPS) inside the container, not on
 80/443, and runs as the unprivileged user `10001:10001`; `-p 9080:8080` publishes
 it on host port 9080, as `bin/console` does. `ARCA_ENDPOINT` is the Arca URL the
 **browser** connects to (it must be reachable from the browser, not from the
-container); leave it out to type the endpoint at the login screen. To keep Arca
-off the browser's network, set `ARCA_UPSTREAM` (Arca's address as the console
-container sees it) instead: see [Connection modes](../guide/console.md#connection-modes). To serve HTTPS,
+container); leave it out to type the endpoint at the login screen.
+
+To expose only the console and keep Arca off the browser's network, run the
+console in **proxy mode**: set `ARCA_UPSTREAM` (Arca's address as the console
+container sees it) instead of `ARCA_ENDPOINT`, and do not publish Arca's port.
+The browser then calls the console, which forwards the API calls to Arca:
+
+```bash
+docker network create arca-net
+docker run -d --name arca --network arca-net -v arca-data:/data \
+    --ulimit nofile=65536:65536 \
+    ghcr.io/dxc-technology/arca:latest
+docker run -d --name arca-console --network arca-net -p 9080:8080 \
+    -e ARCA_UPSTREAM=http://arca:9000 \
+    ghcr.io/dxc-technology/arca-console:latest
+```
+
+Start Arca first: the console resolves the upstream name when it starts. S3
+clients other than the console cannot reach Arca in this setup; publish its port
+as well if they need it. See [Connection modes](../guide/console.md#connection-modes)
+for the choice between the two modes, and [Proxy Mode](../guide/console.md#proxy-mode)
+for TLS between the console and Arca.
+
+To serve HTTPS,
 mount a directory with the certificate and key PEM files at `/etc/nginx/certs` and
 publish port 8443; the private key is group-readable by Arca's service group, so
 add `--group-add 65532`:
@@ -346,3 +368,5 @@ The [Ceph s3-tests](https://github.com/ceph/s3-tests) suite runs the industry-st
 
 - [Quick Start](quick-start.md) — create buckets and upload objects
 - [Configuration](../guide/configuration.md) — customize server settings
+- [PostgreSQL Metadata Backend](../guide/postgresql.md) — use PostgreSQL instead of SQLite
+- [Production Deployment](../operations/deployment.md) — Docker Compose, systemd and Kubernetes

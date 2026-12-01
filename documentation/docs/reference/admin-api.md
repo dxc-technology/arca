@@ -1322,6 +1322,71 @@ Deletes the grant and removes all user and team associations.
 
 ---
 
+## Settings
+
+The console-managed instance settings. The keys, their defaults and their config-file equivalents are listed in [Configuration → Console-Managed Settings](../guide/configuration.md#console-managed-settings). Requires a root credential or a grant on `arca:*`.
+
+### List Settings
+
+```
+GET /admin/settings
+```
+
+**Auth**: SigV4 (admin)
+
+**Response** `200`: one object per setting key.
+
+```json
+{
+    "region":    { "value": "us-east-1", "source": "default",     "readonly": false },
+    "log_level": { "value": "info",      "source": "config_file", "readonly": false },
+    "audit_retention_days": { "value": "30", "source": "config_file", "readonly": true },
+    "...": "..."
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `value` | string | The effective value, always as a string |
+| `source` | string | `config_file`, `database` (set through this API) or `default` |
+| `readonly` | boolean | `true` when the config file locks the value: `PUT` and `DELETE` answer `409` |
+
+The response also carries `lifecycle_evaluation_interval`, which is stored but not read by the lifecycle worker: its interval is `[lifecycle] interval_seconds`, fixed at startup.
+
+### Update a Setting
+
+```
+PUT /admin/settings/{key}
+```
+
+**Auth**: SigV4 (admin)
+
+**Request body**:
+
+```json
+{ "value": "debug" }
+```
+
+Values are strings. The retention keys take whole days from `0` (keep forever) to `3650`, the preview limits whole megabytes from `0` (unlimited) to `10240`, and `region` lowercase letters, digits and hyphens. A `log_level` change is applied at once.
+
+**Response** `200`: `{ "key": "log_level", "value": "debug", "source": "database", "readonly": false }`
+
+**Response** `400`: invalid value. **Response** `404`: unknown key. **Response** `409`: the value is locked by the config file.
+
+### Reset a Setting
+
+```
+DELETE /admin/settings/{key}
+```
+
+**Auth**: SigV4 (admin)
+
+Removes the stored value, so the config file value or the default applies again.
+
+**Response** `204`. **Response** `404`: unknown key. **Response** `409`: the value is locked by the config file.
+
+---
+
 ## Node-Local Logs
 
 The audit log, the metrics history, the notification event log and the replication journal are strictly **node-local**: each node records its own entries and they are not replicated across a cluster. Their list endpoints accept a `?node=` selector so that, behind a load balancer, an operator can still choose which node's data to read. See [Per-node views](../guide/ha.md#per-node-views-audit-metrics-events-replication-journal) in the High Availability guide for the operator view.

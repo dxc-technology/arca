@@ -40,6 +40,10 @@ data_dir = "/data"
 blob_prefix_depth = 2
 ```
 
+Every setting is described in [Configuration](../guide/configuration.md); to keep the metadata in
+PostgreSQL instead of the embedded SQLite database, add a `[storage.postgres]` section (see
+[PostgreSQL Metadata Backend](../guide/postgresql.md)).
+
 ### 2. Docker Compose File
 
 ```yaml
@@ -79,6 +83,35 @@ To run the web console next to it, add a service for the published image (it lis
       - ARCA_ENDPOINT=http://localhost:9000   # the URL the browser uses to reach Arca
     restart: unless-stopped
 ```
+
+This is **direct mode**: every browser that uses the console must reach Arca at
+`ARCA_ENDPOINT`. To expose only the console, use **proxy mode** instead: remove
+the `ports:` of the `arca` service (keep them only if other S3 clients need
+Arca) and let the console forward the API calls over the compose network:
+
+```yaml
+services:
+  arca:
+    image: ghcr.io/dxc-technology/arca:latest
+    # no ports: only the console reaches Arca
+    volumes:
+      - /srv/arca/data:/data
+      - ./config/production.toml:/etc/arca/config.toml:ro
+    restart: unless-stopped
+
+  console:
+    image: ghcr.io/dxc-technology/arca-console:latest   # same tag as the server
+    depends_on: [arca]
+    ports:
+      - "9080:8080"
+    environment:
+      - ARCA_UPSTREAM=http://arca:9000   # Arca as the console container sees it
+    restart: unless-stopped
+```
+
+Terminate public TLS at the console (mount certificates and publish 8443) or at a
+reverse proxy in front of it. See [Proxy Mode](../guide/console.md#proxy-mode) for
+TLS on the console-to-Arca hop and for what proxy mode does and does not protect.
 
 ### 4. Add Application Credentials
 
@@ -215,7 +248,7 @@ Arca runs well in Kubernetes as a `Deployment` (stateless, with a PersistentVolu
 - Use a `ConfigMap` or mounted `Secret` for `/etc/arca/config.toml`
 - The `/admin/health` endpoint returns `200` when healthy and `503` when draining, use it for both liveness and readiness probes
 - Keep `terminationGracePeriodSeconds` above `drain_timeout_seconds` + 10 (see [Graceful Shutdown](#graceful-shutdown)), or the pod is killed before it finishes shutting down
-- For PostgreSQL metadata backend, use an external database (RDS, CloudNative-PG, etc.)
+- For the [PostgreSQL metadata backend](../guide/postgresql.md), use an external database (CloudNative-PG, a managed service, ...), one database per Arca node. The connection is unencrypted: keep the database on the cluster network, and on a managed service check that TLS is not enforced
 
 ```yaml
 livenessProbe:

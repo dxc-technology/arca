@@ -487,6 +487,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../guide/postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL Metadata Backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guide/access-control/" class="md-nav__link">
         
   
@@ -1266,6 +1294,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2460,7 +2505,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#documentation" class="md-nav__link">
+  <a href="#documentation_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Documentation
@@ -3632,6 +3677,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4825,7 +4887,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#documentation" class="md-nav__link">
+  <a href="#documentation_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Documentation
@@ -5952,6 +6014,13 @@
 <p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <h2 id="unreleased"><a href="https://github.com/dxc-technology/arca/compare/v0.37.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h3 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>PostgreSQL metadata backend guide.</strong> A new page covers when to choose PostgreSQL over SQLite, the database and role it needs (one database per node), <code>[storage.postgres]</code>, local testing with <code>bin/arca start --postgres</code>, moving between backends and backups. It also documents that the connection to PostgreSQL is never encrypted, so a server that enforces TLS cannot be used.</li>
+<li><strong>Configuration reference completed.</strong> <code>server.region</code>, <code>server.log_level</code>, <code>storage.metadata_backend</code>, <code>[storage.postgres]</code>, <code>[notifications]</code> and <code>[replication]</code> were missing. A new section lists the console-managed settings with their config-file equivalents and precedence, including the log level's own (a level saved in the console overrides <code>ARCA_LOG</code>). The environment variable section says which variables exist and points to the console's. The Admin API reference gains the <code>/admin/settings</code> endpoints.</li>
+<li><strong>Console proxy mode in the getting-started pages.</strong> Quick Start, Installation, the console guide and the production deployment guide now show how to run the console in proxy mode with <code>bin/console start --proxy</code>, plain Docker and Docker Compose, next to direct mode.</li>
+<li>Smaller fixes: the console upload limit is <code>[server.limits] max_body_size</code>; the console Settings page also has the log level, the replication journal retention and the preview limits; only <code>journal_retention_days</code> is console-managed, not <code>journal_max_age_days</code>; the connector timeouts example is not the defaults; switching the backend in the config alone starts on an empty database.</li>
+</ul>
 <h2 id="0370-2026-11-30"><a href="https://github.com/dxc-technology/arca/compare/v0.36.1...v0.37.0">0.37.0</a> — 2026-11-30<a class="headerlink" href="#0370-2026-11-30" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
@@ -6539,7 +6608,7 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li><strong>(Console)</strong> New <code>2d</code> timeframe button in the Monitoring view, between <code>24h</code> and <code>7d</code>.</li>
 <li><strong>(Console)</strong> Replication credentials are now created and managed from a dedicated modal flow with inline location hints, instead of the old free-form text fallback.</li>
 </ul>
-<h3 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h3>
+<h3 id="documentation_1">Documentation<a class="headerlink" href="#documentation_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>(Console manual)</strong> New screenshots covering the replication setup and journal flow.</li>
 <li><strong>(Project report)</strong> Refreshed with v0.23.0 metrics: ~23 full-time-equivalent days, 285 commits, 72,651 LoC, 2,152 tests, 28/31 phases done.</li>

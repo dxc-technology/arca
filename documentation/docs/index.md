@@ -16,8 +16,8 @@ Arca is a ground-up implementation of the S3 API, designed as a **drop-in replac
 
 - **S3 API compatible** — works with aws-cli, boto3, rclone, and any S3 client
 - **Streaming-first** — never buffers full objects in memory
-- **Disaster recovery** — sidecar `.meta` files alongside every blob enable full database rebuild
-- **Modular storage** — metadata backend behind traits (SQLite now, Postgres later)
+- **Disaster recovery** — sidecar `.meta` files alongside every blob let `arca recover` rebuild the object index from the blob files (with [known limits](operations/recovery.md))
+- **Modular storage** — metadata backend behind traits: embedded SQLite by default, or [PostgreSQL](guide/postgresql.md)
 - **Web console** — browser-based UI for managing buckets, objects, and credentials
 - **Admin API** — JSON endpoints for monitoring and credential management
 - **Written in Rust** — memory safety, performance, zero-cost abstractions
