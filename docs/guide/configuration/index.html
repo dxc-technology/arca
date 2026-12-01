@@ -2113,7 +2113,7 @@
 <tr>
 <td><code>storage.postgres.connection_string</code></td>
 <td><em>(required for postgres)</em></td>
-<td><code>postgresql://user:password@host:port/database</code>, percent-encode special characters in the password. The connection is never encrypted, see the <a href="../postgresql/">PostgreSQL guide</a>.</td>
+<td><code>postgresql://user:password@host:port/database</code>, percent-encode special characters in the password. The connection is never encrypted (TD-060), see the <a href="../postgresql/">PostgreSQL guide</a>.</td>
 </tr>
 <tr>
 <td><code>storage.postgres.max_connections</code></td>
@@ -2978,7 +2978,7 @@
 <li>Once the database is open, a level saved from the console replaces it.</li>
 <li>Saving a level applies it at once. Resetting it (the console's reset button, or <code>DELETE /admin/settings/log_level</code>) applies <code>server.log_level</code>, or <code>info</code>, at once; <code>ARCA_LOG</code> is only read again at the next restart.</li>
 </ol>
-<p>In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart.</p>
+<p>In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart. An invalid filter is refused with <code>400</code> but stays stored, and the next startup logs a warning; reset it. These quirks are TD-062.</p>
 <h2 id="config-file-location">Config File Location<a class="headerlink" href="#config-file-location" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

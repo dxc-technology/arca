@@ -158,6 +158,9 @@ pub fn build_router(state: AppState) -> Router {
             "/teams/{team_id}/grants/{grant_id}",
             put(admin_teams::attach_team_grant).delete(admin_teams::detach_team_grant),
         )
+        // TECHDEBT(TD-063): export/import, replication credentials and tests,
+        // notification tests and presigned-url routes are missing from
+        // documentation/docs/reference/admin-api.md.
         // Instance settings
         .route("/settings", get(admin_settings::list_settings))
         .route(

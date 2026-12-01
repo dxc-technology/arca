@@ -1351,7 +1351,7 @@ GET /admin/settings
 | `source` | string | `config_file`, `database` (set through this API) or `default` |
 | `readonly` | boolean | `true` when the config file locks the value: `PUT` and `DELETE` answer `409` |
 
-The response also carries `lifecycle_evaluation_interval`, which is stored but not read by the lifecycle worker: its interval is `[lifecycle] interval_seconds`, fixed at startup.
+The response also carries `lifecycle_evaluation_interval`, which is stored but not read by the lifecycle worker: its interval is `[lifecycle] interval_seconds`, fixed at startup (TD-061).
 
 ### Update a Setting
 

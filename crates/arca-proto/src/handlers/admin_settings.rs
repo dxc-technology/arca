@@ -220,6 +220,8 @@ async fn resolve_setting(
                 })
             }
         }
+        // TECHDEBT(TD-061): stored but never read, the lifecycle worker uses
+        // `[lifecycle] interval_seconds`.
         "lifecycle_evaluation_interval" => {
             if let Ok(Some(val)) = state.server_config.get_server_config("lifecycle_evaluation_interval").await {
                 Ok(SettingValue {
@@ -335,6 +337,9 @@ pub async fn update_setting(
     // Validate the value
     validate_setting_value(&key, &body.value)?;
 
+    // TECHDEBT(TD-062): the value is stored before the reloader validates
+    // it, so an invalid log filter is answered 400 but stays in the database;
+    // peers only apply a replicated log_level at their next restart.
     // Store in DB
     state
         .server_config
@@ -388,6 +393,7 @@ pub async fn delete_setting(
         .map_err(AdminError::from_store)?;
 
     // Revert log level to config file value or default.
+    // TECHDEBT(TD-062): ARCA_LOG is ignored here, it only applies at startup.
     if key == "log_level" {
         if let Some(ref reloader) = state.log_reloader {
             let fallback = state.config_log_level.as_deref().unwrap_or(DEFAULT_LOG_LEVEL);

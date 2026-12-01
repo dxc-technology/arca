@@ -3372,6 +3372,10 @@ with unique IDs (<code>TD-XXX</code>) referenced in source code comments.</p>
 <li><strong>A fresh blob is orphaned after a failed metadata write</strong> (TD-057): on a database error the upload handlers keep the blob they just wrote, because the row may have been committed (a cluster quorum shortfall, an error at COMMIT); <code>gc</code> reclaims it after its grace period. Needs a definite "not committed" error from the stores.</li>
 <li><strong>A restart forgets a dead peer for the tombstone-GC guard</strong> (TD-058): membership is in memory, so a node restarted while a peer is down no longer counts that peer as a GC blocker. Harmless with the default prune window; with <code>peer_prune_days</code> above <code>tombstone_grace_days</code> a returning peer can resurrect deleted data. Fix: persist the known members.</li>
 <li><strong>DeleteBucket leaves the bucket's settings behind</strong> (TD-059): a bucket recreated with the same name inherits the deleted one's versioning, Object Lock, lifecycle, encryption, compression, replication and notification settings, and its unfinished multipart uploads. In a cluster the emptiness check before DeleteBucket is also local only. Needs a design that ties a bucket's settings to its generation across nodes.</li>
+<li><strong>No TLS to PostgreSQL</strong> (TD-060): the PostgreSQL driver is built without TLS, so the metadata connection is plaintext and a server that enforces TLS (the default on several managed services) cannot be used.</li>
+<li><strong><code>lifecycle_evaluation_interval</code> setting has no effect</strong> (TD-061): the Admin API stores it, but the lifecycle worker only reads <code>[lifecycle] interval_seconds</code>.</li>
+<li><strong>Console log level setting is inconsistent</strong> (TD-062): an invalid level is stored before it is rejected, a reset ignores <code>ARCA_LOG</code>, and in a cluster only the serving node applies a change at once.</li>
+<li><strong>Admin API reference incomplete</strong> (TD-063): export/import, replication credentials and tests, connector tests and the presigned-URL list are not in the reference.</li>
 </ul>
 
 

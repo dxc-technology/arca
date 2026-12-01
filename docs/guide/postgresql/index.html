@@ -1569,7 +1569,7 @@
 <p>Arca connects when it starts and refuses to start if the database cannot be reached; start the database first. The log then shows <code>Metadata backend ready backend="postgres"</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">No TLS to PostgreSQL</p>
-<p>The connection to PostgreSQL is <strong>always unencrypted</strong>: Arca is built without TLS support for its PostgreSQL driver. Keep the database on a trusted network (the same host, a private network, or a service mesh that encrypts the hop). A connection string with <code>sslmode=require</code> (or <code>verify-ca</code>, <code>verify-full</code>) fails at startup, and a server that only accepts TLS connections cannot be used; managed services often enforce TLS by default (AWS RDS for PostgreSQL 15 and later sets <code>rds.force_ssl = 1</code>), so disable that setting for this database or connect through a local TLS-terminating proxy.</p>
+<p>The connection to PostgreSQL is <strong>always unencrypted</strong>: Arca is built without TLS support for its PostgreSQL driver (TD-060). Keep the database on a trusted network (the same host, a private network, or a service mesh that encrypts the hop). A connection string with <code>sslmode=require</code> (or <code>verify-ca</code>, <code>verify-full</code>) fails at startup, and a server that only accepts TLS connections cannot be used; managed services often enforce TLS by default (AWS RDS for PostgreSQL 15 and later sets <code>rds.force_ssl = 1</code>), so disable that setting for this database or connect through a local TLS-terminating proxy.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">The password is in the config file</p>

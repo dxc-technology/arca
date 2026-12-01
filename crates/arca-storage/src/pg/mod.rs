@@ -142,6 +142,8 @@ const MIGRATIONS: &[Migration] = &[
 
 impl PgStore {
     /// Connects to PostgreSQL and applies pending migrations.
+    // TECHDEBT(TD-060): sqlx is built without a TLS feature, so this
+    // connection is always plaintext and `sslmode=require` fails.
     pub async fn open(connection_string: &str, max_connections: u32) -> Result<Self, ArcaError> {
         let pool = sqlx_postgres::PgPoolOptions::new()
             .max_connections(max_connections)

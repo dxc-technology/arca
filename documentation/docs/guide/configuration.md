@@ -29,7 +29,7 @@ This page is the reference for every setting of the config file, every environme
 |---------|---------|-------------|
 | `storage.data_dir` | `/data` | Root directory for SQLite database (`arca.db`) and blob storage (`blobs/` subdirectory). With PostgreSQL the blobs still live here. |
 | `storage.metadata_backend` | `sqlite` | Metadata backend: `sqlite` or `postgres`. Left at `sqlite`, the presence of a `[storage.postgres]` section selects PostgreSQL. |
-| `storage.postgres.connection_string` | *(required for postgres)* | `postgresql://user:password@host:port/database`, percent-encode special characters in the password. The connection is never encrypted, see the [PostgreSQL guide](postgresql.md). |
+| `storage.postgres.connection_string` | *(required for postgres)* | `postgresql://user:password@host:port/database`, percent-encode special characters in the password. The connection is never encrypted (TD-060), see the [PostgreSQL guide](postgresql.md). |
 | `storage.postgres.max_connections` | `20` | Size limit of the PostgreSQL connection pool, per node. |
 | `storage.blob_prefix_depth` | `2` | Number of 2-char prefix directory levels for blob file sharding (1–4). Higher values spread files across more directories, reducing files-per-directory at the cost of deeper paths. See [blob storage](#blob-storage) below. |
 | `storage.fsync` | `true` | Make every acknowledged write survive a power loss or kernel crash: blob data, sidecars and new shard directories are fsynced and SQLite commits with `synchronous=FULL`. `false` skips the fsyncs (SQLite `NORMAL`): faster on slow disks, but objects acknowledged shortly before a power loss can be lost or truncated (writes stay atomic). Applies to the live server only, the offline tools are always durable. See [durability](#durability-fsync) below. |
@@ -383,7 +383,7 @@ The log level is the exception to the precedence above, so that an operator can 
 2. Once the database is open, a level saved from the console replaces it.
 3. Saving a level applies it at once. Resetting it (the console's reset button, or `DELETE /admin/settings/log_level`) applies `server.log_level`, or `info`, at once; `ARCA_LOG` is only read again at the next restart.
 
-In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart.
+In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart. An invalid filter is refused with `400` but stays stored, and the next startup logs a warning; reset it. These quirks are TD-062.
 
 ## Config File Location
 

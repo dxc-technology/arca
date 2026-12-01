@@ -1664,6 +1664,38 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td>none yet: single-node and cluster tests for delete-then-recreate inheriting nothing, a cluster test with a node down across the delete and the recreate, and a DeleteBucket refused while a peer still holds an object</td>
 <td><code>crates/arca-storage/src/sqlite/metadata.rs</code>, <code>crates/arca-storage/src/pg/metadata.rs</code>, <code>crates/arca-server/src/cluster/cluster_meta.rs</code>, <code>crates/arca-server/src/cluster/anti_entropy.rs</code>, <code>crates/arca-core/src/cluster.rs</code>, <code>crates/arca-proto/src/handlers/bucket.rs</code></td>
 </tr>
+<tr>
+<td>TD-060</td>
+<td>No TLS to PostgreSQL</td>
+<td><code>sqlx-core</code> / <code>sqlx-postgres</code> are built without a TLS feature (no TLS crate under them in <code>Cargo.lock</code>), so the metadata connection is always plaintext: credentials and every metadata row cross the network in clear, a connection string with <code>sslmode=require</code> / <code>verify-ca</code> / <code>verify-full</code> fails at startup, and a server that only accepts TLS (AWS RDS for PostgreSQL 15+ sets <code>rds.force_ssl = 1</code> by default, most managed services enforce it) cannot be used. Documented as a limitation in <code>guide/postgresql.md</code>.</td>
+<td>Enable the sqlx rustls feature with the <code>ring</code> provider (Arca uses <code>ring</code>, not <code>aws-lc-rs</code>), after the transitive licence audit; honour <code>sslmode</code>/<code>sslrootcert</code> from the connection string, document it, and add a <code>bin/test postgres</code> variant against a TLS-only server</td>
+<td>None (<code>bin/test postgres</code> uses plaintext)</td>
+<td><code>Cargo.toml</code>, <code>crates/arca-storage/src/pg/mod.rs</code> (<code>PgStore::open</code>), <code>documentation/docs/guide/postgresql.md</code></td>
+</tr>
+<tr>
+<td>TD-061</td>
+<td><code>lifecycle_evaluation_interval</code> setting has no effect</td>
+<td><code>/admin/settings</code> lists, validates (60 to 86400 s) and stores <code>lifecycle_evaluation_interval</code>, but nothing reads it: the lifecycle worker uses <code>[lifecycle] interval_seconds</code>, fixed at startup. A value set through the API silently changes nothing. The console does not show it.</td>
+<td>Either remove the key (and its stored rows), or make the worker read it as a console-managed setting below <code>[lifecycle] interval_seconds</code> in the usual config &gt; database &gt; default order, re-reading it each cycle</td>
+<td>None</td>
+<td><code>crates/arca-proto/src/handlers/admin_settings.rs</code>, <code>crates/arca-server/src/worker.rs</code></td>
+</tr>
+<tr>
+<td>TD-062</td>
+<td>Console log level setting is inconsistent</td>
+<td>(1) <code>PUT /admin/settings/log_level</code> stores the value before applying it: an invalid filter answers 400 but stays in the database, and every later startup logs "Failed to apply stored log level". (2) <code>DELETE</code> reverts at once to <code>server.log_level</code> or <code>info</code>, ignoring <code>ARCA_LOG</code>, which only comes back at the next restart. (3) In a cluster the stored level replicates, but only the node that served the change applies it; peers apply it at their next restart. Documented in <code>guide/configuration.md</code> (Log level).</td>
+<td>Validate the filter (<code>EnvFilter::try_new</code>) before storing; keep the startup filter (with <code>ARCA_LOG</code>) as the reset fallback; apply a replicated <code>log_level</code> change on peers when the control-plane op lands</td>
+<td>None</td>
+<td><code>crates/arca-proto/src/handlers/admin_settings.rs</code>, <code>crates/arca-server/src/main.rs</code> (<code>init_tracing</code>), <code>crates/arca-server/src/cluster/cluster_control.rs</code></td>
+</tr>
+<tr>
+<td>TD-063</td>
+<td>Admin API reference incomplete</td>
+<td><code>reference/admin-api.md</code> does not document these routes: <code>GET /admin/export</code> and <code>POST /admin/import</code>; <code>/admin/replication/credentials</code> (list, create, delete, <code>/{name}/usage</code>), <code>POST /admin/replication/retry/{id}</code> and <code>POST /admin/replication/test-destination</code>; <code>POST /admin/notifications/test-connector</code> and <code>/test-webhook</code>; <code>GET /admin/presigned-urls</code> and <code>DELETE /admin/presigned-urls/{id}</code>. Some are described in the guides (replication, connectors), without request and response formats.</td>
+<td>Document each route in the reference (auth, request, response, errors) from the handlers, and check the reference against <code>router.rs</code> when a route is added</td>
+<td>None</td>
+<td><code>crates/arca-proto/src/router.rs</code>, <code>documentation/docs/reference/admin-api.md</code></td>
+</tr>
 </tbody>
 </table>
 <hr />
