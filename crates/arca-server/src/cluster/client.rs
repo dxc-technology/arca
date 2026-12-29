@@ -47,6 +47,21 @@ pub enum ClusterError {
     Serde(String),
 }
 
+impl ClusterError {
+    /// Whether the peer predates the `/cluster/v1/*` route it was asked for.
+    /// Such a peer routes the path to the S3 API (an object of a bucket named
+    /// `cluster`), whose authentication does not know the cluster access key
+    /// and answers `403 InvalidAccessKeyId` in XML. The cluster routes answer
+    /// in JSON, and a wrong secret is not that error: both stay failures.
+    pub fn is_unknown_route(&self) -> bool {
+        match self {
+            Self::Http { status: 404, .. } => true,
+            Self::Http { status: 403, body } => body.contains("<Code>InvalidAccessKeyId</Code>"),
+            _ => false,
+        }
+    }
+}
+
 /// PEM material for VERIFIED inter-node TLS (`[cluster.tls]`, decision H12,
 /// resolves TD-015): the cluster CA joins the trust roots of every inter-node
 /// client, and this node's CA-signed cert+key is presented as the client
@@ -209,7 +224,7 @@ impl ClusterClient {
 
     /// Asks a peer whether it holds no object of `bucket`
     /// (`POST /cluster/v1/bucket-empty`, decision H14). A peer that predates
-    /// the route answers 404.
+    /// the route fails with [`ClusterError::is_unknown_route`].
     pub async fn bucket_is_empty(
         &self,
         endpoint: &str,

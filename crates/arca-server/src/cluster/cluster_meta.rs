@@ -372,7 +372,7 @@ impl MetadataStore for ClusterMetadataStore {
             match answer {
                 Ok(true) => {}
                 Ok(false) => return Ok(false),
-                Err(ClusterError::Http { status: 404, .. }) => {
+                Err(e) if e.is_unknown_route() => {
                     tracing::warn!(peer = %endpoint, bucket = %name, "peer cannot report whether it holds objects of the bucket (older version); not taken into account");
                 }
                 Err(e) => {
@@ -1465,8 +1465,18 @@ mod tests {
         let (empty, _h2) = spawn_fake_peer(r#"{"empty":true}"#).await;
         assert!(locally_empty_bucket_is_empty(&empty).await.unwrap());
         // A peer that predates the route cannot say: the local view decides.
-        let (older, _h3) = spawn_fake_peer_answering("404 Not Found", "").await;
-        assert!(locally_empty_bucket_is_empty(&older).await.unwrap());
+        // 0.37.0 takes the path for an S3 object and refuses the cluster key.
+        for (status, body) in [
+            ("404 Not Found", ""),
+            ("403 Forbidden", "<Error><Code>InvalidAccessKeyId</Code></Error>"),
+        ] {
+            let (older, _h3) = spawn_fake_peer_answering(status, body).await;
+            assert!(locally_empty_bucket_is_empty(&older).await.unwrap(), "{status}");
+        }
+        // A peer that refuses this node's signature has not answered.
+        let (refusing, _h4) =
+            spawn_fake_peer_answering("403 Forbidden", r#"{"error":"SignatureDoesNotMatch"}"#).await;
+        assert!(locally_empty_bucket_is_empty(&refusing).await.is_err());
         // An eligible peer that does not answer: refuse, the client retries.
         match locally_empty_bucket_is_empty("http://127.0.0.1:1").await.unwrap_err() {
             ArcaError::S3(e) => assert_eq!(e.code, S3ErrorCode::ServiceUnavailable),

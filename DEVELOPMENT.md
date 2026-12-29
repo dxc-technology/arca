@@ -64,7 +64,7 @@ grep -rn "apk add\|apt-get install" docker/Dockerfile console/Dockerfile \
     docker/webhook-receiver/Dockerfile docker/grpc-receiver/Dockerfile
 ```
 
-As of writing, the Rust builder pins `musl-dev` (musl) and `zlib-dev`/`zlib-static` (zlib), while the console and the two connector-test receivers pin `zlib`, `libssl3` and `libcrypto3` (OpenSSL). Read the comments for the current constraints rather than trusting this paragraph.
+As of writing, the Rust builder pins `musl-dev` (musl) and `zlib-dev`/`zlib-static` (zlib), the console pins `nginx`, `zlib`, `libssl3` and `libcrypto3` (OpenSSL) and the BusyBox packages, and the two connector-test receivers pin the BusyBox packages and `sqlite-libs`. Read the comments for the current constraints rather than trusting this paragraph.
 
 Procedure:
 

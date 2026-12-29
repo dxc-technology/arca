@@ -23,10 +23,12 @@ FROM python:alpine
 # Point upgrades only, never a blanket `apk upgrade` (irreproducible builds).
 # `>=` rather than `=` because Alpine drops superseded versions from the repo
 # index, turning an exact pin into a build failure later on.
-# zlib >= 1.4-r0 -- CVE-2026-4738 (the base image ships 1.3.2-r1).
-# libssl3, libcrypto3 >= 3.5.9-r1 -- OpenSSL CVE-2026-107496, -95691, -95692,
-#   -88822, -88823 (the base image ships 3.5.9-r0).
-RUN apk add --no-cache 'zlib>=1.4-r0' 'libssl3>=3.5.9-r1' 'libcrypto3>=3.5.9-r1'
+# busybox, busybox-binsh, ssl_client >= 1.38.0-r13 -- BusyBox CVE-2026-124747,
+#   -38753, -38755, CVE-2025-60876 (the base image ships 1.38.0-r9).
+# sqlite-libs >= 3.54.1-r1 -- SQLite CVE-2026-119586 (the base image ships
+#   3.54.1-r0).
+RUN apk add --no-cache 'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' \
+        'ssl_client>=1.38.0-r13' 'sqlite-libs>=3.54.1-r1'
 
 WORKDIR /app
 

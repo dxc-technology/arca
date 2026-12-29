@@ -239,7 +239,7 @@ An unversioned PutObject also keeps the tombstones of the key's versions, which 
 
 **Failure paths.** A peer that is down is not asked, otherwise one dead node would block every bucket delete: an object only it holds becomes an orphan row there, and reappears if the bucket is recreated. A peer that has not yet applied an object's deletion still reports the bucket as not empty until anti-entropy converges. A setting changed right after a recreate on a node whose clock is behind the deleting node's is lost if its timestamp falls before the delete, like any last-writer-wins write.
 
-**Upgrade.** Additive ([H10](#h10)). A peer that predates the route answers `404` and is left out of the check, with a warning; one that predates the tombstone ignores it. The guarantee is complete once every node is upgraded.
+**Upgrade.** Additive ([H10](#h10)). A peer that predates the route takes the path for an S3 object and answers `403 InvalidAccessKeyId` (`ClusterError::is_unknown_route`): it is left out of the check, with a warning; one that predates the tombstone ignores it. The guarantee is complete once every node is upgraded.
 
 **Alternatives rejected.** *One tombstone per configuration key*: the deleting node cannot name the keys it never received. *Dropping children older than the bucket's `created_at`*: a setting changed right after the create, through a node with its clock slightly behind, would be lost. Measured from the delete, the margin also includes the time between the delete and the recreate.
 
