@@ -14,7 +14,7 @@ use arca_core::store::{
     BatchDeleteEntry, CompletedUpload, DeletePrecondition, MetadataStore, NoncurrentExpiry, VersionPosition, WritePrecondition,
 };
 use arca_core::types::{
-    BlobId, BucketInfo, MultipartUploadRecord, ObjectRecord, PartRecord, StorageStats,
+    BlobId, BucketInfo, MultipartUploadRecord, ObjectRecord, ObjectTagSet, PartRecord, StorageStats,
 };
 
 /// A `MetadataStore` wrapper that caches `head_bucket` and `get_object`
@@ -611,6 +611,28 @@ impl MetadataStore for CachingMetadataStore {
             .await
     }
 
+    async fn get_object_tag_set(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+    ) -> Result<Option<ObjectTagSet>, ArcaError> {
+        self.inner.get_object_tag_set(bucket, key, version_id).await
+    }
+
+    async fn apply_remote_object_tags(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+        tags: &[(String, String)],
+        updated_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(), ArcaError> {
+        self.inner
+            .apply_remote_object_tags(bucket, key, version_id, tags, updated_at)
+            .await
+    }
+
     async fn delete_object_tags(
         &self,
         bucket: &str,
@@ -709,6 +731,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         }
     }
 

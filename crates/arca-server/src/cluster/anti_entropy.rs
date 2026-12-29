@@ -16,8 +16,8 @@
 //!   memberships, buckets, bucket config and bucket tags, cluster-wide
 //!   `server_config` settings, and in-progress multipart uploads with their
 //!   parts — with deletions carried as tombstones so a peer that still holds a
-//!   deleted entity cannot resurrect it. Object tags are NOT in the snapshot
-//!   and are never reconciled (TD-033). The control plane is small, so shipping the whole
+//!   deleted entity cannot resurrect it. Object tags travel with their object
+//!   row, not here. The control plane is small, so shipping the whole
 //!   snapshot each pass is cheap and also bootstraps a long-absent node past
 //!   tombstone GC.
 //! - **Tombstone GC**: drop object AND control tombstones older than the
@@ -455,7 +455,8 @@ async fn fetch_and_store(
 // Covers EVERY control-plane family (since v0.26.0, closing TD-016): the 5
 // original tombstoned families, the grant attachments/memberships,
 // bucket_config, bucket_tags, cluster-wide server_config, and the in-progress
-// multipart uploads with their parts. Object tags are not covered (TD-033).
+// multipart uploads with their parts. Object tags travel with their
+// object row instead.
 async fn reconcile_peer_control(
     client: &ClusterClient,
     control_snapshot: &dyn ControlSnapshotStore,
@@ -659,6 +660,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         }
     }
 

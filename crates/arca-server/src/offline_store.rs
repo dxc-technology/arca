@@ -131,6 +131,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         }
     }
 

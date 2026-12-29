@@ -840,6 +840,7 @@ pub async fn put_object(
         replication_status: None,
         lock_updated_at: None,
         content_updated_at: None,
+        tags: None,
     };
     // Authoritative CAS check: evaluated inside the same metadata transaction
     // that installs this record, so a concurrent conflicting write cannot
@@ -1373,6 +1374,7 @@ async fn copy_object(
         replication_status: None,
         lock_updated_at: None,
         content_updated_at: None,
+        tags: None,
     };
     let (old, version_id) = match state
         .metadata

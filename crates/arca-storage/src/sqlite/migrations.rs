@@ -624,6 +624,13 @@ const MIGRATIONS: &[Migration] = &[
             DELETE FROM bucket_config WHERE bucket NOT IN (SELECT name FROM buckets);
         ",
     },
+    Migration {
+        version: 31,
+        description: "Add tags_updated_at to objects (tag convergence in a cluster)",
+        // When the tags of the row's version last changed: orders two copies
+        // of the tags across nodes, as lock_updated_at does for the lock state.
+        sql: "ALTER TABLE objects ADD COLUMN tags_updated_at TEXT;",
+    },
 ];
 
 /// Ensures the `_migrations` tracking table exists.
@@ -731,7 +738,7 @@ mod tests {
         run_migrations(&conn).unwrap();
 
         let version = current_version(&conn).unwrap();
-        assert_eq!(version, 30);
+        assert_eq!(version, 31);
 
         // Verify credentials table exists
         let count: u32 = conn
@@ -781,12 +788,12 @@ mod tests {
         run_migrations(&conn).unwrap();
 
         let version = current_version(&conn).unwrap();
-        assert_eq!(version, 30);
+        assert_eq!(version, 31);
 
         let count: u32 = conn
             .query_row("SELECT COUNT(*) FROM _migrations", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(count, 30);
+        assert_eq!(count, 31);
     }
 
     /// v30 removes what buckets deleted by earlier versions left behind.

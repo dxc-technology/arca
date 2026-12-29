@@ -643,6 +643,18 @@ run_postgres() {
         rc=$?
     fi
 
+    # Step 7: the tag convergence cases of the storage crate on PostgreSQL
+    # (guards change_object_tags and the tags of the manifest in
+    # pg/metadata.rs), on two databases of their own, one for each node.
+    if [[ $rc -eq 0 ]]; then
+        $COMPOSE exec -T postgres psql -q -U arca -d postgres \
+            -c 'CREATE DATABASE tags_a' -c 'CREATE DATABASE tags_b'
+        $COMPOSE run --rm --no-deps \
+            -e ARCA_TEST_PG_URL=postgresql://arca:arca@postgres:5432/tags \
+            unit-test test --test object_tags -- --ignored
+        rc=$?
+    fi
+
     trap - EXIT
     cleanup_pg
     return $rc

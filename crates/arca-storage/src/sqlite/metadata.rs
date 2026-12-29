@@ -5,7 +5,7 @@ use arca_core::store::{
     BatchDeleteEntry, CompletedUpload, DeletePrecondition, MetadataStore, NoncurrentExpiry, VersionPosition, WritePrecondition,
 };
 use arca_core::types::{
-    BlobId, BucketInfo, MultipartUploadRecord, ObjectPart, ObjectRecord, PartRecord, StorageStats,
+    BlobId, BucketInfo, MultipartUploadRecord, ObjectPart, ObjectRecord, ObjectTagSet, PartRecord, StorageStats,
     VersioningState,
 };
 use std::collections::HashMap;
@@ -78,10 +78,16 @@ macro_rules! object_columns {
 }
 const OBJECT_COLUMNS: &str = object_columns!();
 
-/// [`OBJECT_COLUMNS`] plus the part layout, for the queries that read a row to
+/// [`OBJECT_COLUMNS`] plus the part layout and the tags, for the queries that read a row to
 /// write it back or to hand it to a peer (`apply_remote_object`, the
 /// replication manifest): leaving the layout out there would lose it.
-const OBJECT_COLUMNS_FULL: &str = concat!(object_columns!(), ", parts");
+const OBJECT_COLUMNS_FULL: &str = concat!(
+    object_columns!(),
+    ", parts, tags_updated_at, \
+     (SELECT json_group_array(json_array(t.tag_key, t.tag_value)) FROM object_tags t \
+      WHERE t.bucket = objects.bucket AND t.key = objects.key \
+      AND t.version_id = COALESCE(objects.version_id, '')) AS tags"
+);
 
 /// The number of tags of the row's version, selected right after
 /// [`OBJECT_COLUMNS`] (at [`TAG_COUNT_INDEX`]) so a GET or a HEAD gets its
@@ -145,6 +151,45 @@ fn write_object_tags(
         )?;
     }
     Ok(())
+}
+
+/// Changes the tags of an existing version inside `tx` and stamps its row, with
+/// a fresh seq, so the change reaches the peers that miss the fan-out.
+/// `received_at` is the time of a change made on another node, which is
+/// ignored when this node's tags are as recent or it lacks the version.
+fn change_object_tags(
+    tx: &Connection,
+    bucket: &str,
+    key: &str,
+    version_id: &str,
+    tags: &[(String, String)],
+    received_at: Option<DateTime<chrono::Utc>>,
+) -> Result<(), rusqlite::Error> {
+    let current = match tx.query_row_cached(
+        "SELECT tags_updated_at FROM objects \
+         WHERE bucket = ?1 AND key = ?2 AND version_id IS NULLIF(?3, '') AND is_tombstone = 0",
+        params![bucket, key, version_id],
+        |row| row.get::<_, Option<String>>(0),
+    ) {
+        Ok(at) => Some(at.as_deref().and_then(parse_utc)),
+        Err(rusqlite::Error::QueryReturnedNoRows) => None,
+        Err(e) => return Err(e),
+    };
+    let updated_at = match (received_at, current) {
+        (Some(_), None) => return Ok(()),
+        (Some(at), Some(current)) if Some(at) <= current => return Ok(()),
+        (Some(at), Some(_)) => at,
+        (None, current) => ObjectTagSet::next_change(current.flatten()),
+    };
+    if current.is_some() {
+        let seq = next_object_seq(tx)?;
+        tx.execute_cached(
+            "UPDATE objects SET tags_updated_at = ?4, seq = ?5 \
+             WHERE bucket = ?1 AND key = ?2 AND version_id IS NULLIF(?3, '')",
+            params![bucket, key, version_id, updated_at.to_rfc3339(), seq],
+        )?;
+    }
+    write_object_tags(tx, bucket, key, version_id, tags)
 }
 
 /// Installs `record` as the new current version inside `tx`: the
@@ -408,6 +453,7 @@ impl MetadataStore for SqliteStore {
         let resource = format!("/{}/{}", record.bucket, record.key);
         let result = self
             .write(move |tx| -> Result<_, CasError> {
+                record.tags = Some(ObjectTagSet::of_new_version(record.last_modified, &tags));
                 let old = install_object(tx, &mut record, &pre)?;
                 if !tags.is_empty() {
                     let version_id = record.version_id.as_deref().unwrap_or("");
@@ -818,6 +864,10 @@ impl MetadataStore for SqliteStore {
                         None => tx.execute_cached(delete_sql, params![record.bucket, record.key])?,
                     };
                     insert_replicated_row(&tx, &row, &metadata_json)?;
+                    if let Some(set) = &row.tags {
+                        let version_id = row.version_id.as_deref().unwrap_or("");
+                        write_object_tags(&tx, &row.bucket, &row.key, version_id, &set.tags)?;
+                    }
                 }
 
                 recompute_is_latest(&tx, &record.bucket, &record.key)?;
@@ -942,18 +992,14 @@ impl MetadataStore for SqliteStore {
     ) -> Result<Vec<(u64, ObjectRecord)>, ArcaError> {
         self.read_conn()
             .call(move |conn| {
-                // `seq` is appended after the OBJECT_COLUMNS_FULL set, so it reads at
-                // the index just past the record columns; row_to_object_record
-                // stays untouched.
                 let sql = format!(
                     "SELECT {OBJECT_COLUMNS_FULL}, seq FROM objects \
                      WHERE seq > ?1 ORDER BY seq ASC LIMIT ?2"
                 );
-                let seq_idx = OBJECT_COLUMNS_FULL.split(',').count();
                 let mut stmt = conn.prepare_cached(&sql)?;
                 let rows = stmt.query_map(params![since as i64, limit], |row| {
                     let record = row_to_object_record(row)?;
-                    let seq: i64 = row.get(seq_idx)?;
+                    let seq: i64 = row.get("seq")?;
                     Ok((seq as u64, record))
                 })?;
                 let mut out = Vec::new();
@@ -1333,9 +1379,47 @@ impl MetadataStore for SqliteStore {
         let key = key.to_string();
         let version_id = version_id.to_string();
         let tags = tags.to_vec();
-        self.write(move |tx| write_object_tags(tx, &bucket, &key, &version_id, &tags))
+        self.write(move |tx| change_object_tags(tx, &bucket, &key, &version_id, &tags, None))
             .await
             .map_err(|e: WriteError<rusqlite::Error>| ArcaError::Internal(format!("put_object_tags: {e}")))
+    }
+
+    async fn get_object_tag_set(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+    ) -> Result<Option<ObjectTagSet>, ArcaError> {
+        let (bucket, key, version_id) = (bucket.to_string(), key.to_string(), version_id.to_string());
+        self.read_conn()
+            .call(move |conn| {
+                let sql = format!(
+                    "SELECT {OBJECT_COLUMNS_FULL} FROM objects \
+                     WHERE bucket = ?1 AND key = ?2 AND version_id IS NULLIF(?3, '') AND is_tombstone = 0"
+                );
+                match conn.query_row_cached(&sql, params![bucket, key, version_id], row_to_object_record) {
+                    Ok(record) => Ok(record.tags),
+                    Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+                    Err(e) => Err(e.into()),
+                }
+            })
+            .await
+            .map_err(|e: TrError| ArcaError::Internal(format!("get_object_tag_set: {e}")))
+    }
+
+    async fn apply_remote_object_tags(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+        tags: &[(String, String)],
+        updated_at: DateTime<chrono::Utc>,
+    ) -> Result<(), ArcaError> {
+        let (bucket, key, version_id) = (bucket.to_string(), key.to_string(), version_id.to_string());
+        let tags = tags.to_vec();
+        self.write(move |tx| change_object_tags(tx, &bucket, &key, &version_id, &tags, Some(updated_at)))
+            .await
+            .map_err(|e: WriteError<rusqlite::Error>| ArcaError::Internal(format!("apply_remote_object_tags: {e}")))
     }
 
     async fn delete_object_tags(
@@ -1348,11 +1432,15 @@ impl MetadataStore for SqliteStore {
         let key = key.to_string();
         let version_id = version_id.to_string();
         self.write(move |tx| {
-                let affected = tx.execute_cached(
-                    "DELETE FROM object_tags WHERE bucket = ?1 AND key = ?2 AND version_id = ?3",
+                let tagged: bool = tx.query_row_cached(
+                    "SELECT EXISTS(SELECT 1 FROM object_tags WHERE bucket = ?1 AND key = ?2 AND version_id = ?3)",
                     params![bucket, key, version_id],
+                    |row| row.get(0),
                 )?;
-                Ok(affected > 0)
+                if tagged {
+                    change_object_tags(tx, &bucket, &key, &version_id, &[], None)?;
+                }
+                Ok(tagged)
             })
             .await
             .map_err(|e: WriteError<rusqlite::Error>| ArcaError::Internal(format!("delete_object_tags: {e}")))
@@ -1515,6 +1603,7 @@ impl MetadataStore for SqliteStore {
                     return Err(CasError::Precondition(S3ErrorCode::NoSuchUpload));
                 }
 
+                record.tags = Some(ObjectTagSet::of_new_version(record.last_modified, &tags));
                 let old = install_object(tx, &mut record, &pre)?;
                 if !tags.is_empty() {
                     let version_id = record.version_id.as_deref().unwrap_or("");
@@ -2163,10 +2252,11 @@ fn insert_object_row(
     let lock_updated_str = record.lock_updated_at.map(|dt| dt.to_rfc3339());
     let content_updated_str = record.content_updated_at.map(|dt| dt.to_rfc3339());
     let parts_json = parts_to_json(record);
+    let tags_updated_str = record.tags.as_ref().and_then(|t| t.updated_at).map(|dt| dt.to_rfc3339());
     let seq = next_object_seq(conn)?;
     conn.execute_cached(
-        "INSERT INTO objects (bucket, key, blob_id, size, etag, content_type, last_modified, metadata, encryption_algorithm, encryption_key_id, owner, version_id, is_latest, is_delete_marker, retention_mode, retain_until_date, legal_hold_status, storage_class, checksum_algorithm, checksum_value, seq, is_tombstone, lock_updated_at, content_updated_at, parts)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
+        "INSERT INTO objects (bucket, key, blob_id, size, etag, content_type, last_modified, metadata, encryption_algorithm, encryption_key_id, owner, version_id, is_latest, is_delete_marker, retention_mode, retain_until_date, legal_hold_status, storage_class, checksum_algorithm, checksum_value, seq, is_tombstone, lock_updated_at, content_updated_at, parts, tags_updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
         params![
             record.bucket,
             record.key,
@@ -2193,6 +2283,7 @@ fn insert_object_row(
             lock_updated_str,
             content_updated_str,
             parts_json,
+            tags_updated_str,
         ],
     )?;
     Ok(())
@@ -2306,6 +2397,7 @@ fn delete_latest_in_tx(
                 replication_status: None,
                 lock_updated_at: None,
                 content_updated_at: None,
+                tags: None,
             })
         }
         VersioningState::Suspended => {
@@ -2482,10 +2574,11 @@ fn insert_replicated_row(
     let lock_updated_str = record.lock_updated_at.map(|dt| dt.to_rfc3339());
     let content_updated_str = record.content_updated_at.map(|dt| dt.to_rfc3339());
     let parts_json = parts_to_json(record);
+    let tags_updated_str = record.tags.as_ref().and_then(|t| t.updated_at).map(|dt| dt.to_rfc3339());
     let seq = next_object_seq(conn)?;
     conn.execute_cached(
-        "INSERT INTO objects (bucket, key, blob_id, size, etag, content_type, last_modified, metadata, encryption_algorithm, encryption_key_id, owner, version_id, is_latest, is_delete_marker, retention_mode, retain_until_date, legal_hold_status, storage_class, checksum_algorithm, checksum_value, replication_status, seq, is_tombstone, lock_updated_at, content_updated_at, parts)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
+        "INSERT INTO objects (bucket, key, blob_id, size, etag, content_type, last_modified, metadata, encryption_algorithm, encryption_key_id, owner, version_id, is_latest, is_delete_marker, retention_mode, retain_until_date, legal_hold_status, storage_class, checksum_algorithm, checksum_value, replication_status, seq, is_tombstone, lock_updated_at, content_updated_at, parts, tags_updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
         params![
             record.bucket,
             record.key,
@@ -2512,6 +2605,7 @@ fn insert_replicated_row(
             lock_updated_str,
             content_updated_str,
             parts_json,
+            tags_updated_str,
         ],
     )?;
     Ok(())
@@ -2654,6 +2748,10 @@ pub(super) fn row_to_part_record(row: &rusqlite::Row) -> Result<PartRecord, rusq
 ///
 /// Expects columns: bucket, key, blob_id, size, etag, content_type, last_modified, metadata,
 /// encryption_algorithm, encryption_key_id, owner, version_id, is_latest, is_delete_marker.
+fn parse_utc(s: &str) -> Option<DateTime<chrono::Utc>> {
+    DateTime::parse_from_rfc3339(s).map(|dt| dt.with_timezone(&chrono::Utc)).ok()
+}
+
 fn row_to_object_record(row: &rusqlite::Row) -> Result<ObjectRecord, rusqlite::Error> {
     let last_modified_str: String = row.get(6)?;
     let last_modified = DateTime::parse_from_rfc3339(&last_modified_str)
@@ -2708,6 +2806,15 @@ fn row_to_object_record(row: &rusqlite::Row) -> Result<ObjectRecord, rusqlite::E
         .get::<_, Option<String>>(24)
         .unwrap_or(None)
         .and_then(|s| serde_json::from_str(&s).ok());
+    // Only OBJECT_COLUMNS_FULL selects the tags.
+    let tags = row
+        .get::<_, String>(26)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .map(|tags| {
+            let updated_at: Option<String> = row.get(25).unwrap_or(None);
+            ObjectTagSet::new(updated_at.as_deref().and_then(parse_utc), tags)
+        });
 
     Ok(ObjectRecord {
         bucket: row.get(0)?,
@@ -2735,6 +2842,7 @@ fn row_to_object_record(row: &rusqlite::Row) -> Result<ObjectRecord, rusqlite::E
         replication_status,
         lock_updated_at,
         content_updated_at,
+        tags,
     })
 }
 
@@ -2793,6 +2901,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         }
     }
 

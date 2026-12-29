@@ -761,6 +761,16 @@ def test_r5_retention_change_while_node_down():
 
 
 @pytest.mark.cluster_two_thirds
+def test_object_tags_change_while_node_down():
+    """Change the tags of an object while node 3 is down (TD-033)."""
+    _s3(LB).put_object_tagging(
+        Bucket=R5_LOCK_BUCKET,
+        Key=R5_LOCK_KEY,
+        Tagging={"TagSet": [{"Key": "changed", "Value": "while-down"}]},
+    )
+
+
+@pytest.mark.cluster_two_thirds
 def test_r5_abort_multipart_while_node_down():
     """Abort the phase-A multipart upload while node 3 is down: node 3
     still holds the upload row — only the multipart tombstone can close it at
@@ -974,6 +984,23 @@ def test_r5_retention_reconciled_on_returned_node():
             last = e.response["Error"].get("Code", str(e))
         time.sleep(2)
     pytest.fail(f"retention change did not reconcile to node 3 within 90s: {last}")
+
+
+@pytest.mark.cluster_catchup_verify
+def test_object_tags_reconciled_on_returned_node():
+    """The tag change node 3 missed reaches it with the changed-since manifest."""
+    expected = [{"Key": "changed", "Value": "while-down"}]
+    deadline = time.time() + 90
+    last = "never queried"
+    while time.time() < deadline:
+        try:
+            last = _s3(NODES[3]).get_object_tagging(Bucket=R5_LOCK_BUCKET, Key=R5_LOCK_KEY)["TagSet"]
+            if last == expected:
+                return
+        except ClientError as e:
+            last = e.response["Error"].get("Code", str(e))
+        time.sleep(2)
+    pytest.fail(f"tag change did not reconcile to node 3 within 90s: {last}")
 
 
 @pytest.mark.cluster_catchup_verify

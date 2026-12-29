@@ -2656,7 +2656,7 @@
 <tr>
 <td><code>object_tags</code></td>
 <td>Object tags per version</td>
-<td>Replicated best-effort (TD-033)</td>
+<td>Shipped with the object row (<code>tags_updated_at</code>)</td>
 </tr>
 <tr>
 <td><code>multipart_uploads</code>, <code>parts</code></td>
@@ -2964,7 +2964,7 @@
 <li><strong>Replica conflict rule</strong> (<code>ObjectRecord::resolve_replicated</code>, <code>arca-core/src/types.rs</code>), for an incoming row against the local row of the same version:<ol>
 <li>A strictly newer <code>last_modified</code> replaces the whole row; a strictly older one loses.</li>
 <li>Equal <code>last_modified</code> with a different ETag is a concurrent overwrite: the row with the greater <code>blob_id</code> wins as a whole.</li>
-<li>Equal <code>last_modified</code> and equal ETag is the same content lineage, and two in-place registers merge independently, each adopting the incoming value only if strictly newer: the <strong>lock register</strong> (retention mode, retain-until date, legal hold) ordered by <code>lock_updated_at</code>, and the <strong>content register</strong> (<code>blob_id</code>, encryption algorithm and key id, changed by re-encryption) ordered by <code>content_updated_at</code>. Merging them separately keeps a re-encryption from reverting a newer legal hold and vice versa.</li>
+<li>Equal <code>last_modified</code> and equal ETag is the same content lineage, and three in-place registers merge independently, each adopting the incoming value only if strictly newer: the <strong>lock register</strong> (retention mode, retain-until date, legal hold) ordered by <code>lock_updated_at</code>, the <strong>content register</strong> (<code>blob_id</code>, encryption algorithm and key id, changed by re-encryption) ordered by <code>content_updated_at</code>, and the <strong>tags register</strong> ordered by <code>tags_updated_at</code>. Merging them separately keeps a re-encryption from reverting a newer legal hold and vice versa.</li>
 <li>If the result is identical to the local row, nothing is rewritten (no new <code>seq</code>), so caught-up nodes do not redeliver to each other forever.</li>
 </ol>
 </li>
@@ -2975,7 +2975,6 @@
 <li><strong>Objects</strong>: pulls each live peer's manifest incrementally and applies rows through the inner store (no re-fan-out).</li>
 <li><strong>Control plane</strong>: pulls each peer's full <code>ControlSnapshot</code> (credentials, users, teams, grants, memberships and attachments, buckets, bucket config and tags, server config, in-progress multipart uploads and parts, control tombstones) and merges it per row by last-writer-wins (<code>plan_control_merge</code>), with tombstones for deletions. Real-time changes also go over <code>/cluster/v1/op</code>; the snapshot is the convergence mechanism. A full snapshot is used instead of an operation log because the control plane is tiny, an op-log grows without bound, and an op-log cannot bootstrap a node that has been away past its GC horizon.</li>
 <li><strong>Blobs</strong>: repairs blobs missing for local rows (budgeted per tick) and garbage-collects orphan blob files, composite-aware and grace-protected.</li>
-<li><strong>Not reconciled</strong>: object tags are replicated only by best-effort fan-out (TD-033).</li>
 </ul>
 <p>Node-local tables (<code>audit_log</code>, <code>metrics_snapshot</code>, <code>notification_events</code>, <code>replication_journal</code>, <code>presigned_urls</code>, <code>maintenance_jobs</code>, <code>maintenance_job_logs</code>, <code>object_seq</code>) are never replicated; the console reads another node's audit log, metrics history, notification events and replication journal through a signed admin proxy (<code>/cluster/v1/admin/*</code>).</p>
 <h3 id="discovery">Discovery<a class="headerlink" href="#discovery" title="Permanent link">&para;</a></h3>
@@ -3131,7 +3130,7 @@
 </tbody>
 </table>
 <h2 id="known-limitations">Known Limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
-<p>Open workarounds and bugs, each with an ID referenced in the code, are listed in <a href="../../tech-debt/">Technical Debt</a>; planned work is in the <a href="../../roadmap/">Roadmap</a>. The items most relevant to this page are TD-025 (cluster CAS), TD-033 (object tags in a cluster), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).</p>
+<p>Open workarounds and bugs, each with an ID referenced in the code, are listed in <a href="../../tech-debt/">Technical Debt</a>; planned work is in the <a href="../../roadmap/">Roadmap</a>. The items most relevant to this page are TD-025 (cluster CAS), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).</p>
 
 
 

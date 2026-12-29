@@ -735,6 +735,35 @@ pub trait MetadataStore: Send + Sync {
         tags: &[(String, String)],
     ) -> Result<(), crate::error::ArcaError>;
 
+    /// The tags of an object version with the time of their last change, or
+    /// `None` when the version does not exist.
+    async fn get_object_tag_set(
+        &self,
+        _bucket: &str,
+        _key: &str,
+        _version_id: &str,
+    ) -> Result<Option<crate::types::ObjectTagSet>, crate::error::ArcaError> {
+        Err(crate::error::ArcaError::Internal(
+            "get_object_tag_set is not supported by this metadata backend".into(),
+        ))
+    }
+
+    /// Applies tags received from a cluster peer, unless this node's are as
+    /// recent. A version this node does not have yet is left alone: its row
+    /// arrives with its tags.
+    async fn apply_remote_object_tags(
+        &self,
+        _bucket: &str,
+        _key: &str,
+        _version_id: &str,
+        _tags: &[(String, String)],
+        _updated_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(), crate::error::ArcaError> {
+        Err(crate::error::ArcaError::Internal(
+            "apply_remote_object_tags is not supported by this metadata backend".into(),
+        ))
+    }
+
     /// Deletes all tags for an object.
     async fn delete_object_tags(
         &self,
@@ -1030,6 +1059,7 @@ mod precondition_tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         }
     }
 

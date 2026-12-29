@@ -95,11 +95,9 @@ type Settings = HashMap<&'static str, Vec<Vec<Cell>>>;
 #[derive(Default)]
 struct OldDatabase {
     settings: Settings,
-    /// Object rows by blob.
+    /// Object rows by blob, tags included.
     objects: HashMap<BlobId, ObjectRecord>,
     delete_markers: Vec<ObjectRecord>,
-    /// Object tags by bucket, key and version id (empty for the null version).
-    tags: HashMap<(String, String, String), Vec<(String, String)>>,
 }
 
 /// Runs the `arca recover` command.
@@ -178,16 +176,6 @@ pub async fn run_recover(config: &Config, dry_run: bool, skip_verify: bool) -> R
         // Keeps the version id, unlike put_object, and leaves the newest
         // version of each key current.
         store.apply_remote_object(&object_record(entry)).await?;
-        let meta = &entry.meta;
-        // A null version the old database does not know may not be the one its
-        // tags belong to.
-        if entry.row.is_some() || meta.version_id.is_some() {
-            let version_id = meta.version_id.clone().unwrap_or_default();
-            let tags = old.tags.get(&(meta.bucket.clone(), meta.key.clone(), version_id.clone()));
-            if let Some(tags) = tags {
-                store.put_object_tags(&meta.bucket, &meta.key, &version_id, tags).await?;
-            }
-        }
     }
     for marker in &old.delete_markers {
         if store.head_bucket(&marker.bucket).await?.is_some() {
@@ -457,6 +445,7 @@ fn object_record(entry: &Entry) -> ObjectRecord {
         replication_status: None,
         lock_updated_at: None,
         content_updated_at: None,
+        tags: None,
     };
     match &entry.row {
         // The sidecar describes the bytes on disk, the row all the rest.
@@ -533,19 +522,6 @@ async fn read_database_copy(db_path: &Path, work_dir: &Path) -> Result<OldDataba
             }
             Err(e) => eprintln!("WARNING: table {} not restored: {e}", table.name),
         }
-    }
-    let tags = TABLES.iter().find(|t| t.name == "object_tags").expect("object_tags is a table");
-    match backend.dump_table(tags).await {
-        Ok(rows) => {
-            for row in rows {
-                if let Ok([Cell::Text(bucket), Cell::Text(key), Cell::Text(version), Cell::Text(name), Cell::Text(value)]) =
-                    <[Cell; 5]>::try_from(row)
-                {
-                    old.tags.entry((bucket, key, version)).or_default().push((name, value));
-                }
-            }
-        }
-        Err(e) => eprintln!("WARNING: object tags not restored: {e}"),
     }
     Ok(old)
 }

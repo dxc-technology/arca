@@ -565,6 +565,7 @@ pub async fn complete_multipart_upload(
         replication_status: None,
         lock_updated_at: None,
         content_updated_at: None,
+        tags: None,
     };
     // Authoritative CAS check, same contract as PutObject: evaluated inside
     // the metadata transaction that installs this record, so it cannot drift

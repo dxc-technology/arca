@@ -5,7 +5,7 @@ use arca_core::store::{
     BatchDeleteEntry, CompletedUpload, DeletePrecondition, MetadataStore, NoncurrentExpiry, VersionPosition, WritePrecondition,
 };
 use arca_core::types::{
-    BlobId, BucketInfo, MultipartUploadRecord, ObjectPart, ObjectRecord, PartRecord,
+    BlobId, BucketInfo, MultipartUploadRecord, ObjectPart, ObjectRecord, ObjectTagSet, PartRecord,
     StorageStats, VersioningState,
 };
 use chrono::{DateTime, Utc};
@@ -33,7 +33,13 @@ const OBJECT_COLUMNS: &str = object_columns!();
 /// [`OBJECT_COLUMNS`] plus the part layout, for the queries that read a row to
 /// write it back or to hand it to a peer (`apply_remote_object`, the
 /// replication manifest): leaving the layout out there would lose it.
-const OBJECT_COLUMNS_FULL: &str = concat!(object_columns!(), ", parts");
+const OBJECT_COLUMNS_FULL: &str = concat!(
+    object_columns!(),
+    ", parts, tags_updated_at, \
+     (SELECT COALESCE(json_agg(json_build_array(t.tag_key, t.tag_value)), '[]'::json) \
+      FROM object_tags t WHERE t.bucket = objects.bucket AND t.key = objects.key \
+      AND t.version_id = COALESCE(objects.version_id, '')) AS tags"
+);
 
 /// The number of tags of the row's version, selected next to
 /// [`OBJECT_COLUMNS`] so a GET or a HEAD gets its `x-amz-tagging-count` from
@@ -142,8 +148,8 @@ async fn insert_object_row(
         "INSERT INTO objects (bucket, key, blob_id, size, etag, content_type, last_modified, \
          metadata, encryption_algorithm, encryption_key_id, owner, version_id, is_latest, \
          is_delete_marker, retention_mode, retain_until_date, legal_hold_status, storage_class, \
-         checksum_algorithm, checksum_value, seq, lock_updated_at, content_updated_at, parts) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)",
+         checksum_algorithm, checksum_value, seq, lock_updated_at, content_updated_at, parts, tags_updated_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)",
     )
     .bind(&record.bucket)
     .bind(&record.key)
@@ -169,6 +175,7 @@ async fn insert_object_row(
     .bind(record.lock_updated_at)
     .bind(record.content_updated_at)
     .bind(parts_to_json(record))
+    .bind(record.tags.as_ref().and_then(|t| t.updated_at))
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -199,9 +206,9 @@ async fn insert_replicated_row(
          metadata, encryption_algorithm, encryption_key_id, owner, version_id, is_latest, \
          is_delete_marker, retention_mode, retain_until_date, legal_hold_status, storage_class, \
          checksum_algorithm, checksum_value, replication_status, is_tombstone, seq, lock_updated_at, \
-         content_updated_at, parts) \
+         content_updated_at, parts, tags_updated_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, FALSE, $13, $14, $15, $16, \
-         $17, $18, $19, $20, $21, $22, $23, $24, $25)",
+         $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)",
     )
     .bind(&record.bucket)
     .bind(&record.key)
@@ -228,6 +235,7 @@ async fn insert_replicated_row(
     .bind(record.lock_updated_at)
     .bind(record.content_updated_at)
     .bind(parts_to_json(record))
+    .bind(record.tags.as_ref().and_then(|t| t.updated_at))
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -320,6 +328,12 @@ fn row_to_object_record(row: &sqlx_postgres::PgRow) -> ObjectRecord {
         is_tombstone: row.try_get("is_tombstone").unwrap_or(false),
         lock_updated_at: row.try_get("lock_updated_at").unwrap_or(None),
         content_updated_at: row.try_get("content_updated_at").unwrap_or(None),
+        // Only OBJECT_COLUMNS_FULL selects the tags.
+        tags: row
+            .try_get::<serde_json::Value, _>("tags")
+            .ok()
+            .and_then(|v| serde_json::from_value(v).ok())
+            .map(|tags| ObjectTagSet::new(row.try_get("tags_updated_at").unwrap_or(None), tags)),
     }
 }
 
@@ -561,6 +575,49 @@ async fn write_object_tags(
     Ok(())
 }
 
+/// Changes the tags of an existing version inside `tx` and stamps its row, with
+/// a fresh seq, so the change reaches the peers that miss the fan-out.
+/// `received_at` is the time of a change made on another node, which is
+/// ignored when this node's tags are as recent or it lacks the version.
+async fn change_object_tags(
+    tx: &mut PgTx<'_>,
+    cluster_mode: bool,
+    (bucket, key, version_id): (&str, &str, &str),
+    tags: &[(String, String)],
+    received_at: Option<DateTime<Utc>>,
+) -> Result<(), sqlx_core::error::Error> {
+    // The write gate first: the row read below is then the current one.
+    let seq = write_gate::begin_object_write(tx, cluster_mode, bucket, key).await?;
+    let current: Option<Option<DateTime<Utc>>> = sqlx_core::query::query(
+        "SELECT tags_updated_at FROM objects WHERE bucket = $1 AND key = $2 \
+         AND version_id IS NOT DISTINCT FROM NULLIF($3, '') AND is_tombstone = FALSE",
+    )
+    .bind(bucket)
+    .bind(key)
+    .bind(version_id)
+    .fetch_optional(&mut **tx)
+    .await?
+    .map(|row| row.get("tags_updated_at"));
+    let updated_at = match (received_at, current) {
+        (Some(_), None) => return Ok(()),
+        (Some(at), Some(current)) if Some(at) <= current => return Ok(()),
+        (Some(at), Some(_)) => at,
+        (None, current) => ObjectTagSet::next_change(current.flatten()),
+    };
+    sqlx_core::query::query(
+        "UPDATE objects SET tags_updated_at = $4, seq = $5 WHERE bucket = $1 AND key = $2 \
+         AND version_id IS NOT DISTINCT FROM NULLIF($3, '') AND is_tombstone = FALSE",
+    )
+    .bind(bucket)
+    .bind(key)
+    .bind(version_id)
+    .bind(updated_at)
+    .bind(seq)
+    .execute(&mut **tx)
+    .await?;
+    write_object_tags(tx, bucket, key, version_id, tags).await
+}
+
 /// The tags `install_object` just gave a new version, in its transaction.
 async fn install_tags(
     tx: &mut PgTx<'_>,
@@ -743,6 +800,7 @@ async fn delete_latest_in_tx(
                 replication_status: None,
                 lock_updated_at: None,
                 content_updated_at: None,
+                tags: None,
             })
         }
         VersioningState::Suspended => {
@@ -1132,6 +1190,7 @@ impl MetadataStore for PgStore {
             .begin()
             .await
             .map_err(|e| ArcaError::Internal(format!("put_object_if: {e}")))?;
+        record.tags = Some(ObjectTagSet::of_new_version(record.last_modified, tags));
         let old = install_object(&mut tx, &mut record, pre, self.cluster_mode()).await?;
         install_tags(&mut tx, &record, tags).await?;
         tx.commit()
@@ -1519,6 +1578,12 @@ impl MetadataStore for PgStore {
             insert_replicated_row(&mut tx, &row, &metadata_json, seq)
                 .await
                 .map_err(|e| ArcaError::Internal(format!("apply_remote_object: {e}")))?;
+            if let Some(set) = &row.tags {
+                let version_id = row.version_id.as_deref().unwrap_or("");
+                write_object_tags(&mut tx, &row.bucket, &row.key, version_id, &set.tags)
+                    .await
+                    .map_err(|e| ArcaError::Internal(format!("apply_remote_object: {e}")))?;
+            }
         }
 
         recompute_is_latest(&mut tx, &record.bucket, &record.key)
@@ -1992,9 +2057,48 @@ impl MetadataStore for PgStore {
     ) -> Result<(), ArcaError> {
         let err = |e: sqlx_core::error::Error| ArcaError::Internal(format!("put_object_tags: {e}"));
         let mut tx = self.pool.begin().await.map_err(err)?;
-        write_object_tags(&mut tx, bucket, key, version_id, tags).await.map_err(err)?;
+        change_object_tags(&mut tx, self.cluster_mode(), (bucket, key, version_id), tags, None)
+            .await
+            .map_err(err)?;
         tx.commit().await.map_err(err)?;
         Ok(())
+    }
+
+    async fn get_object_tag_set(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+    ) -> Result<Option<ObjectTagSet>, ArcaError> {
+        let sql = format!(
+            "SELECT {OBJECT_COLUMNS_FULL} FROM objects WHERE bucket = $1 AND key = $2 \
+             AND version_id IS NOT DISTINCT FROM NULLIF($3, '') AND is_tombstone = FALSE"
+        );
+        let row = sqlx_core::query::query(sqlx_core::sql_str::AssertSqlSafe(sql.as_str()))
+            .bind(bucket)
+            .bind(key)
+            .bind(version_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|e| ArcaError::Internal(format!("get_object_tag_set: {e}")))?;
+        Ok(row.and_then(|row| row_to_object_record(&row).tags))
+    }
+
+    async fn apply_remote_object_tags(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+        tags: &[(String, String)],
+        updated_at: DateTime<Utc>,
+    ) -> Result<(), ArcaError> {
+        let err = |e: sqlx_core::error::Error| ArcaError::Internal(format!("apply_remote_object_tags: {e}"));
+        let mut tx = self.pool.begin().await.map_err(err)?;
+        let version = (bucket, key, version_id);
+        change_object_tags(&mut tx, self.cluster_mode(), version, tags, Some(updated_at))
+            .await
+            .map_err(err)?;
+        tx.commit().await.map_err(err)
     }
 
     async fn delete_object_tags(
@@ -2003,17 +2107,11 @@ impl MetadataStore for PgStore {
         key: &str,
         version_id: &str,
     ) -> Result<bool, ArcaError> {
-        let result = sqlx_core::query::query(
-            "DELETE FROM object_tags WHERE bucket = $1 AND key = $2 AND version_id = $3",
-        )
-        .bind(bucket)
-        .bind(key)
-        .bind(version_id)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| ArcaError::Internal(format!("delete_object_tags: {e}")))?;
-
-        Ok(result.rows_affected() > 0)
+        if self.get_object_tags(bucket, key, version_id).await?.is_empty() {
+            return Ok(false);
+        }
+        self.put_object_tags(bucket, key, version_id, &[]).await?;
+        Ok(true)
     }
 
     // -- Multipart upload operations --
@@ -2168,6 +2266,7 @@ impl MetadataStore for PgStore {
             )));
         }
 
+        record.tags = Some(ObjectTagSet::of_new_version(record.last_modified, tags));
         let old = install_object(&mut tx, &mut record, pre, self.cluster_mode()).await?;
         install_tags(&mut tx, &record, tags).await?;
         let parts = take_upload(&mut tx, upload_id)

@@ -32,8 +32,7 @@
 //!
 //! ACK-counting scope (decision H4): object data-plane mutations only —
 //! `put_object`, the delete marker, version hard-deletes. Control-plane and tag
-//! ops remain best-effort fan-out + anti-entropy reconcile (rare mutations);
-//! object tags are the exception, fan-out only and never reconciled (TD-033).
+//! ops remain best-effort fan-out + anti-entropy reconcile (rare mutations).
 //!
 //! Control plane replicated via `/cluster/v1/op` (`ControlOp`): bucket create /
 //! delete, `bucket_config` (versioning, encryption, ...), bucket tags, object
@@ -62,7 +61,7 @@ use arca_core::store::{
     WritePrecondition, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CHILDREN, TOMBSTONE_BUCKET_CONFIG, TOMBSTONE_BUCKET_TAGS, TOMBSTONE_MULTIPART,
 };
 use arca_core::types::{
-    BlobId, BucketInfo, MultipartUploadRecord, ObjectRecord, PartRecord, StorageStats,
+    BlobId, BucketInfo, MultipartUploadRecord, ObjectRecord, ObjectTagSet, PartRecord, StorageStats,
 };
 use arca_core::{FailureClass, S3Error, S3ErrorCode};
 
@@ -243,7 +242,8 @@ impl ClusterMetadataStore {
     }
 
     /// Replicates the tags a write gave its new version (none when empty), as
-    /// the `ObjectTags` op a tag change sends.
+    /// the `ObjectTags` op a tag change sends. The row already carries them:
+    /// this is for the peers that predate that.
     async fn fan_out_tags(&self, record: &ObjectRecord, version_id: Option<&str>, tags: &[(String, String)]) {
         if tags.is_empty() {
             return;
@@ -253,6 +253,28 @@ impl ClusterMetadataStore {
             key: record.key.clone(),
             version_id: version_id.unwrap_or("").to_string(),
             tags: tags.to_vec(),
+            updated_at: Some(record.last_modified),
+        })
+        .await;
+    }
+
+    /// Sends the tags that just changed, best effort: the change stamped a
+    /// fresh `seq`, so a peer that misses it gets them from the manifest.
+    async fn replicate_tag_change(&self, bucket: &str, key: &str, version_id: &str) {
+        let set = match self.inner.get_object_tag_set(bucket, key, version_id).await {
+            Ok(Some(set)) => set,
+            Ok(None) => return,
+            Err(e) => {
+                tracing::warn!(error = %e, "tag change not sent to the peers, anti-entropy will");
+                return;
+            }
+        };
+        self.fan_out_op(&ControlOp::ObjectTags {
+            bucket: bucket.to_string(),
+            key: key.to_string(),
+            version_id: version_id.to_string(),
+            tags: set.tags,
+            updated_at: set.updated_at,
         })
         .await;
     }
@@ -413,9 +435,8 @@ impl MetadataStore for ClusterMetadataStore {
         replicated.version_id = version_id.clone();
         replicated.is_latest = true;
         replicated.is_delete_marker = false;
+        replicated.tags = Some(ObjectTagSet::of_new_version(record.last_modified, tags));
         let acks = self.fan_out_object(&replicated).await;
-        // The tags travel as their own op, after the row, best-effort like
-        // any tag change (TD-033); locally they committed with the row.
         self.fan_out_tags(record, version_id.as_deref(), tags).await;
 
         // True quorum (decision H1): local copy + full peer ACKs must reach the
@@ -630,6 +651,7 @@ impl MetadataStore for ClusterMetadataStore {
         replicated.version_id = done.version_id.clone();
         replicated.is_latest = true;
         replicated.is_delete_marker = false;
+        replicated.tags = Some(ObjectTagSet::of_new_version(record.last_modified, tags));
         let acks = self.fan_out_object(&replicated).await;
         self.fan_out_tags(record, done.version_id.as_deref(), tags).await;
         record_tombstone(&self.tombstones, TOMBSTONE_MULTIPART, upload_id).await;
@@ -880,14 +902,30 @@ impl MetadataStore for ClusterMetadataStore {
         self.inner
             .put_object_tags(bucket, key, version_id, tags)
             .await?;
-        self.fan_out_op(&ControlOp::ObjectTags {
-            bucket: bucket.to_string(),
-            key: key.to_string(),
-            version_id: version_id.to_string(),
-            tags: tags.to_vec(),
-        })
-        .await;
+        self.replicate_tag_change(bucket, key, version_id).await;
         Ok(())
+    }
+
+    async fn get_object_tag_set(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+    ) -> Result<Option<ObjectTagSet>, ArcaError> {
+        self.inner.get_object_tag_set(bucket, key, version_id).await
+    }
+
+    async fn apply_remote_object_tags(
+        &self,
+        bucket: &str,
+        key: &str,
+        version_id: &str,
+        tags: &[(String, String)],
+        updated_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(), ArcaError> {
+        self.inner
+            .apply_remote_object_tags(bucket, key, version_id, tags, updated_at)
+            .await
     }
 
     async fn delete_object_tags(
@@ -899,14 +937,7 @@ impl MetadataStore for ClusterMetadataStore {
         self.check_write_quorum()?;
         let existed = self.inner.delete_object_tags(bucket, key, version_id).await?;
         if existed {
-            // Replicate as a replace with an empty set, clearing peers' tags.
-            self.fan_out_op(&ControlOp::ObjectTags {
-                bucket: bucket.to_string(),
-                key: key.to_string(),
-                version_id: version_id.to_string(),
-                tags: Vec::new(),
-            })
-            .await;
+            self.replicate_tag_change(bucket, key, version_id).await;
         }
         Ok(existed)
     }
@@ -1073,6 +1104,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         }
     }
 

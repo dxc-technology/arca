@@ -1561,14 +1561,6 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td><code>crates/arca-server/src/cluster/cluster_meta.rs</code> (<code>put_object_if</code>, <code>delete_object_if</code>, <code>delete_object_version_if</code>)</td>
 </tr>
 <tr>
-<td>TD-033</td>
-<td>Object tags never converge in a cluster</td>
-<td><code>put_object_tags</code> / <code>delete_object_tags</code> replicate only through a best-effort <code>ControlOp::ObjectTags</code> fan-out (<code>cluster_meta.rs</code>). They bump no <code>seq</code>, and object tags are not part of <code>ControlSnapshot</code>, so anti-entropy never repairs them: a node that was down or unreachable during a tag change keeps the old tags until the object itself is rewritten. <code>guide/ha.md</code> lists tags among the data that self-heals.</td>
-<td>Carry object tags in anti-entropy, either by bumping the object row's <code>seq</code> and shipping tags with the manifest entry, or as a per-object-version LWW family in <code>ControlSnapshot</code>. Cover with a cluster test that tags an object while a node is down.</td>
-<td>None</td>
-<td><code>crates/arca-server/src/cluster/cluster_meta.rs</code>, <code>crates/arca-core/src/cluster.rs</code> (<code>ControlSnapshot</code>), <code>crates/arca-storage/src/{sqlite,pg}/metadata.rs</code></td>
-</tr>
-<tr>
 <td>TD-040</td>
 <td>Cluster maintenance jobs can stall on a non-leader node</td>
 <td>Maintenance jobs are stored in each node's local <code>MaintenanceStore</code> (not cluster-wrapped, not part of <code>ControlSnapshot</code>), while only the worker-leader (lowest eligible <code>node_id</code>, decision H5) runs the maintenance worker. A job created through the load balancer on any other node is never picked up until that node happens to become leader; the API accepts it and it stays <code>pending</code>. <code>guide/maintenance.md</code> and <code>guide/console.md</code> do not mention this.</td>
@@ -1926,6 +1918,12 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td>TD-032</td>
 <td><code>arca recover</code> rebuilt a wrong database</td>
 <td>The newest sidecar wins; <code>version_id</code> and <code>owner</code> are written in the sidecars (the handler proposes the version id, the store uses it) and restored; compressed objects are verified on their plaintext; settings, retention, legal hold, object tags, checksums, storage class, original version ids and delete markers come from the old SQLite database as far as it can be read (rows are matched by blob id), and it is renamed, never deleted; a PostgreSQL backend is rebuilt in place and refused when not empty. SSE-C objects keep the nonce prefix GET needs. Without a readable old database (always the case on PostgreSQL) those are lost, as documented in <code>operations/recovery.md</code>. <code>bin/test recover</code> covers both backends.</td>
+<td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
+</tr>
+<tr>
+<td>TD-033</td>
+<td>Object tags never converged in a cluster</td>
+<td>A tag change stamps the object row with <code>tags_updated_at</code> and a fresh <code>seq</code>, and the manifest and the real-time row carry the tags (<code>ObjectRecord.tags</code>), merged as a third in-place register next to lock and content. The <code>ObjectTags</code> op carries the timestamp too and is kept for older peers. Tags that differed before the upgrade are not repaired until they are set again. The same convergence cases run on SQLite (<code>tests/object_tags.rs</code>) and PostgreSQL (<code>bin/test postgres</code>), plus a node-down case in <code>bin/test cluster</code>.</td>
 <td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
 </tr>
 </tbody>

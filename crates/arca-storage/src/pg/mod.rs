@@ -143,6 +143,11 @@ const MIGRATIONS: &[Migration] = &[
         description: "Remove the configuration and uploads of deleted buckets",
         sql: include_str!("migrations/0020_orphaned_bucket_children.sql"),
     },
+    Migration {
+        version: 21,
+        description: "Add tags_updated_at to objects (tag convergence in a cluster)",
+        sql: include_str!("migrations/0021_object_tags_updated_at.sql"),
+    },
 ];
 
 impl PgStore {

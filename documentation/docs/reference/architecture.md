@@ -144,7 +144,7 @@ The same tables exist in both backends:
 | `bucket_tags` | Bucket tags | Replicated |
 | `objects` | One row per object version: blob id, size, ETag, content type, metadata JSON, encryption, lock state, checksum, replication status, `version_id` / `is_latest` / `is_delete_marker`, cluster fields (`seq`, `is_tombstone`, `lock_updated_at`, `content_updated_at`) | Replicated |
 | `object_seq` | Single-row node-local counter that stamps `objects.seq` (PostgreSQL: cluster mode only; a single node uses the `object_seq_local` sequence) | Node-local |
-| `object_tags` | Object tags per version | Replicated best-effort (TD-033) |
+| `object_tags` | Object tags per version | Shipped with the object row (`tags_updated_at`) |
 | `multipart_uploads`, `parts` | In-progress multipart uploads and their parts | Replicated |
 | `users`, `credentials`, `teams`, `team_members`, `grants`, `user_grants`, `team_grants` | Identities and RBAC (see [Access Control](../guide/access-control.md)) | Replicated |
 | `server_config` | Console-managed instance settings, plus this node's `node_id` | Replicated, except node-local keys such as `node_id` |
@@ -317,7 +317,7 @@ Every write to `objects` on a node, including rows applied from a peer, stamps a
 - **Replica conflict rule** (`ObjectRecord::resolve_replicated`, `arca-core/src/types.rs`), for an incoming row against the local row of the same version:
     1. A strictly newer `last_modified` replaces the whole row; a strictly older one loses.
     2. Equal `last_modified` with a different ETag is a concurrent overwrite: the row with the greater `blob_id` wins as a whole.
-    3. Equal `last_modified` and equal ETag is the same content lineage, and two in-place registers merge independently, each adopting the incoming value only if strictly newer: the **lock register** (retention mode, retain-until date, legal hold) ordered by `lock_updated_at`, and the **content register** (`blob_id`, encryption algorithm and key id, changed by re-encryption) ordered by `content_updated_at`. Merging them separately keeps a re-encryption from reverting a newer legal hold and vice versa.
+    3. Equal `last_modified` and equal ETag is the same content lineage, and three in-place registers merge independently, each adopting the incoming value only if strictly newer: the **lock register** (retention mode, retain-until date, legal hold) ordered by `lock_updated_at`, the **content register** (`blob_id`, encryption algorithm and key id, changed by re-encryption) ordered by `content_updated_at`, and the **tags register** ordered by `tags_updated_at`. Merging them separately keeps a re-encryption from reverting a newer legal hold and vice versa.
     4. If the result is identical to the local row, nothing is rewritten (no new `seq`), so caught-up nodes do not redeliver to each other forever.
 
 ### Anti-entropy and the control plane
@@ -327,7 +327,6 @@ The anti-entropy worker (`cluster/anti_entropy.rs`) runs on every node:
 - **Objects**: pulls each live peer's manifest incrementally and applies rows through the inner store (no re-fan-out).
 - **Control plane**: pulls each peer's full `ControlSnapshot` (credentials, users, teams, grants, memberships and attachments, buckets, bucket config and tags, server config, in-progress multipart uploads and parts, control tombstones) and merges it per row by last-writer-wins (`plan_control_merge`), with tombstones for deletions. Real-time changes also go over `/cluster/v1/op`; the snapshot is the convergence mechanism. A full snapshot is used instead of an operation log because the control plane is tiny, an op-log grows without bound, and an op-log cannot bootstrap a node that has been away past its GC horizon.
 - **Blobs**: repairs blobs missing for local rows (budgeted per tick) and garbage-collects orphan blob files, composite-aware and grace-protected.
-- **Not reconciled**: object tags are replicated only by best-effort fan-out (TD-033).
 
 Node-local tables (`audit_log`, `metrics_snapshot`, `notification_events`, `replication_journal`, `presigned_urls`, `maintenance_jobs`, `maintenance_job_logs`, `object_seq`) are never replicated; the console reads another node's audit log, metrics history, notification events and replication journal through a signed admin proxy (`/cluster/v1/admin/*`).
 
@@ -412,4 +411,4 @@ Exact versions are pinned in `Cargo.toml` and the Dockerfiles.
 
 ## Known Limitations
 
-Open workarounds and bugs, each with an ID referenced in the code, are listed in [Technical Debt](../tech-debt.md); planned work is in the [Roadmap](../roadmap.md). The items most relevant to this page are TD-025 (cluster CAS), TD-033 (object tags in a cluster), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).
+Open workarounds and bugs, each with an ID referenced in the code, are listed in [Technical Debt](../tech-debt.md); planned work is in the [Roadmap](../roadmap.md). The items most relevant to this page are TD-025 (cluster CAS), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).

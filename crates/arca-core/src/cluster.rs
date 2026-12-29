@@ -385,6 +385,9 @@ pub enum ControlOp {
         key: String,
         version_id: String,
         tags: Vec<(String, String)>,
+        /// When the origin changed them. `None` from a node that predates it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        updated_at: Option<DateTime<Utc>>,
     },
     /// Create an in-progress multipart upload row (immutable; idempotent upsert).
     MultipartCreate {
@@ -2277,6 +2280,7 @@ mod tests {
                 key: "k".to_string(),
                 version_id: String::new(),
                 tags: vec![("k".to_string(), "v".to_string())],
+                updated_at: Some(Utc::now()),
             },
             ControlOp::MultipartCreate {
                 record: MultipartUploadRecord {
@@ -2358,6 +2362,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         };
         let manifest = ClusterManifest {
             entries: vec![ManifestEntry { seq: 7, record }],

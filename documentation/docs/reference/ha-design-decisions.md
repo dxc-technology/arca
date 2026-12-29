@@ -76,7 +76,7 @@ The local copy is **not rolled back** on a shortfall. The error means "not ackno
 - object tags;
 - Object Lock changes (retention, legal hold) and the re-encryption row updates of the maintenance jobs.
 
-These are repaired by anti-entropy if a peer missed the fan-out (the control-plane snapshot merge, or the object manifest for lock and re-encryption changes, which stamp a fresh `seq`). **Object tags are the exception**: they bump no `seq` and are not part of the control-plane snapshot, so a peer that misses the fan-out keeps its old tags until the object is rewritten (TD-033 in [Technical Debt](../tech-debt.md)).
+These are repaired by anti-entropy if a peer missed the fan-out (the control-plane snapshot merge, or the object manifest for lock, tag and re-encryption changes, which stamp a fresh `seq`). A tag change also carries its own timestamp, `tags_updated_at`, and the manifest ships the tags with the row. The separate `ObjectTags` operation stays for peers that predate this.
 
 **Rationale.** Control-plane mutations are rare and small, and the periodic full-snapshot reconcile converges them. Extending ACK counting to them was possible but not needed to close the review's data-loss findings; it stays a possible later extension.
 

@@ -187,6 +187,7 @@ pub const TABLES: &[TableDesc] = &[
             col("lock_updated_at", Timestamp),
             col("content_updated_at", Timestamp),
             col("parts", Json),
+            col("tags_updated_at", Timestamp),
         ],
     },
     TableDesc {

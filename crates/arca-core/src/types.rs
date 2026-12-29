@@ -152,6 +152,42 @@ pub struct ObjectRecord {
     /// makes a re-encrypted row beat one that was never re-encrypted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_updated_at: Option<DateTime<Utc>>,
+    /// The tags of this version, a third in-place dimension like the two
+    /// above. Filled only when the row travels between nodes (real-time
+    /// fan-out and replication manifest); `None` in every other read, and in
+    /// rows sent by a node that predates it, where it means "not known".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<ObjectTagSet>,
+}
+
+/// The tags of an object version and when they last changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObjectTagSet {
+    /// `None`: the version never had tags, or they predate this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime<Utc>>,
+    /// Sorted by key, so two copies compare equal.
+    #[serde(default)]
+    pub tags: Vec<(String, String)>,
+}
+
+impl ObjectTagSet {
+    pub fn new(updated_at: Option<DateTime<Utc>>, mut tags: Vec<(String, String)>) -> Self {
+        tags.sort();
+        Self { updated_at, tags }
+    }
+
+    /// The time of a tag change made now, always after `previous`: a change
+    /// made through a node whose clock is behind must still win.
+    pub fn next_change(previous: Option<DateTime<Utc>>) -> DateTime<Utc> {
+        let now = Utc::now();
+        previous.map_or(now, |p| now.max(p + chrono::Duration::microseconds(1)))
+    }
+
+    /// The tags a write at `last_modified` gives its new version.
+    pub fn of_new_version(last_modified: DateTime<Utc>, tags: &[(String, String)]) -> Self {
+        Self::new((!tags.is_empty()).then_some(last_modified), tags.to_vec())
+    }
 }
 
 fn default_standard() -> String {
@@ -190,13 +226,14 @@ impl ObjectRecord {
     /// don't redeliver forever).
     ///
     /// `last_modified` is the primary clock: a new PUT bumps it and replaces the
-    /// whole row. On a `last_modified` TIE the row carries two INDEPENDENT
+    /// whole row. On a `last_modified` TIE the row carries three INDEPENDENT
     /// in-place registers that are merged separately rather than picking one
     /// whole row:
     /// - the **lock** register (`retention_mode`, `retain_until_date`,
     ///   `legal_hold_status`) ordered by `lock_updated_at`;
     /// - the **content** register (`blob_id`, `encryption_algorithm`,
-    ///   `encryption_key_id`) ordered by `content_updated_at`.
+    ///   `encryption_key_id`) ordered by `content_updated_at`;
+    /// - the **tags** register (`tags`), ordered by its own `updated_at`.
     ///
     /// Merging them independently is what keeps a copy-on-write re-encryption
     /// (which bumps `content_updated_at`) from clobbering a peer's newer lock
@@ -224,7 +261,7 @@ impl ObjectRecord {
                         None
                     }
                 } else {
-                    // Same content lineage: merge the two in-place registers.
+                    // Same content lineage: merge the three in-place registers.
                     // Each adopts the incoming value only when STRICTLY newer, so
                     // a tie keeps the local row (idempotent redelivery).
                     let mut merged = local.clone();
@@ -239,6 +276,10 @@ impl ObjectRecord {
                         merged.encryption_algorithm = self.encryption_algorithm.clone();
                         merged.encryption_key_id = self.encryption_key_id.clone();
                         merged.content_updated_at = self.content_updated_at;
+                    }
+                    let tagged_at = |r: &ObjectRecord| r.tags.as_ref().and_then(|t| t.updated_at);
+                    if tagged_at(self) > tagged_at(local) {
+                        merged.tags = self.tags.clone();
                     }
                     if merged.same_replicated_content(local) {
                         None

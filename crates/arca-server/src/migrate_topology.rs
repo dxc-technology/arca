@@ -354,6 +354,7 @@ mod tests {
             replication_status: None,
             lock_updated_at: None,
             content_updated_at: None,
+            tags: None,
         };
 
         // Each put advances the counter (and stamps seq on the row).

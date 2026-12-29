@@ -186,23 +186,23 @@ bin/docs-serve           # serve documentation locally (http://localhost:8000)
 <!--
 How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table"):
 - Each row sums the suites of the `bin/test` modes listed in its Details column. Recount the affected rows, then recompute the two bold totals from the rows (Arca tests = all rows above it, Total = Arca tests + Ceph).
-- Unit row: the per-crate counts in Details must add up to the row, plus the one `tests/open_files_limit.rs` test.
+- Unit row: the per-crate counts in Details must add up to the row, plus the tests in `crates/arca-storage/tests/` (the ignored PostgreSQL one counts in Storage backends).
 - Ceph row: copy total, passed, failed, skipped and unexpected failures from `s3-tests/summary.json` after `bin/s3-tests`.
 -->
 
 | Suite | Tests | Details |
 |-------|------:|---------|
-| Unit tests (Rust) | 1473 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 233, arca-server 426, arca-storage 474, plus 1 integration test (`tests/open_files_limit.rs`) |
+| Unit tests (Rust) | 1476 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 233, arca-server 426, arca-storage 474, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
 | S3 API integration | 595 | `bin/test integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`: boto3 and MinIO clients, multipart, copy, versioning, tagging, lifecycle, Object Lock, conditional writes, checksums and body integrity, aws-chunked signatures, virtual-hosted style, presigned URLs, compression, console proxy mode |
 | Access control and admin | 141 | `bin/test integration`: RBAC and its side doors, monitoring and audit, export/import, maintenance jobs |
 | Encryption and TLS | 72 | `bin/test encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`: SSE-S3, SSE-C, SSE-KMS, re-encryption, HTTPS and certificate permissions |
-| Storage backends | 40 | `bin/test postgres`, `migrate-db`, `migrate-topology`, `recover`: PostgreSQL metadata, SQLite to PostgreSQL migration, single node to cluster migration, disaster recovery |
-| Cluster and replication | 76 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
+| Storage backends | 41 | `bin/test postgres`, `migrate-db`, `migrate-topology`, `recover`: PostgreSQL metadata, SQLite to PostgreSQL migration, single node to cluster migration, disaster recovery |
+| Cluster and replication | 78 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
 | Notifications and connectors | 105 | `bin/test notifications`, `connectors`: event delivery and the 12 connectors |
 | Shell libraries and tooling | 329 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
-| **Arca tests** | **2,831** | **All tests written for this project** |
+| **Arca tests** | **2,837** | **All tests written for this project** |
 | [Ceph s3-tests](https://dxc-technology.github.io/arca/s3-compatibility/) | 825 | 383 pass, 351 fail, 91 skip, 0 unexpected failures (RGW-only extensions excluded; 2 pass on AWS behaviour where RGW differs) |
-| **Total** | **3,656** | |
+| **Total** | **3,662** | |
 
 ## License
 

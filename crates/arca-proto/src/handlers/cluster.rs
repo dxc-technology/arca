@@ -384,10 +384,17 @@ pub async fn receive_op(State(state): State<AppState>, body: Bytes) -> Response 
             key,
             version_id,
             tags,
-        } => {
-            // put_object_tags is a full replace (idempotent); empty clears.
-            metadata.put_object_tags(&bucket, &key, &version_id, &tags).await
-        }
+            updated_at,
+        } => match updated_at {
+            Some(at) => {
+                metadata
+                    .apply_remote_object_tags(&bucket, &key, &version_id, &tags, at)
+                    .await
+            }
+            // From a node that predates the timestamp: the last one to arrive
+            // wins. A full replace, so an empty list clears.
+            None => metadata.put_object_tags(&bucket, &key, &version_id, &tags).await,
+        },
         ControlOp::MultipartCreate { record } => {
             metadata.apply_remote_multipart_upload(&record).await
         }
