@@ -69,7 +69,9 @@ use std::time::Duration;
 use arca_core::cluster::{
     plan_control_merge, sync_rewound, tombstone_gc_blockers, ClusterState, ManifestEntry,
 };
-use arca_core::store::{ControlSnapshotStore, ControlTombstoneStore, MetadataStore, RawBlobOps};
+use arca_core::store::{
+    ControlSnapshotStore, ControlTombstoneStore, MetadataStore, RawBlobOps, ServerConfigStore,
+};
 use arca_core::types::BlobId;
 use chrono::Utc;
 
@@ -103,6 +105,8 @@ pub fn spawn(
     raw: Arc<dyn RawBlobOps>,
     control_snapshot: Arc<dyn ControlSnapshotStore>,
     control_tombstone: Arc<dyn ControlTombstoneStore>,
+    server_config: Arc<dyn ServerConfigStore>,
+    log_filter: Arc<arca_proto::LogFilter>,
     interval: Duration,
     tombstone_grace: Duration,
     blob_repair_budget: u32,
@@ -212,6 +216,9 @@ pub fn spawn(
                     }
                 }
             }
+
+            // The merge may have brought a new log level.
+            log_filter.sync(server_config.as_ref()).await;
 
             // 3) Tombstone GC: drop object AND control tombstones past the grace
             // — but ONLY while every known peer has been seen within it (the

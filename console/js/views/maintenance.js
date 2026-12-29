@@ -1,4 +1,4 @@
-import { api } from '../api.js?v=console-proxy-1';
+import { api } from '../api.js?v=settings-source-1';
 
 // ==================== MAINTENANCE — SHARED ====================
 

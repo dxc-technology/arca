@@ -3695,7 +3695,7 @@ create it on another user from the <a href="#user-management">Users</a> view.</p
 <h3 id="general">General<a class="headerlink" href="#general" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>S3 Region</strong> — default region for HeadBucket, GetBucketLocation, and presigned URL generation. Can also be set per-bucket.</li>
-<li><strong>Log Level</strong> — the server's log filter, applied at once without a restart. Unlike the other settings it is never locked: a level saved here overrides <code>server.log_level</code> and <code>ARCA_LOG</code> (see <a href="../configuration/#log-level">Log level</a>).</li>
+<li><strong>Log Level</strong> — the server's log filter, applied at once without a restart. Unlike the other settings it is never locked: a level saved here overrides <code>server.log_level</code> and <code>ARCA_LOG</code>, and resetting it returns to them. An "Environment" badge means <code>ARCA_LOG</code> sets it (see <a href="../configuration/#log-level">Log level</a>).</li>
 </ul>
 <h3 id="data-retention">Data Retention<a class="headerlink" href="#data-retention" title="Permanent link">&para;</a></h3>
 <ul>

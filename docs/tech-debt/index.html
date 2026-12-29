@@ -1641,22 +1641,6 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td><code>Cargo.toml</code>, <code>crates/arca-storage/src/pg/mod.rs</code> (<code>PgStore::open</code>), <code>documentation/docs/guide/postgresql.md</code></td>
 </tr>
 <tr>
-<td>TD-061</td>
-<td><code>lifecycle_evaluation_interval</code> setting has no effect</td>
-<td><code>/admin/settings</code> lists, validates (60 to 86400 s) and stores <code>lifecycle_evaluation_interval</code>, but nothing reads it: the lifecycle worker uses <code>[lifecycle] interval_seconds</code>, fixed at startup. A value set through the API silently changes nothing. The console does not show it.</td>
-<td>Either remove the key (and its stored rows), or make the worker read it as a console-managed setting below <code>[lifecycle] interval_seconds</code> in the usual config &gt; database &gt; default order, re-reading it each cycle</td>
-<td>None</td>
-<td><code>crates/arca-proto/src/handlers/admin_settings.rs</code>, <code>crates/arca-server/src/worker.rs</code></td>
-</tr>
-<tr>
-<td>TD-062</td>
-<td>Console log level setting is inconsistent</td>
-<td>(1) <code>PUT /admin/settings/log_level</code> stores the value before applying it: an invalid filter answers 400 but stays in the database, and every later startup logs "Failed to apply stored log level". (2) <code>DELETE</code> reverts at once to <code>server.log_level</code> or <code>info</code>, ignoring <code>ARCA_LOG</code>, which only comes back at the next restart. (3) In a cluster the stored level replicates, but only the node that served the change applies it; peers apply it at their next restart. Documented in <code>guide/configuration.md</code> (Log level).</td>
-<td>Validate the filter (<code>EnvFilter::try_new</code>) before storing; keep the startup filter (with <code>ARCA_LOG</code>) as the reset fallback; apply a replicated <code>log_level</code> change on peers when the control-plane op lands</td>
-<td>None</td>
-<td><code>crates/arca-proto/src/handlers/admin_settings.rs</code>, <code>crates/arca-server/src/main.rs</code> (<code>init_tracing</code>), <code>crates/arca-server/src/cluster/cluster_control.rs</code></td>
-</tr>
-<tr>
 <td>TD-063</td>
 <td>Admin API reference incomplete</td>
 <td><code>reference/admin-api.md</code> does not document these routes: <code>GET /admin/export</code> and <code>POST /admin/import</code>; <code>/admin/replication/credentials</code> (list, create, delete, <code>/{name}/usage</code>), <code>POST /admin/replication/retry/{id}</code> and <code>POST /admin/replication/test-destination</code>; <code>POST /admin/notifications/test-connector</code> and <code>/test-webhook</code>; <code>GET /admin/presigned-urls</code> and <code>DELETE /admin/presigned-urls/{id}</code>. Some are described in the guides (replication, connectors), without request and response formats.</td>
@@ -1924,6 +1908,18 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td>TD-033</td>
 <td>Object tags never converged in a cluster</td>
 <td>A tag change stamps the object row with <code>tags_updated_at</code> and a fresh <code>seq</code>, and the manifest and the real-time row carry the tags (<code>ObjectRecord.tags</code>), merged as a third in-place register next to lock and content. The <code>ObjectTags</code> op carries the timestamp too and is kept for older peers. Tags that differed before the upgrade are not repaired until they are set again. The same convergence cases run on SQLite (<code>tests/object_tags.rs</code>) and PostgreSQL (<code>bin/test postgres</code>), plus a node-down case in <code>bin/test cluster</code>.</td>
+<td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
+</tr>
+<tr>
+<td>TD-061</td>
+<td><code>lifecycle_evaluation_interval</code> setting had no effect</td>
+<td>The lifecycle worker resolves its interval as <code>[lifecycle] interval_seconds</code> &gt; stored setting &gt; 3600 s and reads the setting at least once a minute, so a shorter interval does not wait for the end of a long one. The config value locks the setting (<code>readonly</code>, <code>409</code>); an empty <code>[lifecycle]</code> section does not. A stored value outside 60 to 86400 s counts as absent.</td>
+<td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
+</tr>
+<tr>
+<td>TD-062</td>
+<td>Console log level setting was inconsistent</td>
+<td>One <code>LogFilter</code> (<code>arca-proto/src/log_filter.rs</code>) holds the startup filter, <code>ARCA_LOG</code> included, and applies whatever the store holds: at startup, after <code>PUT</code>, <code>DELETE</code> and an import, when a peer's control op lands, and after every anti-entropy pass. The filter is validated before it is stored, and an import passes the same checks as the settings API. <code>GET /admin/settings</code> reports the startup filter with source <code>environment</code> when <code>ARCA_LOG</code> sets it.</td>
 <td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
 </tr>
 </tbody>

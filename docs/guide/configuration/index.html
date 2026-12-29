@@ -2483,7 +2483,7 @@
 <tr>
 <td><code>lifecycle.interval_seconds</code></td>
 <td><code>3600</code></td>
-<td>How often the background worker evaluates bucket lifecycle rules (expirations, noncurrent-version deletes, stale-multipart aborts), in seconds (≥ 1). Fixed at startup. In a cluster only the <a href="../ha/#background-workers-one-leader-for-shared-work-every-node-for-its-own">worker leader</a> runs the evaluation.</td>
+<td>How often the background worker evaluates bucket lifecycle rules (expirations, noncurrent-version deletes, stale-multipart aborts), in seconds (≥ 1). When it is absent, the <a href="#console-managed-settings"><code>lifecycle_evaluation_interval</code> setting</a> applies and can be changed without a restart. In a cluster only the <a href="../ha/#background-workers-one-leader-for-shared-work-every-node-for-its-own">worker leader</a> runs the evaluation.</td>
 </tr>
 </tbody>
 </table>
@@ -2951,6 +2951,12 @@
 <td>At the next retention purge</td>
 </tr>
 <tr>
+<td><code>lifecycle_evaluation_interval</code></td>
+<td><code>lifecycle.interval_seconds</code></td>
+<td><code>3600</code></td>
+<td>Within a minute, in seconds from <code>60</code> to <code>86400</code>. Admin API only, not shown in the console</td>
+</tr>
+<tr>
 <td><code>preview_max_size_mb</code></td>
 <td>none</td>
 <td><code>10</code></td>
@@ -2976,9 +2982,9 @@
 <ol>
 <li>At startup the filter is <code>ARCA_LOG</code> if set, else <code>server.log_level</code>, else <code>info</code>.</li>
 <li>Once the database is open, a level saved from the console replaces it.</li>
-<li>Saving a level applies it at once. Resetting it (the console's reset button, or <code>DELETE /admin/settings/log_level</code>) applies <code>server.log_level</code>, or <code>info</code>, at once; <code>ARCA_LOG</code> is only read again at the next restart.</li>
+<li>Saving a level applies it at once. Resetting it (the console's reset button, or <code>DELETE /admin/settings/log_level</code>) returns at once to the startup filter of step 1.</li>
 </ol>
-<p>In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart. An invalid filter is refused with <code>400</code> but stays stored, and the next startup logs a warning; reset it. These quirks are TD-062.</p>
+<p>In a cluster the saved level replicates and every node applies it on arrival; a node that was down applies it when it catches up. A reset returns each node to its own startup filter. An invalid filter, such as <code>arca=verbose</code>, is refused with <code>400</code> and nothing changes. A bare word that is not a level is valid <code>tracing</code> syntax for a module name: <code>degub</code> is accepted and silences everything else below <code>error</code>.</p>
 <h2 id="config-file-location">Config File Location<a class="headerlink" href="#config-file-location" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

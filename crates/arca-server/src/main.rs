@@ -90,9 +90,7 @@ async fn async_main(cli: Cli) -> Result<()> {
         } => {
             // Load config first to get log_level, then initialize tracing.
             let config = config::load_config(&config_path)?;
-            let initial_log_level = config.server.log_level.clone()
-                .unwrap_or_else(|| "info".to_string());
-            let log_reloader = init_tracing(&log_format, &initial_log_level);
+            let log_filter = Arc::new(init_tracing(&log_format, config.server.log_level.as_deref()));
 
             // Before any store is opened or port bound: an unfinished offline
             // rewrite may have left blobs and sidecars mismatched.
@@ -189,13 +187,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             }
 
             // Apply DB-stored log level if set (console setting has precedence over config file).
-            if let Ok(Some(db_level)) = stores.server_config.get_server_config("log_level").await {
-                if let Err(e) = log_reloader(&db_level) {
-                    tracing::warn!(error = %e, level = db_level, "Failed to apply stored log level");
-                } else {
-                    tracing::info!(level = db_level, "Applied log level from settings");
-                }
-            }
+            log_filter.sync(stores.server_config.as_ref()).await;
 
             let fs_blob_store = arca_storage::FsBlobStore::new(
                 config.storage.blobs_dir(),
@@ -548,6 +540,8 @@ async fn async_main(cli: Cli) -> Result<()> {
                     raw.clone(),
                     stores.control_snapshot.clone(),
                     stores.control_tombstone.clone(),
+                    stores.server_config.clone(),
+                    log_filter.clone(),
                     std::time::Duration::from_secs(c.anti_entropy_interval_seconds.max(1)),
                     c.tombstone_grace(),
                     c.blob_repair_budget(),
@@ -683,8 +677,8 @@ async fn async_main(cli: Cli) -> Result<()> {
                 } else {
                     None
                 },
-                config_log_level: config.server.log_level.clone(),
-                log_reloader: Some(log_reloader),
+                config_lifecycle_interval: config.lifecycle.as_ref().and_then(|l| l.interval_seconds),
+                log_filter,
             };
 
             // Create notification channel and update state
@@ -781,10 +775,7 @@ async fn async_main(cli: Cli) -> Result<()> {
                 .unwrap_or(60);
             let _metrics_worker = worker::spawn_metrics_worker(&state, metrics_interval);
             let _retention_worker = worker::spawn_retention_worker(&state);
-            let _lifecycle_worker = worker::spawn_lifecycle_worker(
-                &state,
-                config.lifecycle.as_ref().map(|l| l.interval_seconds),
-            );
+            let _lifecycle_worker = worker::spawn_lifecycle_worker(&state);
 
             // Maintenance jobs (Phase 30): reset any job left `running` by a
             // previous process (the operator re-launches it; re-launched jobs
@@ -962,7 +953,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             config_path,
             action,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
 
             let config = config::load_config(&config_path)?;
             let stores = open_stores(&config, true).await?;
@@ -1040,7 +1031,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             dry_run,
             skip_verify,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
 
             let config = config::load_config(&config_path)?;
             rewrite_marker::ensure_none(std::path::Path::new(&config.storage.data_dir), "recover")?;
@@ -1056,7 +1047,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             delete,
             abort_uploads_older_than,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
 
             let config = config::load_config(&config_path)?;
             if !repair {
@@ -1091,7 +1082,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             verbose,
             delete_foreign_files,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
 
             let config = config::load_config(&config_path)?;
             rewrite_marker::ensure_none(std::path::Path::new(&config.storage.data_dir), "run gc")?;
@@ -1111,7 +1102,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             bucket,
             algorithm,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
             let config = config::load_config(&config_path)?;
             compress_existing::run_compress_existing(
                 &config,
@@ -1127,7 +1118,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             dry_run,
             bucket,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
             let config = config::load_config(&config_path)?;
             compress_existing::run_decompress_existing(&config, dry_run, bucket.as_deref())
                 .await?;
@@ -1139,7 +1130,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             bucket,
             prefix,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
             let config = config::load_config(&config_path)?;
             recrypt_existing::run_encrypt_existing(
                 &config,
@@ -1156,7 +1147,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             bucket,
             prefix,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
             let config = config::load_config(&config_path)?;
             recrypt_existing::run_decrypt_existing(
                 &config,
@@ -1172,7 +1163,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             to,
             force,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
             let config = config::load_config(&config_path)?;
             rewrite_marker::ensure_none(std::path::Path::new(&config.storage.data_dir), "migrate the database")?;
             migrate_db::run_migrate_db(&config, to.as_str(), force).await?;
@@ -1185,7 +1176,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             output,
             force,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
             let config = config::load_config(&config_path)?;
             rewrite_marker::ensure_none(std::path::Path::new(&config.storage.data_dir), "migrate the topology")?;
             if to_cluster {
@@ -1255,7 +1246,7 @@ async fn async_main(cli: Cli) -> Result<()> {
             config_path,
             action,
         } => {
-            let _ = init_tracing(&LogFormat::Text, "info");
+            let _ = init_tracing(&LogFormat::Text, None);
 
             let config = config::load_config(&config_path)?;
             let stores = open_stores(&config, true).await?;
@@ -1463,16 +1454,25 @@ async fn open_stores(config: &config::Config, fsync: bool) -> Result<StoreSet> {
     }
 }
 
-/// A type-erased handle for reloading the log level filter at runtime.
-pub type LogLevelReloader = std::sync::Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+/// The filter the server starts with, and where it comes from: `ARCA_LOG`,
+/// else `server.log_level`, else `info`. An invalid `ARCA_LOG` is ignored, and
+/// so are the invalid directives of `server.log_level`.
+fn startup_log_filter(env: Option<String>, config: Option<&str>) -> (String, &'static str) {
+    if let Some(filter) = env.filter(|v| EnvFilter::try_new(v).is_ok()) {
+        return (filter, "environment");
+    }
+    match config {
+        Some(filter) if EnvFilter::try_new(filter).is_ok() => (filter.to_string(), "config_file"),
+        Some(filter) => (EnvFilter::new(filter).to_string(), "config_file"),
+        None => ("info".to_string(), "default"),
+    }
+}
 
 /// Initializes the tracing subscriber with a reloadable filter.
-/// Returns a closure that can be called to change the log level at runtime.
-fn init_tracing(format: &LogFormat, initial_level: &str) -> LogLevelReloader {
-    let filter = std::env::var("ARCA_LOG")
-        .ok()
-        .and_then(|v| EnvFilter::try_new(v).ok())
-        .unwrap_or_else(|| EnvFilter::new(initial_level));
+/// Returns the handle that changes the filter at runtime.
+fn init_tracing(format: &LogFormat, config_level: Option<&str>) -> arca_proto::LogFilter {
+    let (startup, source) = startup_log_filter(std::env::var("ARCA_LOG").ok(), config_level);
+    let filter = EnvFilter::new(&startup);
 
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
@@ -1494,10 +1494,15 @@ fn init_tracing(format: &LogFormat, initial_level: &str) -> LogLevelReloader {
         }
     }
 
-    std::sync::Arc::new(move |new_filter: &str| {
-        let filter = EnvFilter::try_new(new_filter).map_err(|e| e.to_string())?;
-        reload_handle.reload(filter).map_err(|e| e.to_string())
-    })
+    arca_proto::LogFilter::new(
+        startup,
+        source,
+        Box::new(|filter| EnvFilter::try_new(filter).map(|_| ()).map_err(|e| e.to_string())),
+        Box::new(move |filter| {
+            let filter = EnvFilter::try_new(filter).map_err(|e| e.to_string())?;
+            reload_handle.reload(filter).map_err(|e| e.to_string())
+        }),
+    )
 }
 
 /// Waits for a shutdown signal (SIGINT or SIGTERM), then enters drain mode
@@ -1535,4 +1540,26 @@ async fn shutdown_signal(
     );
     tokio::time::sleep(drain_timeout).await;
     tracing::info!("Shutting down...");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::startup_log_filter;
+
+    #[test]
+    fn startup_log_filter_prefers_arca_log_then_the_config_file() {
+        let env = |v: &str| Some(v.to_string());
+        let cases = [
+            (env("debug"), Some("warn"), "debug", "environment"),
+            (env("arca=nope"), Some("warn"), "warn", "config_file"),
+            (None, Some("info,arca_auth=debug"), "info,arca_auth=debug", "config_file"),
+            (None, None, "info", "default"),
+        ];
+        for (env, config, filter, source) in cases {
+            assert_eq!(startup_log_filter(env, config), (filter.to_string(), source));
+        }
+        // Invalid directives are dropped, and the rest can be applied again.
+        let (filter, _) = startup_log_filter(None, Some("warn,arca=nope"));
+        assert_eq!(filter, "warn");
+    }
 }

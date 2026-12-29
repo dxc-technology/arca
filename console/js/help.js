@@ -167,7 +167,7 @@ export const HELP_TOPICS = {
         { key: 'trace', text: 'Everything, including library internals.',           best: 'Deep debugging — use briefly, it\'s very noisy.' },
       ] },
       { kind: 'note', tone: 'tip', text:
-        'You can scope levels by module, e.g. arca=debug,tower=warn. Settings here override server.log_level from the config file.' },
+        'You can scope levels by module, e.g. arca=debug,tower=warn. A level saved here overrides ARCA_LOG and server.log_level; resetting it returns to them.' },
     ],
   },
   'settings.region': {

@@ -200,10 +200,11 @@ pub struct AppStateInner {
     pub compression_invalidator: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     /// Audit log channel sender for batched writes (None = audit disabled or using legacy per-request inserts).
     pub audit_tx: Option<tokio::sync::mpsc::Sender<AuditData>>,
-    /// Log level from config file (None = console can change it freely).
-    pub config_log_level: Option<String>,
-    /// Reloader closure for changing the tracing filter at runtime.
-    pub log_reloader: Option<Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>>,
+    /// `[lifecycle] interval_seconds` from the config file: locks the
+    /// `lifecycle_evaluation_interval` setting.
+    pub config_lifecycle_interval: Option<u64>,
+    /// The tracing filter, changeable at runtime.
+    pub log_filter: Arc<crate::log_filter::LogFilter>,
 }
 
 /// TTL for the per-bucket `bucket_config` lookup caches (encryption, replication):

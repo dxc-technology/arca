@@ -681,31 +681,19 @@ impl Default for NotificationsConfig {
 /// Lifecycle evaluation worker configuration.
 #[derive(Debug, Clone, Deserialize)]
 pub struct LifecycleWorkerConfig {
-    /// How often the worker evaluates lifecycle rules, in seconds.
-    /// The interval is fixed at startup.
-    #[serde(default = "default_lifecycle_interval")]
-    pub interval_seconds: u64,
-}
-
-impl Default for LifecycleWorkerConfig {
-    fn default() -> Self {
-        Self {
-            interval_seconds: default_lifecycle_interval(),
-        }
-    }
+    /// How often the worker evaluates lifecycle rules, in seconds. When set,
+    /// it locks the `lifecycle_evaluation_interval` setting; when absent, the
+    /// setting applies (default: 3600).
+    pub interval_seconds: Option<u64>,
 }
 
 impl LifecycleWorkerConfig {
     pub fn validate(&self) -> Result<()> {
-        if self.interval_seconds == 0 {
+        if self.interval_seconds == Some(0) {
             bail!("[lifecycle] interval_seconds must be at least 1");
         }
         Ok(())
     }
-}
-
-fn default_lifecycle_interval() -> u64 {
-    3600
 }
 
 /// Replication worker configuration.
@@ -2352,12 +2340,13 @@ cluster_size = 3
 
     #[test]
     fn lifecycle_worker_config_default_and_validation() {
-        let lifecycle = LifecycleWorkerConfig::default();
-        assert_eq!(lifecycle.interval_seconds, 3600);
-        assert!(lifecycle.validate().is_ok());
+        // An empty section leaves the interval to the console-managed setting.
+        let empty: LifecycleWorkerConfig = toml::from_str("").unwrap();
+        assert_eq!(empty.interval_seconds, None);
+        assert!(empty.validate().is_ok());
 
         let zero = LifecycleWorkerConfig {
-            interval_seconds: 0,
+            interval_seconds: Some(0),
         };
         let err = zero.validate().unwrap_err().to_string();
         assert!(err.contains("interval_seconds"), "got: {err}");

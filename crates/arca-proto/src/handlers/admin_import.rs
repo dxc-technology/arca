@@ -12,6 +12,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 
 use crate::handlers::admin::AdminError;
+use crate::handlers::admin_settings::validate_setting_value;
 use crate::state::AppState;
 
 /// Known bucket_config keys (mirrors admin_export).
@@ -103,6 +104,12 @@ pub async fn import_config(
                     sr.skipped += 1;
                     continue;
                 }
+                // Same checks as `PUT /admin/settings/{key}`.
+                if let Err(e) = validate_setting_value(&state, key, &val_str) {
+                    sr.errors += 1;
+                    errors.push(format!("settings/{key}: {}", e.message()));
+                    continue;
+                }
                 if !dry_run {
                     match state.server_config.set_server_config(key, &val_str).await {
                         Ok(()) => sr.applied += 1,
@@ -115,6 +122,9 @@ pub async fn import_config(
                     sr.applied += 1;
                 }
             }
+        }
+        if !dry_run {
+            state.log_filter.sync(state.server_config.as_ref()).await;
         }
         results.insert("settings".to_string(), sr);
     }

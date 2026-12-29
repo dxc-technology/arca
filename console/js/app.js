@@ -2,21 +2,21 @@
  * Contains AI-generated code: see the NOTICE file at the repository root.
  * https://github.com/dxc-technology/arca/blob/main/NOTICE
  */
-import { api } from './api.js?v=console-proxy-1';
+import { api } from './api.js?v=settings-source-1';
 import { topicFor } from './help.js';
-import { dashboardView } from './views/dashboard.js?v=console-proxy-1';
-import { bucketsView, bucketSettingsView } from './views/buckets.js?v=console-proxy-1';
-import { bucketDetailView } from './views/bucket-detail.js?v=console-proxy-1';
-import { credentialsView } from './views/credentials.js?v=console-proxy-1';
-import { usersView, userDetailView } from './views/users.js?v=console-proxy-1';
-import { teamsView, teamDetailView } from './views/teams.js?v=console-proxy-1';
-import { grantsView, grantDetailView } from './views/grants.js?v=console-proxy-1';
-import { settingsView } from './views/settings.js?v=console-proxy-1';
-import { auditView } from './views/audit.js?v=console-proxy-1';
-import { monitoringView } from './views/monitoring.js?v=console-proxy-1';
-import { notificationsView, bucketNotificationEditor } from './views/notifications.js?v=console-proxy-1';
-import { replicationView, bucketReplicationEditor, replicationCredentials } from './views/replication.js?v=console-proxy-1';
-import { maintenanceView } from './views/maintenance.js?v=console-proxy-1';
+import { dashboardView } from './views/dashboard.js?v=settings-source-1';
+import { bucketsView, bucketSettingsView } from './views/buckets.js?v=settings-source-1';
+import { bucketDetailView } from './views/bucket-detail.js?v=settings-source-1';
+import { credentialsView } from './views/credentials.js?v=settings-source-1';
+import { usersView, userDetailView } from './views/users.js?v=settings-source-1';
+import { teamsView, teamDetailView } from './views/teams.js?v=settings-source-1';
+import { grantsView, grantDetailView } from './views/grants.js?v=settings-source-1';
+import { settingsView } from './views/settings.js?v=settings-source-1';
+import { auditView } from './views/audit.js?v=settings-source-1';
+import { monitoringView } from './views/monitoring.js?v=settings-source-1';
+import { notificationsView, bucketNotificationEditor } from './views/notifications.js?v=settings-source-1';
+import { replicationView, bucketReplicationEditor, replicationCredentials } from './views/replication.js?v=settings-source-1';
+import { maintenanceView } from './views/maintenance.js?v=settings-source-1';
 
 // ==================== SHARED SVG ICONS ====================
 // Centralized SVG strings for consistent use across views.

@@ -1348,10 +1348,10 @@ GET /admin/settings
 | Field | Type | Description |
 |-------|------|-------------|
 | `value` | string | The effective value, always as a string |
-| `source` | string | `config_file`, `database` (set through this API) or `default` |
+| `source` | string | `config_file`, `database` (set through this API), `default`, or `environment` (`log_level` only, set by `ARCA_LOG`) |
 | `readonly` | boolean | `true` when the config file locks the value: `PUT` and `DELETE` answer `409` |
 
-The response also carries `lifecycle_evaluation_interval`, which is stored but not read by the lifecycle worker: its interval is `[lifecycle] interval_seconds`, fixed at startup (TD-061).
+`lifecycle_evaluation_interval` is how often the lifecycle rules are evaluated, in seconds. The console does not show it. `[lifecycle] interval_seconds` in the config file locks it.
 
 ### Update a Setting
 
@@ -1367,7 +1367,7 @@ PUT /admin/settings/{key}
 { "value": "debug" }
 ```
 
-Values are strings. The retention keys take whole days from `0` (keep forever) to `3650`, the preview limits whole megabytes from `0` (unlimited) to `10240`, and `region` lowercase letters, digits and hyphens. A `log_level` change is applied at once.
+Values are strings. The retention keys take whole days from `0` (keep forever) to `3650`, the preview limits whole megabytes from `0` (unlimited) to `10240`, `lifecycle_evaluation_interval` seconds from `60` to `86400`, and `region` lowercase letters, digits and hyphens. A `log_level` change is applied at once, on every node of a cluster; a `lifecycle_evaluation_interval` change within a minute.
 
 **Response** `200`: `{ "key": "log_level", "value": "debug", "source": "database", "readonly": false }`
 
@@ -1381,7 +1381,7 @@ DELETE /admin/settings/{key}
 
 **Auth**: SigV4 (admin)
 
-Removes the stored value, so the config file value or the default applies again.
+Removes the stored value, so the config file value or the default applies again. `log_level` returns to the filter the server started with, `ARCA_LOG` included.
 
 **Response** `204`. **Response** `404`: unknown key. **Response** `409`: the value is locked by the config file.
 

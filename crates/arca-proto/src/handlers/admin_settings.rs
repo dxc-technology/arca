@@ -9,7 +9,11 @@ use axum::Json;
 use http::StatusCode;
 use serde::{Deserialize, Serialize};
 
+use arca_core::error::ArcaError;
+use arca_core::store::ServerConfigStore;
+
 use crate::handlers::admin::AdminError;
+use crate::log_filter::LOG_LEVEL_KEY;
 use crate::state::AppState;
 
 /// Default region when neither TOML nor DB specifies one.
@@ -32,6 +36,9 @@ const DEFAULT_REPLICATION_RETENTION_DAYS: u32 = 30;
 /// Default lifecycle evaluation interval in seconds (1 hour).
 const DEFAULT_LIFECYCLE_EVALUATION_INTERVAL: u64 = 3600;
 
+/// Allowed values of the stored lifecycle evaluation interval, in seconds.
+const LIFECYCLE_EVALUATION_INTERVAL_RANGE: std::ops::RangeInclusive<u64> = 60..=86400;
+
 /// Default preview max size in MB for images/PDF/HTML (0 = unlimited).
 const DEFAULT_PREVIEW_MAX_SIZE_MB: u32 = 10;
 
@@ -40,9 +47,6 @@ const DEFAULT_PREVIEW_MAX_TEXT_MB: u32 = 1;
 
 /// Default preview max size in MB for video (0 = unlimited).
 const DEFAULT_PREVIEW_MAX_VIDEO_MB: u32 = 100;
-
-/// Default log level filter.
-const DEFAULT_LOG_LEVEL: &str = "info";
 
 /// Known setting keys.
 const KNOWN_SETTINGS: &[&str] = &[
@@ -122,17 +126,11 @@ async fn resolve_setting(
                     source: "database",
                     readonly: false,
                 })
-            } else if let Some(ref level) = state.config_log_level {
-                Ok(SettingValue {
-                    value: level.clone(),
-                    source: "config_file",
-                    readonly: false, // not readonly: console can always override
-                })
             } else {
                 Ok(SettingValue {
-                    value: DEFAULT_LOG_LEVEL.to_string(),
-                    source: "default",
-                    readonly: false,
+                    value: state.log_filter.startup().to_string(),
+                    source: state.log_filter.startup_source(),
+                    readonly: false, // not readonly: console can always override
                 })
             }
         }
@@ -220,10 +218,14 @@ async fn resolve_setting(
                 })
             }
         }
-        // TECHDEBT(TD-061): stored but never read, the lifecycle worker uses
-        // `[lifecycle] interval_seconds`.
         "lifecycle_evaluation_interval" => {
-            if let Ok(Some(val)) = state.server_config.get_server_config("lifecycle_evaluation_interval").await {
+            if let Some(secs) = state.config_lifecycle_interval {
+                Ok(SettingValue {
+                    value: secs.to_string(),
+                    source: "config_file",
+                    readonly: true,
+                })
+            } else if let Ok(Some(val)) = state.server_config.get_server_config("lifecycle_evaluation_interval").await {
                 Ok(SettingValue {
                     value: val,
                     source: "database",
@@ -335,11 +337,8 @@ pub async fn update_setting(
     }
 
     // Validate the value
-    validate_setting_value(&key, &body.value)?;
+    validate_setting_value(&state, &key, &body.value)?;
 
-    // TECHDEBT(TD-062): the value is stored before the reloader validates
-    // it, so an invalid log filter is answered 400 but stays in the database;
-    // peers only apply a replicated log_level at their next restart.
     // Store in DB
     state
         .server_config
@@ -348,16 +347,8 @@ pub async fn update_setting(
         .map_err(AdminError::from_store)?;
 
     // Apply log level change immediately.
-    if key == "log_level" {
-        if let Some(ref reloader) = state.log_reloader {
-            if let Err(e) = reloader(&body.value) {
-                tracing::warn!(error = %e, level = &body.value, "Failed to apply log level");
-                return Err(AdminError::bad_request(format!(
-                    "Invalid log level filter \"{}\": {e}", body.value
-                )));
-            }
-            tracing::info!(level = &body.value, "Log level changed");
-        }
+    if key == LOG_LEVEL_KEY {
+        state.log_filter.sync(state.server_config.as_ref()).await;
     }
 
     // Return the updated setting
@@ -392,24 +383,20 @@ pub async fn delete_setting(
         .await
         .map_err(AdminError::from_store)?;
 
-    // Revert log level to config file value or default.
-    // TECHDEBT(TD-062): ARCA_LOG is ignored here, it only applies at startup.
-    if key == "log_level" {
-        if let Some(ref reloader) = state.log_reloader {
-            let fallback = state.config_log_level.as_deref().unwrap_or(DEFAULT_LOG_LEVEL);
-            if let Err(e) = reloader(fallback) {
-                tracing::warn!(error = %e, "Failed to revert log level");
-            } else {
-                tracing::info!(level = fallback, "Log level reverted");
-            }
-        }
+    // Return to the filter the server started with.
+    if key == LOG_LEVEL_KEY {
+        state.log_filter.sync(state.server_config.as_ref()).await;
     }
 
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Validate a setting value before storing.
-fn validate_setting_value(key: &str, value: &str) -> Result<(), AdminError> {
+/// Validate a setting value before storing. Keys that are not settings pass.
+pub(crate) fn validate_setting_value(
+    state: &AppState,
+    key: &str,
+    value: &str,
+) -> Result<(), AdminError> {
     match key {
         "region" => {
             if value.is_empty() {
@@ -427,9 +414,10 @@ fn validate_setting_value(key: &str, value: &str) -> Result<(), AdminError> {
             if value.is_empty() {
                 return Err(AdminError::bad_request("Log level cannot be empty"));
             }
-            // Accept standard levels and tracing filter expressions (e.g. "arca=debug,tower=warn").
-            // Full validation happens when the reloader applies it.
-            Ok(())
+            // Standard levels and tracing filter expressions (e.g. "arca=debug,tower=warn").
+            state.log_filter.validate(value).map_err(|e| {
+                AdminError::bad_request(format!("Invalid log level filter \"{value}\": {e}"))
+            })
         }
         "audit_retention_days"
         | "metrics_retention_days"
@@ -449,12 +437,12 @@ fn validate_setting_value(key: &str, value: &str) -> Result<(), AdminError> {
             let secs: u64 = value.parse().map_err(|_| {
                 AdminError::bad_request("lifecycle_evaluation_interval must be a positive integer (seconds)")
             })?;
-            if secs < 60 {
+            if secs < *LIFECYCLE_EVALUATION_INTERVAL_RANGE.start() {
                 return Err(AdminError::bad_request(
                     "lifecycle_evaluation_interval cannot be less than 60 seconds",
                 ));
             }
-            if secs > 86400 {
+            if secs > *LIFECYCLE_EVALUATION_INTERVAL_RANGE.end() {
                 return Err(AdminError::bad_request(
                     "lifecycle_evaluation_interval cannot exceed 86400 seconds (24 hours)",
                 ));
@@ -539,4 +527,22 @@ pub async fn effective_replication_retention_days(state: &AppState) -> u32 {
         }
     }
     DEFAULT_REPLICATION_RETENTION_DAYS
+}
+
+/// Helper: resolve the effective lifecycle evaluation interval in seconds.
+/// A stored value outside the accepted range counts as absent.
+pub async fn effective_lifecycle_interval(
+    config_value: Option<u64>,
+    server_config: &dyn ServerConfigStore,
+) -> Result<u64, ArcaError> {
+    if let Some(secs) = config_value {
+        return Ok(secs);
+    }
+    let stored = server_config
+        .get_server_config("lifecycle_evaluation_interval")
+        .await?;
+    Ok(stored
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|secs| LIFECYCLE_EVALUATION_INTERVAL_RANGE.contains(secs))
+        .unwrap_or(DEFAULT_LIFECYCLE_EVALUATION_INTERVAL))
 }

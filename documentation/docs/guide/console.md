@@ -669,7 +669,7 @@ The Settings view is available to **admin credentials only**. It manages instanc
 ### General
 
 - **S3 Region** — default region for HeadBucket, GetBucketLocation, and presigned URL generation. Can also be set per-bucket.
-- **Log Level** — the server's log filter, applied at once without a restart. Unlike the other settings it is never locked: a level saved here overrides `server.log_level` and `ARCA_LOG` (see [Log level](configuration.md#log-level)).
+- **Log Level** — the server's log filter, applied at once without a restart. Unlike the other settings it is never locked: a level saved here overrides `server.log_level` and `ARCA_LOG`, and resetting it returns to them. An "Environment" badge means `ARCA_LOG` sets it (see [Log level](configuration.md#log-level)).
 
 ### Data Retention
 

@@ -33,6 +33,7 @@ use arca_core::store::SidecarMeta;
 use arca_core::types::{BlobId, ObjectRecord};
 use arca_core::FailureClass;
 
+use crate::log_filter::LOG_LEVEL_KEY;
 use crate::state::AppState;
 
 #[derive(Serialize)]
@@ -368,7 +369,11 @@ pub async fn receive_op(State(state): State<AppState>, body: Bytes) -> Response 
                 tracing::warn!(key = %key, "dropping replicated node-local server_config set");
                 Ok(())
             } else {
-                server_config.set_server_config(&key, &value).await
+                let result = server_config.set_server_config(&key, &value).await;
+                if key == LOG_LEVEL_KEY {
+                    state.log_filter.sync(server_config.as_ref()).await;
+                }
+                result
             }
         }
         ControlOp::ServerConfigDelete { key } => {
@@ -376,7 +381,11 @@ pub async fn receive_op(State(state): State<AppState>, body: Bytes) -> Response 
                 tracing::warn!(key = %key, "dropping replicated node-local server_config delete");
                 Ok(())
             } else {
-                server_config.delete_server_config(&key).await.map(|_| ())
+                let result = server_config.delete_server_config(&key).await.map(|_| ());
+                if key == LOG_LEVEL_KEY {
+                    state.log_filter.sync(server_config.as_ref()).await;
+                }
+                result
             }
         }
         ControlOp::ObjectTags {

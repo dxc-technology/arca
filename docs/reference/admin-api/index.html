@@ -4426,7 +4426,7 @@ To create a credential for a different user, use
 <tr>
 <td><code>source</code></td>
 <td>string</td>
-<td><code>config_file</code>, <code>database</code> (set through this API) or <code>default</code></td>
+<td><code>config_file</code>, <code>database</code> (set through this API), <code>default</code>, or <code>environment</code> (<code>log_level</code> only, set by <code>ARCA_LOG</code>)</td>
 </tr>
 <tr>
 <td><code>readonly</code></td>
@@ -4435,7 +4435,7 @@ To create a credential for a different user, use
 </tr>
 </tbody>
 </table>
-<p>The response also carries <code>lifecycle_evaluation_interval</code>, which is stored but not read by the lifecycle worker: its interval is <code>[lifecycle] interval_seconds</code>, fixed at startup (TD-061).</p>
+<p><code>lifecycle_evaluation_interval</code> is how often the lifecycle rules are evaluated, in seconds. The console does not show it. <code>[lifecycle] interval_seconds</code> in the config file locks it.</p>
 <h3 id="update-a-setting">Update a Setting<a class="headerlink" href="#update-a-setting" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-77-1" name="__codelineno-77-1" href="#__codelineno-77-1"></a>PUT /admin/settings/{key}
 </code></pre></div>
@@ -4443,14 +4443,14 @@ To create a credential for a different user, use
 <p><strong>Request body</strong>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-78-1" name="__codelineno-78-1" href="#__codelineno-78-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">&quot;value&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;debug&quot;</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
-<p>Values are strings. The retention keys take whole days from <code>0</code> (keep forever) to <code>3650</code>, the preview limits whole megabytes from <code>0</code> (unlimited) to <code>10240</code>, and <code>region</code> lowercase letters, digits and hyphens. A <code>log_level</code> change is applied at once.</p>
+<p>Values are strings. The retention keys take whole days from <code>0</code> (keep forever) to <code>3650</code>, the preview limits whole megabytes from <code>0</code> (unlimited) to <code>10240</code>, <code>lifecycle_evaluation_interval</code> seconds from <code>60</code> to <code>86400</code>, and <code>region</code> lowercase letters, digits and hyphens. A <code>log_level</code> change is applied at once, on every node of a cluster; a <code>lifecycle_evaluation_interval</code> change within a minute.</p>
 <p><strong>Response</strong> <code>200</code>: <code>{ "key": "log_level", "value": "debug", "source": "database", "readonly": false }</code></p>
 <p><strong>Response</strong> <code>400</code>: invalid value. <strong>Response</strong> <code>404</code>: unknown key. <strong>Response</strong> <code>409</code>: the value is locked by the config file.</p>
 <h3 id="reset-a-setting">Reset a Setting<a class="headerlink" href="#reset-a-setting" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-79-1" name="__codelineno-79-1" href="#__codelineno-79-1"></a>DELETE /admin/settings/{key}
 </code></pre></div>
 <p><strong>Auth</strong>: SigV4 (admin)</p>
-<p>Removes the stored value, so the config file value or the default applies again.</p>
+<p>Removes the stored value, so the config file value or the default applies again. <code>log_level</code> returns to the filter the server started with, <code>ARCA_LOG</code> included.</p>
 <p><strong>Response</strong> <code>204</code>. <strong>Response</strong> <code>404</code>: unknown key. <strong>Response</strong> <code>409</code>: the value is locked by the config file.</p>
 <hr />
 <h2 id="node-local-logs">Node-Local Logs<a class="headerlink" href="#node-local-logs" title="Permanent link">&para;</a></h2>

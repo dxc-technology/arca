@@ -147,7 +147,7 @@ The cache is transparent to clients: write operations (create/delete bucket, put
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `lifecycle.interval_seconds` | `3600` | How often the background worker evaluates bucket lifecycle rules (expirations, noncurrent-version deletes, stale-multipart aborts), in seconds (≥ 1). Fixed at startup. In a cluster only the [worker leader](ha.md#background-workers-one-leader-for-shared-work-every-node-for-its-own) runs the evaluation. |
+| `lifecycle.interval_seconds` | `3600` | How often the background worker evaluates bucket lifecycle rules (expirations, noncurrent-version deletes, stale-multipart aborts), in seconds (≥ 1). When it is absent, the [`lifecycle_evaluation_interval` setting](#console-managed-settings) applies and can be changed without a restart. In a cluster only the [worker leader](ha.md#background-workers-one-leader-for-shared-work-every-node-for-its-own) runs the evaluation. |
 
 ### Notifications
 
@@ -369,6 +369,7 @@ A few instance-wide settings live in the database instead of the config file, so
 | `metrics_retention_days` | `monitoring.metrics.retention_days` | `30` | At the next retention purge |
 | `notification_retention_days` | `notifications.event_retention_days` | `7` | At the next retention purge |
 | `replication_retention_days` | `replication.journal_retention_days` | `30` | At the next retention purge |
+| `lifecycle_evaluation_interval` | `lifecycle.interval_seconds` | `3600` | Within a minute, in seconds from `60` to `86400`. Admin API only, not shown in the console |
 | `preview_max_size_mb` | none | `10` | Console preview limit for images, PDF and HTML, `0` = unlimited |
 | `preview_max_text_mb` | none | `1` | Console preview limit for text and Markdown, `0` = unlimited |
 | `preview_max_video_mb` | none | `100` | Console preview limit for video, `0` = unlimited |
@@ -381,9 +382,9 @@ The log level is the exception to the precedence above, so that an operator can 
 
 1. At startup the filter is `ARCA_LOG` if set, else `server.log_level`, else `info`.
 2. Once the database is open, a level saved from the console replaces it.
-3. Saving a level applies it at once. Resetting it (the console's reset button, or `DELETE /admin/settings/log_level`) applies `server.log_level`, or `info`, at once; `ARCA_LOG` is only read again at the next restart.
+3. Saving a level applies it at once. Resetting it (the console's reset button, or `DELETE /admin/settings/log_level`) returns at once to the startup filter of step 1.
 
-In a cluster the saved level replicates to every node, but only the node that served the change applies it at once; the others apply it at their next restart. An invalid filter is refused with `400` but stays stored, and the next startup logs a warning; reset it. These quirks are TD-062.
+In a cluster the saved level replicates and every node applies it on arrival; a node that was down applies it when it catches up. A reset returns each node to its own startup filter. An invalid filter, such as `arca=verbose`, is refused with `400` and nothing changes. A bare word that is not a level is valid `tracing` syntax for a module name: `degub` is accepted and silences everything else below `error`.
 
 ## Config File Location
 

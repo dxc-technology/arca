@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=console-proxy-1';
-import { nodeSelectorMixin } from '../node-selector.js?v=console-proxy-1';
+import { api } from '../api.js?v=settings-source-1';
+import { nodeSelectorMixin } from '../node-selector.js?v=settings-source-1';
 
 // ==================== NOTIFICATIONS VIEW ====================
 // Global notification event log viewer (admin only).

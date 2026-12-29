@@ -386,6 +386,51 @@ class TestSettings:
                 "DELETE", f"{endpoint}/admin/settings/preview_max_video_mb", creds
             )
 
+    def test_settings_invalid_log_level_is_not_stored(self, endpoint, creds):
+        """An invalid log filter is refused and leaves the setting unchanged."""
+        url = f"{endpoint}/admin/settings"
+        before = signed_request("GET", url, creds).json()["log_level"]
+        resp = signed_request(
+            "PUT", f"{url}/log_level", creds, {"value": "info,arca=notalevel"}
+        )
+        assert resp.status_code == 400
+        assert signed_request("GET", url, creds).json()["log_level"] == before
+
+    def test_settings_log_level_reset_returns_to_startup_filter(self, endpoint, creds):
+        """A reset returns to the filter the server started with, which the
+        compose files set through ARCA_LOG."""
+        url = f"{endpoint}/admin/settings"
+        signed_request("DELETE", f"{url}/log_level", creds)
+        startup = signed_request("GET", url, creds).json()["log_level"]
+        assert startup["source"] == "environment"
+        assert startup["readonly"] is False
+        try:
+            resp = signed_request(
+                "PUT", f"{url}/log_level", creds, {"value": "info,arca_auth=debug"}
+            )
+            assert resp.status_code == 200
+            assert resp.json()["source"] == "database"
+        finally:
+            resp = signed_request("DELETE", f"{url}/log_level", creds)
+        assert resp.status_code == 204
+        assert signed_request("GET", url, creds).json()["log_level"] == startup
+
+    def test_settings_lifecycle_evaluation_interval(self, endpoint, creds):
+        """Can set and reset the lifecycle interval, within 60 to 86400 s."""
+        url = f"{endpoint}/admin/settings"
+        key = "lifecycle_evaluation_interval"
+        try:
+            for value in ("59", "86401", "abc"):
+                resp = signed_request("PUT", f"{url}/{key}", creds, {"value": value})
+                assert resp.status_code == 400, value
+            resp = signed_request("PUT", f"{url}/{key}", creds, {"value": "120"})
+            assert resp.status_code == 200
+            assert resp.json()["source"] == "database"
+        finally:
+            signed_request("DELETE", f"{url}/{key}", creds)
+        data = signed_request("GET", url, creds).json()[key]
+        assert data == {"value": "3600", "source": "default", "readonly": False}
+
     def test_settings_preview_rejects_invalid(self, endpoint, creds):
         """Preview settings reject non-numeric and out-of-range values."""
         resp = signed_request(

@@ -230,6 +230,27 @@ class TestImport:
             "DELETE", f"{endpoint}/admin/settings/preview_max_size_mb", creds
         )
 
+    def test_import_refuses_invalid_settings(self, endpoint, creds):
+        """Imported settings pass the same checks as PUT /admin/settings."""
+        resp = signed_request(
+            "POST",
+            f"{endpoint}/admin/import?mode=overwrite",
+            creds,
+            data={
+                "settings": {
+                    "log_level": "info,arca=notalevel",
+                    "lifecycle_evaluation_interval": "1",
+                }
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["results"]["settings"] == {"errors": 2}
+        assert len(body["errors"]) == 2
+        settings = signed_request("GET", f"{endpoint}/admin/settings", creds).json()
+        assert settings["log_level"]["source"] != "database"
+        assert settings["lifecycle_evaluation_interval"]["source"] == "default"
+
     def test_import_skips_node_local_settings(self, endpoint, creds):
         """node_id is node identity: import must refuse it even in overwrite
         mode, and a subsequent export must not contain it."""

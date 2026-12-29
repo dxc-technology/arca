@@ -156,6 +156,10 @@ R5_MP_ABORT_KEY = "mp-aborted-while-node-down"
 R5_MP_CATCHUP_KEY = "mp-created-while-node-down"
 R5_MP_CATCHUP_BODY = b"single part uploaded while node 3 was down"
 
+# Log level saved in phase A and reset in phase B: the runner reads the node
+# logs to check that every node applied both (TD-062).
+PEER_LOG_LEVEL = "info,arca_core=debug"
+
 
 # ── Clients ──────────────────────────────────────────────────────────────────
 
@@ -538,6 +542,33 @@ def test_writable_with_quorum():
 
 
 @pytest.mark.cluster_full
+def test_log_level_saved_on_one_node():
+    _admin_request(
+        "PUT", NODES[1], "/admin/settings/log_level", {"value": PEER_LOG_LEVEL}
+    )
+    for endpoint in NODES.values():
+        level = _admin_get(endpoint, "/admin/settings")["log_level"]
+        assert level["value"] == PEER_LOG_LEVEL
+
+
+@pytest.mark.cluster_full
+def test_lifecycle_interval_locked_by_config_file():
+    """The cluster configs set [lifecycle] interval_seconds = 5."""
+    settings = _admin_get(NODES[1], "/admin/settings")
+    assert settings["lifecycle_evaluation_interval"] == {
+        "value": "5", "source": "config_file", "readonly": True,
+    }
+    with pytest.raises(requests.HTTPError) as refused:
+        _admin_request(
+            "PUT",
+            NODES[1],
+            "/admin/settings/lifecycle_evaluation_interval",
+            {"value": "120"},
+        )
+    assert refused.value.response.status_code == 409
+
+
+@pytest.mark.cluster_full
 def test_r5_seed_control_state_everywhere():
     """Seed the control-plane catch-up state with all 3 nodes up.
 
@@ -699,6 +730,12 @@ def test_catchup_write_while_node_down():
     # Node 3 is down here, so it cannot have it yet — verified in a later phase.
     for n in (1, 2):
         _wait_object(_s3(NODES[n]), CATCHUP_BUCKET, CATCHUP_KEY, CATCHUP_BODY, timeout=30)
+
+
+@pytest.mark.cluster_two_thirds
+def test_reset_log_level_while_node_down():
+    """Node 3 must learn the reset from the control-plane reconcile."""
+    _admin_request("DELETE", NODES[1], "/admin/settings/log_level")
 
 
 @pytest.mark.cluster_two_thirds

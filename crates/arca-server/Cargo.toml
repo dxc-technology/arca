@@ -70,3 +70,5 @@ tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+# Paused clock for the worker interval tests.
+tokio = { workspace = true, features = ["test-util"] }

@@ -1,4 +1,4 @@
-import { api } from '../api.js?v=console-proxy-1';
+import { api } from '../api.js?v=settings-source-1';
 
 // ==================== SETTINGS VIEW ====================
 export function settingsView() {
@@ -34,6 +34,7 @@ export function settingsView() {
     sourceLabel(source) {
       switch (source) {
         case 'config_file': return 'Config file';
+        case 'environment': return 'Environment';
         case 'database': return 'Custom';
         case 'default': return 'Default';
         default: return source;
@@ -42,7 +43,8 @@ export function settingsView() {
 
     sourceClass(source) {
       switch (source) {
-        case 'config_file': return 'bg-slate-500/20 text-slate-400';
+        case 'config_file':
+        case 'environment': return 'bg-slate-500/20 text-slate-400';
         case 'database': return 'bg-vault-accent/20 text-vault-accent';
         case 'default': return 'bg-vault-border/30 text-vault-muted';
         default: return 'bg-vault-border/30 text-vault-muted';

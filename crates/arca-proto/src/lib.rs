@@ -6,6 +6,7 @@
 
 pub mod authorize;
 pub mod handlers;
+pub mod log_filter;
 pub mod metrics;
 pub mod middleware;
 pub mod replication;
@@ -14,6 +15,7 @@ pub mod s3_operation;
 pub mod state;
 pub mod xml;
 
+pub use log_filter::LogFilter;
 pub use router::build_router;
 pub use state::{AppState, AppStateInner, ClusterInnerStores};
 

@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **In a cluster, a node that was down while a bucket was deleted and recreated no longer brings the old settings back**, nor old versions of its objects.
 - **In a cluster, a node that missed an object tag change catches up (TD-033).** Tag changes were sent to the other nodes once and never repaired, so a node that was down kept the old tags until the object was rewritten. An object overwritten without tags also kept its old tags on the other nodes. Tags that already differ before the upgrade must be set again.
 - **In a cluster, DeleteBucket checks the other nodes.** The node serving it looked only at its own copy and could delete a bucket another node still held objects in. It now answers `409 BucketNotEmpty` when any reachable node holds one, and `503` when a node that should answer does not.
+- **The `lifecycle_evaluation_interval` setting works (TD-061).** `/admin/settings` accepted and stored it, but the lifecycle worker never read it. A change now applies within a minute, without a restart. `[lifecycle] interval_seconds` still wins and locks the setting. **A value stored before the upgrade takes effect with it:** check it with `GET /admin/settings`.
+- **The console log level behaves the same everywhere (TD-062).** An invalid filter was refused but stayed in the database; it is now checked before it is stored. A reset returns to the filter the server started with, `ARCA_LOG` included. In a cluster every node applies a change, not only the one that served it. `GET /admin/settings` and the console show when `ARCA_LOG` sets the level (source `environment`).
+- **A configuration import checks the settings it contains.** Invalid values were stored as they were; they are now reported as errors and skipped, and an imported log level applies at once.
 
 ### Documentation
 

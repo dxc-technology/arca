@@ -37,6 +37,7 @@ use arca_core::store::metadata::{MetadataStore, NoncurrentExpiry, VersionPositio
 use arca_core::store::metrics::MetricsStore;
 use arca_core::store::server_config::ServerConfigStore;
 use arca_core::store::RawBlobOps;
+use arca_proto::handlers::admin_settings::effective_lifecycle_interval;
 use arca_proto::metrics::MetricsRegistry;
 use arca_proto::AppState;
 
@@ -380,23 +381,20 @@ async fn resolve_retention(
 /// object table is fully replicated, so without the gate every node would
 /// expire the same objects — ×N² delete fan-out, duplicate audit entries and
 /// races between concurrent deleters.
-pub fn spawn_lifecycle_worker(
-    state: &AppState,
-    config_interval_seconds: Option<u64>,
-) -> BackgroundWorker {
+///
+/// The interval is `[lifecycle] interval_seconds`, else the
+/// `lifecycle_evaluation_interval` setting, else one hour. The setting is read
+/// at least once a minute, so a change does not wait for the end of a long
+/// interval.
+pub fn spawn_lifecycle_worker(state: &AppState) -> BackgroundWorker {
     let metadata = state.metadata.clone();
     let blob = state.blob.clone();
     let audit_store: Option<Arc<dyn AuditStore>> = state.audit_store.clone();
     let cluster = state.cluster.clone();
 
-    // Resolve interval: TOML `[lifecycle] interval_seconds` > 3600s (1 hour)
-    // default. The interval is fixed at spawn time.
-    let interval_secs = config_interval_seconds.unwrap_or(3600);
-    let interval = Duration::from_secs(interval_secs);
-
-    BackgroundWorker::spawn_periodic(
-        "lifecycle-evaluator",
-        interval,
+    BackgroundWorker::from_handle(tokio::spawn(run_on_lifecycle_interval(
+        state.config_lifecycle_interval,
+        state.server_config.clone(),
         move || {
             let metadata = metadata.clone();
             let blob = blob.clone();
@@ -419,7 +417,54 @@ pub fn spawn_lifecycle_worker(
                 .await;
             }
         },
-    )
+    )))
+}
+
+/// Longest wait before the lifecycle interval setting is read again.
+const LIFECYCLE_INTERVAL_RECHECK: Duration = Duration::from_secs(60);
+
+/// Runs `task` every effective lifecycle interval, measured start to start; the
+/// first run is one interval after the call.
+async fn run_on_lifecycle_interval<F, Fut>(
+    config_interval: Option<u64>,
+    server_config: Arc<dyn ServerConfigStore>,
+    task: F,
+) where
+    F: Fn() -> Fut,
+    Fut: Future<Output = ()>,
+{
+    let mut last_run = tokio::time::Instant::now();
+    let mut interval = None;
+    loop {
+        match effective_lifecycle_interval(config_interval, server_config.as_ref()).await {
+            Ok(secs) => {
+                if interval.is_some_and(|old| old != secs) {
+                    tracing::info!(interval_seconds = secs, "lifecycle: evaluation interval changed");
+                }
+                interval = Some(secs);
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "lifecycle: failed to read the evaluation interval")
+            }
+        }
+        // Not known until the first successful read: wait and try again.
+        let remaining = interval.map(|secs| {
+            Duration::from_secs(secs).saturating_sub(last_run.elapsed())
+        });
+        match remaining {
+            Some(Duration::ZERO) => {
+                last_run = tokio::time::Instant::now();
+                tracing::debug!(worker = "lifecycle-evaluator", "running periodic task");
+                task().await;
+            }
+            wait => {
+                tokio::time::sleep(
+                    wait.unwrap_or(LIFECYCLE_INTERVAL_RECHECK).min(LIFECYCLE_INTERVAL_RECHECK),
+                )
+                .await
+            }
+        }
+    }
 }
 
 /// Page size of the lifecycle listings: every cycle pages through all the
@@ -1087,6 +1132,95 @@ mod tests {
         Box::pin(futures_util::stream::once(async move {
             Ok::<_, std::io::Error>(b)
         }))
+    }
+
+    /// In-memory stand-in for the settings table: SQLite answers from its own
+    /// thread, and a paused clock jumps ahead while the test waits for it.
+    #[derive(Default)]
+    struct MemSetting(std::sync::Mutex<Option<String>>);
+
+    #[async_trait::async_trait]
+    impl ServerConfigStore for MemSetting {
+        async fn get_server_config(
+            &self,
+            key: &str,
+        ) -> Result<Option<String>, arca_core::error::ArcaError> {
+            assert_eq!(key, "lifecycle_evaluation_interval");
+            Ok(self.0.lock().unwrap().clone())
+        }
+        async fn set_server_config(
+            &self,
+            _: &str,
+            _: &str,
+        ) -> Result<(), arca_core::error::ArcaError> {
+            unimplemented!()
+        }
+        async fn delete_server_config(
+            &self,
+            _: &str,
+        ) -> Result<bool, arca_core::error::ArcaError> {
+            unimplemented!()
+        }
+        async fn list_server_config(
+            &self,
+        ) -> Result<Vec<(String, String)>, arca_core::error::ArcaError> {
+            unimplemented!()
+        }
+    }
+
+    /// Runs the lifecycle loop on a paused clock and returns the seconds at
+    /// which it ran within `total`, applying each `(at, value)` change of the
+    /// stored setting on the way.
+    async fn lifecycle_run_times(
+        config: Option<u64>,
+        changes: &[(u64, &str)],
+        total: u64,
+    ) -> Vec<u64> {
+        let start = tokio::time::Instant::now();
+        let runs = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = runs.clone();
+        let setting = Arc::new(MemSetting::default());
+        let worker = BackgroundWorker::from_handle(tokio::spawn(run_on_lifecycle_interval(
+            config,
+            setting.clone(),
+            move || {
+                seen.lock().unwrap().push(start.elapsed().as_secs());
+                async {}
+            },
+        )));
+        for (at, value) in changes {
+            tokio::time::sleep_until(start + Duration::from_secs(*at)).await;
+            *setting.0.lock().unwrap() = Some(value.to_string());
+        }
+        tokio::time::sleep_until(start + Duration::from_secs(total)).await;
+        drop(worker);
+        let runs = runs.lock().unwrap().clone();
+        runs
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lifecycle_interval_defaults_to_one_hour() {
+        assert_eq!(lifecycle_run_times(None, &[], 7300).await, [3600, 7200]);
+        // Outside the range the API accepts: as if it were not stored.
+        assert_eq!(lifecycle_run_times(None, &[(0, "1")], 3700).await, [3600]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lifecycle_interval_setting_applies_without_a_restart() {
+        // Shortened with most of an hour still to wait: the run is overdue, so
+        // it starts at the next read, a minute later at most.
+        assert_eq!(
+            lifecycle_run_times(None, &[(590, "300")], 1300).await,
+            [600, 900, 1200]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lifecycle_interval_in_the_config_file_wins() {
+        assert_eq!(
+            lifecycle_run_times(Some(5), &[(1, "300")], 16).await,
+            [5, 10, 15]
+        );
     }
 
     #[tokio::test]
