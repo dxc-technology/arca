@@ -22,8 +22,8 @@ Each decision states what the code does **today**, which is not always what was 
 | [H10](#h10) | Rolling upgrades: additive wire changes | v0.26.0 (broken once by v0.29.0) |
 | [H11](#h11) | One release for the whole hardening plan | v0.26.0 (release history) |
 | [H12](#h12) | Authenticate the peer, not just the request | v0.26.0 |
-| [H13](#h13) | PostgreSQL single node: a per-key write gate instead of the counter | Unreleased |
-| [H14](#h14) | DeleteBucket asks the peers, and marks the bucket's children dead beyond a recreate | Unreleased |
+| [H13](#h13) | PostgreSQL single node: a per-key write gate instead of the counter | v0.34.1 |
+| [H14](#h14) | DeleteBucket asks the peers, and marks the bucket's children dead beyond a recreate | v0.38.0 |
 
 ## H1: True write quorum {#h1}
 
@@ -224,7 +224,7 @@ Cluster mode is unchanged. When the store opens (server or offline tool, both mo
 
 **Where in the code.** `crates/arca-storage/src/pg/write_gate.rs` (`begin_object_write`, `lock_keys`, `reconcile_object_seq`); `delete_objects_if` in `crates/arca-storage/src/pg/metadata.rs`; migration `0018_local_object_seq.sql`; `open_metadata_store` in `crates/arca-server/src/offline_store.rs`.
 
-**Since.** Unreleased.
+**Since.** v0.34.1.
 
 ## H14: Deleting a bucket {#h14}
 
@@ -245,7 +245,7 @@ An unversioned PutObject also keeps the tombstones of the key's versions, which 
 
 **Where in the code.** `bucket_is_empty` and `delete_bucket` in `crates/arca-server/src/cluster/cluster_meta.rs`; `plan_control_merge` in `crates/arca-core/src/cluster.rs`; `bucket_empty` in `crates/arca-proto/src/handlers/cluster.rs`.
 
-**Since.** Unreleased.
+**Since.** v0.38.0.
 
 ## Other named mechanisms
 
