@@ -52,7 +52,7 @@ pub enum SkipReason {
     /// Already in the target state for this direction (nothing to do).
     AlreadyTarget,
     /// Composite (multipart) blob: its parts are re-encrypted individually and
-    /// the parent composite has no physical file of its own (TD-014).
+    /// the parent composite has no physical file of its own (TD-018).
     Composite,
 }
 
@@ -336,6 +336,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         }
     }
 

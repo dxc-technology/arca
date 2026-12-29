@@ -268,7 +268,7 @@ See the [Encryption guide](encryption.md) for setup instructions.
 
 ## `arca recover`
 
-Rebuild the SQLite database from `.meta` sidecar files. Use this for disaster recovery when the database is lost or corrupted. See [Disaster Recovery](../operations/recovery.md) for a detailed guide.
+Rebuild the metadata database from `.meta` sidecar files. Use this for disaster recovery, with the server stopped, when the database is lost or corrupted. See [Disaster Recovery](../operations/recovery.md) for a detailed guide.
 
 ```bash
 arca recover [--config-path <PATH>] [--dry-run] [--skip-verify]
@@ -280,18 +280,15 @@ arca recover [--config-path <PATH>] [--dry-run] [--skip-verify]
 | `--dry-run` | Print what would be recovered without modifying the database |
 | `--skip-verify` | Skip MD5 checksum verification of blob files (faster) |
 
-The recover command:
+The command restores every object whose data is on disk and intact, with its versions, into the configured backend:
 
-1. Walks `{data_dir}/blobs/` recursively, reading all `.meta` sidecar files
-2. Verifies each blob file exists and its MD5 matches the sidecar ETag (unless `--skip-verify`)
-3. Preserves credentials from the existing database (if any)
-4. Deletes the old database and creates a fresh one
-5. Recreates all buckets and objects from sidecar data
+- **SQLite**: users, credentials, bucket settings, retention, legal hold, object tags and delete markers are taken from the old database as far as it can be read. The old database is renamed to `arca.db.bak-<timestamp>`, never deleted.
+- **PostgreSQL**: the database must hold no buckets or objects, otherwise the command refuses to run. Only what the sidecars hold is restored.
 
-Multipart objects (ETag contains `-`) skip checksum verification since the composite ETag is not a simple MD5 of the assembled blob. Encrypted objects also skip checksum verification since the on-disk ciphertext MD5 differs from the plaintext ETag. Orphaned sidecars (no blob file), malformed JSON, and checksum mismatches are skipped with warnings.
+Objects that cannot be recovered, and older copies replaced by a newer one, are listed.
 
 !!! warning
-    The rebuilt database is not equivalent to the original: only buckets, objects and credentials are restored, the oldest version of each key wins, multipart (composite) objects are dropped, compressed objects are skipped unless `--skip-verify` is given, and the command always writes a SQLite database, even on a PostgreSQL deployment (TD-014, TD-032). Read [Disaster Recovery](../operations/recovery.md) before running it.
+    Retention, legal hold, object tags and delete markers are not in the sidecars: without a readable old database they are lost. Read [Disaster Recovery](../operations/recovery.md#what-is-restored-and-what-is-lost) before running it, and check the listed objects before running `arca gc`, which deletes their files.
 
 ```bash
 # Preview what would be recovered

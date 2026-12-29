@@ -1143,6 +1143,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostgreSQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-is-restored-and-what-is-lost" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1169,17 +1180,6 @@
     <span class="md-ellipsis">
       
         Usage
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#credential-preservation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Credential Preservation
       
     </span>
   </a>
@@ -1572,6 +1572,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostgreSQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-is-restored-and-what-is-lost" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1598,17 +1609,6 @@
     <span class="md-ellipsis">
       
         Usage
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#credential-preservation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Credential Preservation
       
     </span>
   </a>
@@ -1704,16 +1704,8 @@
 <h1 id="disaster-recovery">Disaster Recovery<a class="headerlink" href="#disaster-recovery" title="Permanent link">&para;</a></h1>
 <p>Arca writes a <code>.meta</code> sidecar file alongside every blob, so that the object index can be rebuilt from the filesystem if the metadata database is lost. This page explains the recovery architecture, the tools, and what a rebuild from sidecars can and cannot restore.</p>
 <div class="admonition warning">
-<p class="admonition-title">Known limitations of <code>arca recover</code></p>
-<p>Until <a href="../../tech-debt/">TD-014 and TD-032</a> are fixed, a database rebuilt by <code>arca recover</code> is <strong>not</strong> equivalent to the one it replaces:</p>
-<ul>
-<li><strong>Only buckets, objects and credentials are restored.</strong> Users, teams, grants, every bucket configuration (versioning, encryption, lifecycle, Object Lock, policy, notifications, replication), bucket and object tags, retention and legal hold are lost, and every object's owner is set to <code>root</code>.</li>
-<li><strong>The oldest version of each key wins</strong>, not the newest (see <a href="#duplicate-keys-and-versions">Duplicate keys and versions</a>).</li>
-<li><strong>Multipart objects are dropped</strong>, and their parts reappear as bogus <code>key#uploadId#n</code> objects.</li>
-<li><strong>Compressed objects are skipped</strong> unless you pass <code>--skip-verify</code>.</li>
-<li><strong>It always writes a SQLite database</strong>, even on a PostgreSQL deployment.</li>
-</ul>
-<p>Treat <code>arca recover</code> as a last resort for salvaging object data, and prefer restoring a backup of the metadata database (see <a href="#backup-strategy">Backup Strategy</a>).</p>
+<p class="admonition-title">What a rebuild cannot bring back</p>
+<p><code>arca recover</code> restores every object whose files are intact, but the sidecars do not hold everything the database did. See <a href="#what-is-restored-and-what-is-lost">What is restored and what is lost</a>, and prefer restoring a backup of the metadata database when you have one (see <a href="#backup-strategy">Backup Strategy</a>).</p>
 </div>
 <h2 id="filesystem-as-source-of-object-data">Filesystem as Source of Object Data<a class="headerlink" href="#filesystem-as-source-of-object-data" title="Permanent link">&para;</a></h2>
 <p>Every object stored in Arca produces two files:</p>
@@ -1784,7 +1776,15 @@
 </tr>
 <tr>
 <td><code>version_id</code></td>
-<td><em>Optional.</em> Version ID of an object written to a versioned bucket</td>
+<td><em>Optional.</em> Version ID of an object written to a versioned bucket. Not set by v0.37.0 and earlier</td>
+</tr>
+<tr>
+<td><code>owner</code></td>
+<td><em>Optional.</em> Owner of the object. Not set by v0.37.0 and earlier</td>
+</tr>
+<tr>
+<td><code>multipart_part</code></td>
+<td><em>Optional.</em> <code>true</code> when the blob is a part of a multipart upload, not an object</td>
 </tr>
 <tr>
 <td><code>composite</code></td>
@@ -1822,61 +1822,82 @@
 </table>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
-<p>Back up the metadata database together with the blobs directory. <code>arca recover</code> can salvage the objects from the blobs directory alone, but most of the database content cannot be rebuilt from sidecars (see the warning at the top of this page).</p>
+<p>Back up the metadata database together with the blobs directory. <code>arca recover</code> can salvage the objects from the blobs directory alone, but the settings, tags, retention and legal hold cannot be rebuilt from sidecars (see <a href="#what-is-restored-and-what-is-lost">What is restored and what is lost</a>).</p>
 </div>
 <h2 id="arca-recover"><code>arca recover</code><a class="headerlink" href="#arca-recover" title="Permanent link">&para;</a></h2>
 <p>Rebuild the database from sidecar files.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>arca<span class="w"> </span>recover<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--skip-verify<span class="o">]</span>
 </code></pre></div>
+<p>Stop the server first: the command replaces its database.</p>
 <h3 id="step-by-step-process">Step-by-Step Process<a class="headerlink" href="#step-by-step-process" title="Permanent link">&para;</a></h3>
 <ol>
-<li>Walks <code>{data_dir}/blobs/</code> recursively, reading all <code>.meta</code> sidecar files</li>
-<li>Verifies each blob file exists and its MD5 matches the sidecar ETag (unless <code>--skip-verify</code>)</li>
-<li>Preserves credentials from the existing SQLite database at <code>{data_dir}/arca.db</code> (if any)</li>
-<li>Deletes that SQLite database and creates a fresh one (which contains only the root user and the built-in grants)</li>
-<li>Restores the saved credentials</li>
-<li>Recreates every bucket found in the sidecars (unversioned, with no configuration) and inserts one object per sidecar, owned by <code>root</code></li>
+<li>Reads every <code>.meta</code> sidecar under <code>{data_dir}/blobs/</code>, leaving out the ones that describe parts of multipart uploads.</li>
+<li>Checks that the data of each object is on disk and matches its checksum (unless <code>--skip-verify</code>). A multipart object is checked part by part, a compressed one against its decompressed content.</li>
+<li>Reads the existing SQLite database from a temporary copy in <code>data_dir</code>: the settings, the details of each object version and the delete markers. What cannot be read is reported and does not stop the rest.</li>
+<li>Renames that database to <code>arca.db.bak-&lt;timestamp&gt;</code>, with its <code>-wal</code> and <code>-shm</code> files. It is never modified or deleted.</li>
+<li>Creates a new database, loads the settings, and inserts the objects and the delete markers.</li>
 </ol>
-<p><code>arca recover</code> always works on the SQLite file in <code>data_dir</code>, regardless of <code>metadata_backend</code>. On a PostgreSQL deployment it does not touch the PostgreSQL database: it writes an SQLite file the server will not use (TD-032).</p>
+<p>If the command is interrupted, or the settings could not be read and you want to try again, delete the new <code>arca.db</code>, rename the backup files back and run it again.</p>
+<h3 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
+<p>With <code>metadata_backend = "postgres"</code> the rebuilt metadata goes to the database in <code>[storage.postgres]</code>. Recover refuses to run when it already contains buckets or objects: point the configuration at an empty database first. Only the sidecars are used, so everything in the last column of the table below is lost: if you have a <code>pg_dump</code> backup, restore it instead. An <code>arca.db</code> left in <code>data_dir</code> from before a migration to PostgreSQL is ignored, because it is out of date.</p>
 <h3 id="what-is-restored-and-what-is-lost">What Is Restored and What Is Lost<a class="headerlink" href="#what-is-restored-and-what-is-lost" title="Permanent link">&para;</a></h3>
+<p>The sidecars bring back the objects. The rest is in the database only, so it comes from the old SQLite database, as far as it can be read:</p>
 <table>
 <thead>
 <tr>
-<th>Restored</th>
-<th>Lost</th>
+<th>Data</th>
+<th>From the sidecars alone</th>
+<th>With a readable old database</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Buckets (names only)</td>
-<td>Users, teams and grants (only the root user and the built-in grants of a fresh database exist afterwards; credentials of other users are restored, their owning users are not)</td>
+<td>Objects, multipart ones included: content, size, ETag, content type, last-modified, metadata, encryption parameters</td>
+<td>Yes</td>
+<td>Yes</td>
 </tr>
 <tr>
-<td>Objects: bucket, key, size, ETag, content type, last-modified, metadata, encryption parameters</td>
-<td>Bucket configuration: versioning, encryption, lifecycle, Object Lock, policy, notifications, replication</td>
+<td>Versions, version IDs and object owner</td>
+<td>Yes. Objects written by v0.37.0 and earlier have neither in their sidecar: the owner becomes <code>root</code>, and for the versions see <a href="#duplicate-keys-and-versions">below</a></td>
+<td>Yes</td>
 </tr>
 <tr>
-<td>Credentials, when the old SQLite database is still readable</td>
-<td>Bucket and object tags</td>
+<td>Retention, legal hold, object tags, storage class, additional checksums (<code>x-amz-checksum-*</code>), part layout</td>
+<td>No</td>
+<td>Yes</td>
 </tr>
 <tr>
-<td></td>
-<td>Retention and legal hold</td>
+<td>Delete markers</td>
+<td>No: an object hidden by a delete marker is visible again</td>
+<td>Yes</td>
 </tr>
 <tr>
-<td></td>
-<td>Object ownership (sidecars do not carry the owner: every recovered object is owned by <code>root</code>)</td>
+<td>Users, teams, grants, credentials, server settings</td>
+<td>No</td>
+<td>Yes</td>
 </tr>
 <tr>
-<td></td>
-<td>Older versions of versioned objects, and version IDs</td>
+<td>Bucket configuration and tags, empty buckets</td>
+<td>Only the buckets that hold objects, with versioning enabled when a sidecar has a version ID</td>
+<td>Yes</td>
 </tr>
 <tr>
-<td></td>
-<td>Multipart (composite) objects</td>
+<td>Unfinished multipart uploads</td>
+<td>No: clients must start them again</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Audit log, event log, replication journal, job history</td>
+<td>No</td>
+<td>No: they stay in the backup of the old database</td>
 </tr>
 </tbody>
 </table>
+<div class="admonition warning">
+<p class="admonition-title">Object Lock</p>
+<p>Without a readable old database, recovered versions have no retention and no legal hold: they can be deleted until you protect them again. The summary says how many versions got their details back (<code>With old details</code>), so compare it with the number of versions before you reopen the server to clients.</p>
+</div>
+<p>A deleted or overwritten object whose files had not been reclaimed yet also has a sidecar, so it can come back.</p>
 <h3 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1892,7 +1913,7 @@
 </tr>
 <tr>
 <td><code>--skip-verify</code></td>
-<td>Skip MD5 checksum verification of blob files (faster, and required to keep compressed objects)</td>
+<td>Skip MD5 checksum verification of blob files (faster)</td>
 </tr>
 <tr>
 <td><code>--config-path</code></td>
@@ -1911,18 +1932,23 @@
 <a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c1"># Fast recovery (skip checksums — useful for very large datasets)</span>
 <a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>arca<span class="w"> </span>recover<span class="w"> </span>--skip-verify
 </code></pre></div>
-<h3 id="credential-preservation">Credential Preservation<a class="headerlink" href="#credential-preservation" title="Permanent link">&para;</a></h3>
-<p>During recovery, credentials are read from the existing database before it is replaced. If the old database is readable, credentials survive the recovery. If the database is completely lost, you'll need to let Arca generate new root credentials on the next startup.</p>
 <h3 id="duplicate-keys-and-versions">Duplicate Keys and Versions<a class="headerlink" href="#duplicate-keys-and-versions" title="Permanent link">&para;</a></h3>
-<p>When several sidecars claim the same <code>bucket + key</code> (the versions of a versioned object, or overwritten objects whose old blob was not yet reclaimed), the <strong>oldest</strong> one wins. This is a known bug (TD-032 in <a href="../../tech-debt/">Technical Debt</a>): sidecars are inserted newest first by <code>last_modified</code>, the buckets are re-created unversioned, and every insert overwrites the previous one, so the last insert (the oldest sidecar) is what remains. The version IDs are discarded.</p>
+<p>Several sidecars can claim the same bucket and key. A sidecar that the old database knows gets its version ID from there. For the others, recover decides from the version ID in the sidecar and from the bucket's versioning state:</p>
+<ul>
+<li><strong>With a version ID</strong>: each ID is a version, and the most recent one is current.</li>
+<li><strong>Without a version ID, bucket not versioned</strong>: the most recent sidecar wins. The others are old copies not reclaimed yet, and are listed as <code>SUPERSEDED</code>.</li>
+<li><strong>Without a version ID, versioned bucket</strong>: they are versions written by v0.37.0 or earlier, and each gets a new version ID. A single one becomes the <code>null</code> version.</li>
+</ul>
+<p>If the old database is lost and no sidecar of the bucket has a version ID, recover cannot know that the bucket was versioned: only the most recent copy of each object is restored, and the older versions are among the superseded ones.</p>
+<div class="admonition danger">
+<p class="admonition-title">Check the list before running <code>arca gc</code></p>
+<p>The files of superseded and skipped objects are no longer referenced by the database, so <a href="../gc/">garbage collection</a> deletes them. If you need them, copy them elsewhere before you run <code>arca gc</code>, or before you start a server that collects by itself (<code>[storage] blob_gc_enabled = true</code>, or any cluster node).</p>
+</div>
 <h3 id="edge-cases">Edge Cases<a class="headerlink" href="#edge-cases" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Multipart objects</strong>: a multipart object assembled as a composite has a sidecar but no blob file, so it is reported as an orphaned sidecar, skipped with a warning, and missing from the rebuilt database. Its part blobs carry ordinary sidecars whose key is <code>{key}#{upload_id}#{part_number}</code>, so each part is re-created as a separate, bogus object under that key (TD-014 in <a href="../../tech-debt/">Technical Debt</a>). Other objects with a multipart ETag (containing <code>-</code>) skip checksum verification, because the composite ETag is not the MD5 of the blob.</li>
-<li><strong>Encrypted objects</strong>: checksum verification is skipped (with a note), because the ciphertext on disk cannot be compared with the plaintext ETag</li>
-<li><strong>Compressed objects</strong>: the ETag is the MD5 of the plaintext but recover hashes the compressed bytes on disk, so verification fails and the object is skipped with a checksum-mismatch warning. Run with <code>--skip-verify</code> to keep them (TD-032).</li>
-<li><strong>Orphaned sidecars</strong> (no blob file): skipped with a warning</li>
-<li><strong>Malformed JSON</strong>: skipped with a warning</li>
-<li><strong>Checksum mismatches</strong>: skipped with a warning (blob may be corrupted)</li>
+<li><strong>Multipart objects</strong> with a missing or corrupted part are skipped with a warning that names the part.</li>
+<li><strong>Encrypted objects</strong> are recovered without a checksum verification, because their content cannot be read without the key.</li>
+<li><strong>Orphaned sidecars</strong> (no blob file), <strong>malformed JSON</strong> and <strong>checksum mismatches</strong> are skipped with a warning.</li>
 </ul>
 <h2 id="arca-fsck"><code>arca fsck</code><a class="headerlink" href="#arca-fsck" title="Permanent link">&para;</a></h2>
 <p>Check consistency between the database and the filesystem, and with <code>--repair</code> fix what it finds.</p>

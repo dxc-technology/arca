@@ -191,6 +191,9 @@ pub struct AppStateInner {
     /// delete-marker / PutObjectTagging) when the bucket has no replication configured
     /// (the common case). Mirrors `bucket_encryption_cache`.
     pub bucket_replication_cache: Arc<RwLock<HashMap<String, (bool, Instant)>>>,
+    /// Per-bucket cache of "is versioning Enabled?" with TTL, read by every
+    /// write to propose a version id.
+    pub bucket_versioning_cache: Arc<RwLock<HashMap<String, (bool, Instant)>>>,
     /// Optional invalidator for the compression wrapper's per-bucket cache.
     /// When compression is wired, this closure forwards the bucket name to the
     /// `CompressingBlobStore` so its cache entry is dropped on config change.
@@ -308,6 +311,30 @@ impl AppStateInner {
     /// replication config changes).
     pub fn invalidate_bucket_replication_cache(&self, bucket: &str) {
         if let Ok(mut cache) = self.bucket_replication_cache.write() {
+            cache.remove(bucket);
+        }
+    }
+
+    /// Returns whether versioning is Enabled on `bucket`, cached for 30s. Only
+    /// a hint: the store reads the actual state when it commits, and a stale
+    /// answer costs one more sidecar write (`align_sidecar_version`).
+    pub async fn versioning_enabled_for(&self, bucket: &str) -> bool {
+        let now = Instant::now();
+        if let Some(val) = cached_bucket_flag(&self.bucket_versioning_cache, bucket, now) {
+            return val;
+        }
+        let val = matches!(
+            self.metadata.get_bucket_config(bucket, "versioning").await,
+            Ok(Some(status)) if status == "Enabled"
+        );
+        cache_bucket_flag(&self.bucket_versioning_cache, bucket, val, now);
+        val
+    }
+
+    /// Invalidate the per-bucket versioning cache entry (called when bucket
+    /// versioning changes).
+    pub fn invalidate_bucket_versioning_cache(&self, bucket: &str) {
+        if let Ok(mut cache) = self.bucket_versioning_cache.write() {
             cache.remove(bucket);
         }
     }

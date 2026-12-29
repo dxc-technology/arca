@@ -11,6 +11,7 @@ use axum::response::Response;
 use arca_core::store::{BlobPutResult, BlobStore, SidecarMeta};
 use arca_core::types::BlobId;
 
+use crate::state::AppState;
 use crate::xml::error_response::internal_error_response;
 
 /// Sidecar of a multipart part blob, shared by UploadPart and UploadPartCopy.
@@ -37,6 +38,37 @@ pub(crate) fn part_sidecar(
         compression: None,
         version_id: None,
         composite: None,
+        owner: None,
+        multipart_part: true,
+    }
+}
+
+/// The version id a write to `bucket` proposes, so that the sidecar, written
+/// before the metadata row, carries the id the row will get. `None` when the
+/// bucket is not versioned. The answer may be stale: the store decides, and
+/// [`align_sidecar_version`] corrects the sidecar.
+pub(crate) async fn propose_version_id(state: &AppState, bucket: &str) -> Option<String> {
+    state
+        .versioning_enabled_for(bucket)
+        .await
+        .then(|| uuid::Uuid::new_v4().to_string())
+}
+
+/// Rewrites the sidecar of a committed object when the store gave it another
+/// version id than the proposed one, which happens only when versioning
+/// changed a moment ago. Best effort: the object is already committed.
+pub(crate) async fn align_sidecar_version(
+    blob: &dyn BlobStore,
+    blob_id: &BlobId,
+    sidecar: &mut SidecarMeta,
+    committed: Option<&str>,
+) {
+    if sidecar.version_id.as_deref() == committed {
+        return;
+    }
+    sidecar.version_id = committed.map(str::to_string);
+    if let Err(e) = blob.write_sidecar(blob_id, sidecar).await {
+        tracing::warn!(error = %e, blob_id = %blob_id, "Failed to update the version id in a sidecar");
     }
 }
 
@@ -138,6 +170,7 @@ mod tests {
         assert!(meta.compression.is_none());
         assert!(meta.composite.is_none());
         assert!(meta.version_id.is_none());
+        assert!(meta.is_multipart_part());
         assert!(meta.content_type.is_none());
         assert!(meta.metadata.is_empty());
     }
@@ -156,6 +189,20 @@ mod tests {
         assert_eq!(got.algorithm, "AES256");
         assert_eq!(got.encrypted_dek, "dek");
         assert_eq!(got.key_id, "kid");
+    }
+
+    #[tokio::test]
+    async fn align_sidecar_version_rewrites_only_on_a_mismatch() {
+        let store = RecordingBlobStore::default();
+        let id = BlobId("blob-1".into());
+        let mut meta = part_sidecar("b", "k", "u", 1, &put_result(None));
+
+        align_sidecar_version(&store, &id, &mut meta, None).await;
+        assert!(store.sidecars.lock().unwrap().is_empty());
+
+        align_sidecar_version(&store, &id, &mut meta, Some("v1")).await;
+        assert_eq!(store.sidecars.lock().unwrap().len(), 1);
+        assert_eq!(meta.version_id.as_deref(), Some("v1"));
     }
 
     #[tokio::test]

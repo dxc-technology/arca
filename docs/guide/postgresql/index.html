@@ -1575,7 +1575,7 @@
 <p class="admonition-title">The password is in the config file</p>
 <p>There is no environment variable for the connection string. Protect the config file as a secret: the Linux packages install it as <code>0640 root:arca</code>, and on Kubernetes mount the whole <code>config.toml</code> from a <code>Secret</code>.</p>
 </div>
-<p>The commands that open the metadata store (<code>arca credential</code>, <code>arca user</code>, <code>arca fsck</code>, <code>arca gc</code>, <code>arca migrate-db</code>, ...) read the same config file, so they work on the PostgreSQL database as they do on SQLite. <code>arca recover</code> is the exception: it always writes a SQLite file (see <a href="../../operations/recovery/">Disaster Recovery</a>).</p>
+<p>The commands that open the metadata store (<code>arca credential</code>, <code>arca user</code>, <code>arca fsck</code>, <code>arca gc</code>, <code>arca recover</code>, <code>arca migrate-db</code>, ...) read the same config file, so they work on the PostgreSQL database as they do on SQLite. <code>arca recover</code> needs an empty PostgreSQL database (see <a href="../../operations/recovery/#postgresql">Disaster Recovery</a>).</p>
 <h2 id="trying-it-locally">Trying it locally<a class="headerlink" href="#trying-it-locally" title="Permanent link">&para;</a></h2>
 <p>The development stack starts a PostgreSQL 17 container next to Arca:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build<span class="w"> </span>--dev<span class="w"> </span>--postgres<span class="w">      </span><span class="c1"># add --tls, --encryption, ... as usual</span>

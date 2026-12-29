@@ -316,6 +316,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 

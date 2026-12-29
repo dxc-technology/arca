@@ -595,6 +595,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -625,6 +626,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -661,6 +663,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -691,6 +694,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -722,6 +726,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -752,6 +757,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -785,6 +791,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -825,6 +832,7 @@ mod tests {
                 compression: None,
                 version_id: None,
                 composite: None,
+                ..Default::default()
             };
             store.write_sidecar(&blob_id, &sidecar).await.unwrap();
             ids.push(blob_id);
@@ -876,6 +884,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -904,6 +913,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -933,6 +943,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -962,6 +973,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -991,6 +1003,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -1032,6 +1045,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
         output_id
@@ -1123,6 +1137,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&plain_id, &sidecar).await.unwrap();
         part_ids.insert(1, plain_id);
@@ -1145,6 +1160,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
         let g = store.get(&output_id, None).await.unwrap();
@@ -1172,6 +1188,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&part_id, &sidecar).await.unwrap();
 

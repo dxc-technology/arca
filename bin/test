@@ -20,6 +20,7 @@ set -euo pipefail
 #   bin/test recrypt      Run HOT re-encryption (maintenance jobs) tests
 #   bin/test kms          Run KMS integration tests
 #   bin/test postgres     Run PostgreSQL backend integration tests
+#   bin/test recover      Run the disaster recovery tests (SQLite and PostgreSQL)
 #   bin/test s3-compat    Run Ceph s3-tests compatibility suite
 #   bin/test s3-report    Run the Ceph report generator tests (docker/s3-tests/report_test.py)
 #   bin/test perf-report  Run the performance suite's Python tests (tests/perf/*_test.py)
@@ -718,6 +719,75 @@ run_migrate_db() {
     trap - EXIT
     cleanup_migrate
     return $rc
+}
+
+# Disaster recovery, on both backends: seed every kind of object, stop Arca,
+# rebuild the database from the sidecars, compare what S3 clients see. On SQLite
+# the old database is still readable, so settings must survive too; on
+# PostgreSQL the database is dropped, so the sidecars are all there is.
+run_recover() {
+    case "${1:-}" in
+        sqlite|postgres) local backend="$1"; shift; _recover_pass "$backend" "$@" ;;
+        *)
+            # A process of its own for each, as in run_full.
+            local rc=0
+            "$REPO_ROOT/bin/test" recover sqlite "$@" || rc=1
+            "$REPO_ROOT/bin/test" recover postgres "$@" || rc=1
+            return $rc
+            ;;
+    esac
+}
+
+_recover_pass() {    # _recover_pass <sqlite|postgres> [pytest args...]
+    local backend="$1"; shift
+    echo "==> Running recover (database rebuilt from sidecars) test on $backend..."
+    use_test_project "recover-$backend"
+
+    enable_encryption_per_bucket
+    [[ "$backend" == postgres ]] && enable_postgres
+    build_config
+    COMPOSE="$(compose_cmd)"
+
+    cleanup_recover() {
+        echo "Cleaning up recover test..."
+        $COMPOSE down -v 2>/dev/null || true
+    }
+    trap cleanup_recover EXIT
+
+    $COMPOSE build arca
+    if [[ "$backend" == postgres ]]; then
+        $COMPOSE up -d postgres
+        wait_for_postgres "$COMPOSE"
+    fi
+    $COMPOSE up -d arca
+    wait_for_arca "$COMPOSE"
+    $COMPOSE run --rm -e ARCA_RECOVER_PHASE=seed test integration/test_recover.py "$@"
+    $COMPOSE stop arca
+
+    local recover="$COMPOSE run --rm arca recover --config-path /etc/arca/config.toml"
+    local settings_kept=1
+    if [[ "$backend" == postgres ]]; then
+        settings_kept=0
+        echo "--> Confirming recover refuses a PostgreSQL database in use..."
+        { $recover 2>&1 || true; } | grep 'already contains data'
+        $COMPOSE exec -T postgres psql -q -U arca -d postgres \
+            -c 'DROP DATABASE arca WITH (FORCE)' -c 'CREATE DATABASE arca'
+    fi
+    echo "--> Running offline: arca recover..."
+    $recover --dry-run
+    $recover
+
+    $COMPOSE up -d arca
+    wait_for_arca "$COMPOSE"
+    $COMPOSE run --rm -e ARCA_RECOVER_PHASE=verify \
+        -e ARCA_RECOVER_SETTINGS_KEPT="$settings_kept" \
+        test integration/test_recover.py "$@"
+    $COMPOSE stop arca
+    echo "--> The rebuilt database and the files must agree..."
+    $COMPOSE run --rm arca fsck --config-path /etc/arca/config.toml --grace-seconds 0
+
+    trap - EXIT
+    cleanup_recover
 }
 
 run_migrate_topology() {
@@ -1863,6 +1933,10 @@ case "${1:-all}" in
         shift
         run_migrate_topology "$@"
         ;;
+    recover)
+        shift
+        run_recover "$@"
+        ;;
     presigned)
         shift
         run_presigned "$@"
@@ -1931,6 +2005,7 @@ case "${1:-all}" in
         echo "  postgres             Run PostgreSQL backend integration tests"
         echo "  migrate-db           Run metadata backend migration (SQLite->PostgreSQL) test"
         echo "  migrate-topology     Run single <-> HA cluster transition (migrate-topology) test"
+        echo "  recover [backend]    Run the disaster recovery (arca recover) test (sqlite, postgres; default both)"
         echo "  presigned            Run presigned URL integration tests"
         echo "  ssec                 Run SSE-C integration tests"
         echo "  connectors <type>    Run connector integration tests (redis, nats, mqtt, postgresql, mysql, mongodb, kafka, amqp, elasticsearch, syslog, smtp, grpc, all)"

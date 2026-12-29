@@ -1312,10 +1312,13 @@ async fn put_bucket_versioning(
                 .set_bucket_config(bucket, "versioning", status.as_deref().unwrap())
                 .await
             {
-                Ok(()) => Response::builder()
-                    .status(StatusCode::OK)
-                    .body(Body::empty())
-                    .expect("build put_bucket_versioning response"),
+                Ok(()) => {
+                    state.invalidate_bucket_versioning_cache(bucket);
+                    Response::builder()
+                        .status(StatusCode::OK)
+                        .body(Body::empty())
+                        .expect("build put_bucket_versioning response")
+                }
                 Err(e) => internal_error_response(e, resource),
             }
         }
@@ -1580,6 +1583,7 @@ pub async fn create_bucket(
             if let Err(e) = state.metadata.set_bucket_config(&bucket, "versioning", "Enabled").await {
                 return internal_error_response(e, &resource);
             }
+            state.invalidate_bucket_versioning_cache(&bucket);
         }
         match state.metadata.set_bucket_config(&bucket, "object_lock", &json_str).await {
             Ok(()) => {
@@ -1689,6 +1693,7 @@ pub async fn create_bucket(
                     }
                     return internal_error_response(e, &resource);
                 }
+                state.invalidate_bucket_versioning_cache(&bucket);
             }
             Response::builder()
                 .status(StatusCode::OK)
@@ -1853,6 +1858,7 @@ pub async fn delete_bucket(
             state.invalidate_bucket_encryption_cache(&bucket);
             state.invalidate_bucket_replication_cache(&bucket);
             state.invalidate_bucket_compression_cache(&bucket);
+            state.invalidate_bucket_versioning_cache(&bucket);
             Response::builder()
                 .status(StatusCode::NO_CONTENT)
                 .body(axum::body::Body::empty())

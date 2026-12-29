@@ -1489,14 +1489,6 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td><code>multipart.rs</code>, <code>object.rs</code></td>
 </tr>
 <tr>
-<td>TD-014</td>
-<td><code>recover</code> composite blobs</td>
-<td>Composite blobs (the result of the optimised <code>CompleteMultipartUpload</code>) live as a sidecar that lists the part blob ids — no on-disk file exists at the composite's blob path. <code>recover::process_sidecar</code> rejects them as "orphaned sidecar (blob file missing)"; the caller prints a <code>WARNING</code> and <strong>skips</strong> the sidecar, so every multipart object is silently dropped from the rebuilt database. Worse, the retained part blobs carry ordinary sidecars whose key is <code>{key}#{upload_id}#{part_number}</code> (<code>handlers/multipart.rs</code>), so <code>recover</code> re-creates each part as a bogus object under that key. (Closed parts: parts produced by <code>UploadPartCopy</code> used to get a sidecar only when encrypted; <code>UploadPartCopy</code> now writes the same part sidecar as <code>UploadPart</code> for every part, so copied parts take the composite fast path and share the <code>{key}#{upload_id}#{part_number}</code> problem above. The <code>fsck</code> half is resolved: <code>arca fsck</code> computes the referenced set exactly as blob GC does, <code>blob_gc::referenced_blob_ids</code> / <code>add_live_composite_parts</code>, and reports a composite with an absent part as <code>MISSING_BLOB</code> with the missing part ids.) <code>recover</code> therefore misbehaves on any data directory that has experienced multipart uploads after the composite-concat optimisation. Runtime S3 reads/writes are unaffected — the request path fully handles composites.</td>
-<td><code>recover</code>: when a sidecar has <code>composite: Some(parts)</code>, skip the blob-existence check, walk the part list, and verify each referenced part blob exists. Insert one <code>ObjectRecord</code> per composite that points at the composite blob_id (the part records are not surfaced to the metadata DB — they are a storage-layer detail), and do not re-create part sidecars (<code>{key}#{upload_id}#{n}</code>) as objects. Unit tests with fixtures that mix composite and ordinary blobs (the <code>fsck</code> fixtures in <code>fsck.rs</code> are a model).</td>
-<td>None at the runtime level; <code>recover</code> on data with composites drops every multipart object</td>
-<td><code>crates/arca-server/src/recover.rs:206</code></td>
-</tr>
-<tr>
 <td>TD-017</td>
 <td><code>time</code> pinned to =0.3.47</td>
 <td><code>time</code> 0.3.48 adds <code>From</code> impls that clash (E0119 coherence error) with <code>rcgen</code>'s blanket <code>From</code> conversions whenever time's <code>parsing</code>/<code>formatting</code> features are enabled elsewhere in the graph (they are, via transitive deps). 0.3.47 already contains the CVE-2026-25727 fix, so no security exposure — this is a freshness pin only</td>
@@ -1567,14 +1559,6 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td>Owner-node forwarding for conditional writes: the node that receives a conditional PUT/DELETE for a key it doesn't own forwards it to that key's designated owner node instead of committing locally, giving cluster mode the same per-key authoritative arbitration single-node CAS already has.</td>
 <td>None (cluster CAS boundary is pinned by <code>tests/integration/test_cluster.py::test_conditional_put_is_per_node_not_cluster_wide</code>; single-node CAS is fully covered by <code>tests/integration/test_conditional_writes.py</code>)</td>
 <td><code>crates/arca-server/src/cluster/cluster_meta.rs</code> (<code>put_object_if</code>, <code>delete_object_if</code>, <code>delete_object_version_if</code>)</td>
-</tr>
-<tr>
-<td>TD-032</td>
-<td><code>arca recover</code> rebuilds a wrong database</td>
-<td>Besides TD-014: (1) entries are sorted by <code>last_modified</code> <strong>descending</strong> and buckets are re-created unversioned, so each <code>put_object</code> overwrites the previous one and the <strong>oldest</strong> version of every key wins, while the code comment says the newest is inserted last; (2) only buckets, objects and credentials are restored — users, teams, grants, every <code>bucket_config</code> (versioning, encryption, lifecycle, lock, policy, notifications, replication), bucket/object tags, retention and legal hold are lost, <code>owner</code> is forced to <code>root</code>, and the checksum and part layout of multipart objects (TD-046) are not restored, since sidecars carry neither; (3) compressed objects fail checksum verification (the ETag is the plaintext MD5, recover hashes the on-disk bytes) and are skipped unless <code>--skip-verify</code>; (4) it always opens a SQLite store, so on a PostgreSQL deployment it writes an unused SQLite file; (5) PutObject, CopyObject and CompleteMultipartUpload write the sidecar with <code>version_id: None</code> before the metadata commit assigns the version, so sidecars never carry it and a rebuild cannot restore version ids. <code>operations/recovery.md</code> documents none of this and claims the opposite for (1).</td>
-<td>Insert newest-last (and re-create versioned buckets as versioned, keeping <code>version_id</code>), verify compressed objects against the decompressed stream, support the configured backend, and document precisely what a sidecar rebuild can and cannot restore. Unit tests with multi-version, compressed and composite fixtures.</td>
-<td>None (no integration coverage of <code>recover</code> on such data)</td>
-<td><code>crates/arca-server/src/recover.rs</code>, <code>documentation/docs/operations/recovery.md</code></td>
 </tr>
 <tr>
 <td>TD-033</td>
@@ -1930,6 +1914,18 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td>TD-059</td>
 <td>DeleteBucket left the bucket's children behind</td>
 <td><code>delete_bucket</code> removes the bucket's configuration, multipart uploads and parts with it, in one transaction, and the DeleteBucket handler aborts the unfinished uploads first, so their part blobs go too. Migrations (SQLite v30, PostgreSQL 0020) remove what earlier versions left. In a cluster, a <code>bucket_children</code> tombstone that a recreate does not clear stops a returning node from pushing the deleted bucket's configuration, tags and uploads into the new one, an unversioned put keeps the tombstones of the key's versions, and the emptiness check asks every eligible peer (decision H14). Remaining limit: a node that is down is not asked</td>
+<td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
+</tr>
+<tr>
+<td>TD-014</td>
+<td><code>recover</code> composite blobs</td>
+<td>A sidecar with <code>composite</code> is restored as one object once every part it lists is on disk (and, for plain parts, matches its MD5); a missing part is named and the object skipped. Parts are never objects: they carry the <code>multipart_part</code> marker, are listed by a composite or, in sidecars of v0.37.0 and earlier, have a <code>{key}#{upload_id}#{n}</code> key. The <code>fsck</code> half was resolved in v0.32.0.</td>
+<td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
+</tr>
+<tr>
+<td>TD-032</td>
+<td><code>arca recover</code> rebuilt a wrong database</td>
+<td>The newest sidecar wins; <code>version_id</code> and <code>owner</code> are written in the sidecars (the handler proposes the version id, the store uses it) and restored; compressed objects are verified on their plaintext; settings, retention, legal hold, object tags, checksums, storage class, original version ids and delete markers come from the old SQLite database as far as it can be read (rows are matched by blob id), and it is renamed, never deleted; a PostgreSQL backend is rebuilt in place and refused when not empty. SSE-C objects keep the nonce prefix GET needs. Without a readable old database (always the case on PostgreSQL) those are lost, as documented in <code>operations/recovery.md</code>. <code>bin/test recover</code> covers both backends.</td>
 <td style="text-align: center;"><span style="color:#4caf50">&#x2714;</span></td>
 </tr>
 </tbody>

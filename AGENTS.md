@@ -59,7 +59,7 @@ bin/test full            # unit, integration, notifications, replication, cluste
 bin/test unit [-p CRATE] # extra args go to cargo test
 bin/test integration     # against the running server as started; .arca-env enables encryption/KMS suites
 bin/test tls | tls-permissions | encryption | per-bucket-encryption | virtual-host | kms | console-proxy
-bin/test cluster | replication | notifications     # self-contained
+bin/test cluster | replication | notifications | recover     # self-contained
 bin/test scripts | s3-report | perf-report         # no server needed
 
 bin/perf-test [suite [--profile quick --targets arca --variants plain]]
@@ -108,7 +108,7 @@ Five-crate workspace, no cycles:
 
 **Streaming-first**: never buffer full objects in memory.
 
-**Storage write order**: blob -> sidecar `.meta` -> metadata row, so `arca recover` can rebuild the DB from `blobs/` (gaps: TD-014, TD-032). Durability rules:
+**Storage write order**: blob -> sidecar `.meta` -> metadata row, so `arca recover` can rebuild the DB from `blobs/`. Whatever must survive a rebuild goes in the sidecar, `version_id` included: the handler proposes it, the store uses it (`handlers/sidecar.rs`). Durability rules:
 - Use the helpers in `arca-storage/src/fs/blob.rs` (`rename_durable`, `write_file_atomic`, `create_dir_all_durable`), never plain `fs::write`/`rename`. Temp files are opened with `create_new`, then renamed.
 - **A blob is durable once its sidecar is written**: blob renames skip their own directory fsync because the sidecar's covers both. So every blob writer must write the sidecar, and fail the request (discarding the blob) if that fails, before committing the row (`handlers/sidecar.rs`: `write_sidecar_or_discard`); a writer with no sidecar must use `rename_durable`.
 - `[storage] fsync = false` makes `FsBlobStore::with_fsync` / `SqliteStore::open_with_fsync` skip fsyncs (temp + rename kept). Only the live server reads it: offline tools use `FsBlobStore::new` / `SqliteStore::open`, always durable, and must stay so.
@@ -154,7 +154,7 @@ For a workaround or shortcut: add a `TECHDEBT(TD-XXX)` comment at the site, an e
 
 ## Test Coverage Table
 
-Update the "Test Coverage" table in `README.md` whenever test counts change. Rows are groups of `bin/test` modes: unit; S3 API (`integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`); access control and admin (RBAC, monitoring, export/import, maintenance, all in `integration`); encryption and TLS (`encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`); storage backends (`postgres`, `migrate-db`, `migrate-topology`); cluster and replication; notifications and connectors; shell libraries and tooling (`scripts`, `s3-report`, `perf-report`). Add a new suite to the row of its mode, then recompute the bold totals from the rows. After `bin/s3-tests`, read `s3-tests/summary.json` and update the Ceph row with its numbers (the badge SVG updates itself). The README section has a hidden comment with the same steps.
+Update the "Test Coverage" table in `README.md` whenever test counts change. Rows are groups of `bin/test` modes: unit; S3 API (`integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`); access control and admin (RBAC, monitoring, export/import, maintenance, all in `integration`); encryption and TLS (`encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`); storage backends (`postgres`, `migrate-db`, `migrate-topology`, `recover`); cluster and replication; notifications and connectors; shell libraries and tooling (`scripts`, `s3-report`, `perf-report`). Add a new suite to the row of its mode, then recompute the bold totals from the rows. After `bin/s3-tests`, read `s3-tests/summary.json` and update the Ceph row with its numbers (the badge SVG updates itself). The README section has a hidden comment with the same steps.
 
 ## Versioning and Releases
 

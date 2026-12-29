@@ -209,8 +209,10 @@ fn install_object(
                 "UPDATE objects SET is_latest = 0 WHERE bucket = ?1 AND key = ?2 AND is_latest = 1",
                 params![record.bucket, record.key],
             )?;
-            // Generate version ID and insert new row.
-            record.version_id = Some(uuid::Uuid::new_v4().to_string());
+            // Insert the new row with the version ID the caller proposed (the
+            // one it already wrote in the sidecar), or a fresh one.
+            record.version_id
+                .get_or_insert_with(|| uuid::Uuid::new_v4().to_string());
             record.is_latest = true;
             record.is_delete_marker = false;
             insert_object_row(tx, &record, &metadata_json)?;
@@ -3893,6 +3895,29 @@ mod tests {
         assert!(got.version_id.is_some());
         assert!(got.is_latest);
         assert!(!got.is_delete_marker);
+    }
+
+    #[tokio::test]
+    async fn put_object_uses_the_proposed_version_id_only_when_versioned() {
+        let store = test_store().await;
+        store.create_bucket("b").await.unwrap();
+        let mut record = make_record("b", "k");
+        record.version_id = Some("proposed".into());
+
+        let (_, vid) = store.put_object(&record).await.unwrap();
+        assert_eq!(vid, None, "unversioned: the proposal is ignored");
+
+        store.set_bucket_config("b", "versioning", "Enabled").await.unwrap();
+        let (_, vid) = store.put_object(&record).await.unwrap();
+        assert_eq!(vid.as_deref(), Some("proposed"));
+        assert_eq!(
+            store.get_object("b", "k").await.unwrap().unwrap().version_id.as_deref(),
+            Some("proposed")
+        );
+
+        store.set_bucket_config("b", "versioning", "Suspended").await.unwrap();
+        let (_, vid) = store.put_object(&record).await.unwrap();
+        assert_eq!(vid, None, "suspended: the null version");
     }
 
     #[tokio::test]

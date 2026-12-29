@@ -237,6 +237,10 @@ pub trait MetadataStore: Send + Sync {
     /// is written and the error is `ArcaError::S3` with
     /// `S3ErrorCode::PreconditionFailed` (or `NoSuchKey` when `if_match` was
     /// given and no current object exists).
+    ///
+    /// `record.version_id` is a proposal: it becomes the id of the new version
+    /// when versioning is Enabled (a fresh one is minted when it is `None`)
+    /// and is ignored otherwise. The id actually stored is returned.
     async fn put_object_if(
         &self,
         record: &ObjectRecord,

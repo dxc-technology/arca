@@ -2,16 +2,8 @@
 
 Arca writes a `.meta` sidecar file alongside every blob, so that the object index can be rebuilt from the filesystem if the metadata database is lost. This page explains the recovery architecture, the tools, and what a rebuild from sidecars can and cannot restore.
 
-!!! warning "Known limitations of `arca recover`"
-    Until [TD-014 and TD-032](../tech-debt.md) are fixed, a database rebuilt by `arca recover` is **not** equivalent to the one it replaces:
-
-    - **Only buckets, objects and credentials are restored.** Users, teams, grants, every bucket configuration (versioning, encryption, lifecycle, Object Lock, policy, notifications, replication), bucket and object tags, retention and legal hold are lost, and every object's owner is set to `root`.
-    - **The oldest version of each key wins**, not the newest (see [Duplicate keys and versions](#duplicate-keys-and-versions)).
-    - **Multipart objects are dropped**, and their parts reappear as bogus `key#uploadId#n` objects.
-    - **Compressed objects are skipped** unless you pass `--skip-verify`.
-    - **It always writes a SQLite database**, even on a PostgreSQL deployment.
-
-    Treat `arca recover` as a last resort for salvaging object data, and prefer restoring a backup of the metadata database (see [Backup Strategy](#backup-strategy)).
+!!! warning "What a rebuild cannot bring back"
+    `arca recover` restores every object whose files are intact, but the sidecars do not hold everything the database did. See [What is restored and what is lost](#what-is-restored-and-what-is-lost), and prefer restoring a backup of the metadata database when you have one (see [Backup Strategy](#backup-strategy)).
 
 ## Filesystem as Source of Object Data
 
@@ -58,7 +50,9 @@ Each sidecar file is a JSON document:
 | `metadata` | User and system metadata (`x-amz-meta-*`, `cache-control`, ...); empty when absent |
 | `encryption` | *Optional.* Present on encrypted blobs: `algorithm` (`AES256` or `SSE-C`), `encrypted_dek`, `dek_nonce`, `nonce_prefix`, `key_id` |
 | `compression` | *Optional.* Present on compressed blobs: `algorithm`, `chunk_size`, `original_size`, `compressed_size` |
-| `version_id` | *Optional.* Version ID of an object written to a versioned bucket |
+| `version_id` | *Optional.* Version ID of an object written to a versioned bucket. Not set by v0.37.0 and earlier |
+| `owner` | *Optional.* Owner of the object. Not set by v0.37.0 and earlier |
+| `multipart_part` | *Optional.* `true` when the blob is a part of a multipart upload, not an object |
 | `composite` | *Optional.* Present on a multipart object assembled without copying its parts: the list of parts (`blob_id`, `plaintext_size`, `plaintext_etag`, optional `encryption`). No blob file exists for a composite sidecar; reads stream from the parts. |
 
 ## Backup Strategy
@@ -72,7 +66,7 @@ To back up an Arca instance, you need:
 | Config file | `/etc/arca/config.toml` | Server settings |
 
 !!! tip
-    Back up the metadata database together with the blobs directory. `arca recover` can salvage the objects from the blobs directory alone, but most of the database content cannot be rebuilt from sidecars (see the warning at the top of this page).
+    Back up the metadata database together with the blobs directory. `arca recover` can salvage the objects from the blobs directory alone, but the settings, tags, retention and legal hold cannot be rebuilt from sidecars (see [What is restored and what is lost](#what-is-restored-and-what-is-lost)).
 
 ## `arca recover`
 
@@ -82,35 +76,48 @@ Rebuild the database from sidecar files.
 arca recover [--config-path <PATH>] [--dry-run] [--skip-verify]
 ```
 
+Stop the server first: the command replaces its database.
+
 ### Step-by-Step Process
 
-1. Walks `{data_dir}/blobs/` recursively, reading all `.meta` sidecar files
-2. Verifies each blob file exists and its MD5 matches the sidecar ETag (unless `--skip-verify`)
-3. Preserves credentials from the existing SQLite database at `{data_dir}/arca.db` (if any)
-4. Deletes that SQLite database and creates a fresh one (which contains only the root user and the built-in grants)
-5. Restores the saved credentials
-6. Recreates every bucket found in the sidecars (unversioned, with no configuration) and inserts one object per sidecar, owned by `root`
+1. Reads every `.meta` sidecar under `{data_dir}/blobs/`, leaving out the ones that describe parts of multipart uploads.
+2. Checks that the data of each object is on disk and matches its checksum (unless `--skip-verify`). A multipart object is checked part by part, a compressed one against its decompressed content.
+3. Reads the existing SQLite database from a temporary copy in `data_dir`: the settings, the details of each object version and the delete markers. What cannot be read is reported and does not stop the rest.
+4. Renames that database to `arca.db.bak-<timestamp>`, with its `-wal` and `-shm` files. It is never modified or deleted.
+5. Creates a new database, loads the settings, and inserts the objects and the delete markers.
 
-`arca recover` always works on the SQLite file in `data_dir`, regardless of `metadata_backend`. On a PostgreSQL deployment it does not touch the PostgreSQL database: it writes an SQLite file the server will not use (TD-032).
+If the command is interrupted, or the settings could not be read and you want to try again, delete the new `arca.db`, rename the backup files back and run it again.
+
+### PostgreSQL
+
+With `metadata_backend = "postgres"` the rebuilt metadata goes to the database in `[storage.postgres]`. Recover refuses to run when it already contains buckets or objects: point the configuration at an empty database first. Only the sidecars are used, so everything in the last column of the table below is lost: if you have a `pg_dump` backup, restore it instead. An `arca.db` left in `data_dir` from before a migration to PostgreSQL is ignored, because it is out of date.
 
 ### What Is Restored and What Is Lost
 
-| Restored | Lost |
-|----------|------|
-| Buckets (names only) | Users, teams and grants (only the root user and the built-in grants of a fresh database exist afterwards; credentials of other users are restored, their owning users are not) |
-| Objects: bucket, key, size, ETag, content type, last-modified, metadata, encryption parameters | Bucket configuration: versioning, encryption, lifecycle, Object Lock, policy, notifications, replication |
-| Credentials, when the old SQLite database is still readable | Bucket and object tags |
-| | Retention and legal hold |
-| | Object ownership (sidecars do not carry the owner: every recovered object is owned by `root`) |
-| | Older versions of versioned objects, and version IDs |
-| | Multipart (composite) objects |
+The sidecars bring back the objects. The rest is in the database only, so it comes from the old SQLite database, as far as it can be read:
+
+| Data | From the sidecars alone | With a readable old database |
+|------|-------------------------|------------------------------|
+| Objects, multipart ones included: content, size, ETag, content type, last-modified, metadata, encryption parameters | Yes | Yes |
+| Versions, version IDs and object owner | Yes. Objects written by v0.37.0 and earlier have neither in their sidecar: the owner becomes `root`, and for the versions see [below](#duplicate-keys-and-versions) | Yes |
+| Retention, legal hold, object tags, storage class, additional checksums (`x-amz-checksum-*`), part layout | No | Yes |
+| Delete markers | No: an object hidden by a delete marker is visible again | Yes |
+| Users, teams, grants, credentials, server settings | No | Yes |
+| Bucket configuration and tags, empty buckets | Only the buckets that hold objects, with versioning enabled when a sidecar has a version ID | Yes |
+| Unfinished multipart uploads | No: clients must start them again | No |
+| Audit log, event log, replication journal, job history | No | No: they stay in the backup of the old database |
+
+!!! warning "Object Lock"
+    Without a readable old database, recovered versions have no retention and no legal hold: they can be deleted until you protect them again. The summary says how many versions got their details back (`With old details`), so compare it with the number of versions before you reopen the server to clients.
+
+A deleted or overwritten object whose files had not been reclaimed yet also has a sidecar, so it can come back.
 
 ### Options
 
 | Option | Description |
 |--------|-------------|
 | `--dry-run` | Print what would be recovered without modifying the database |
-| `--skip-verify` | Skip MD5 checksum verification of blob files (faster, and required to keep compressed objects) |
+| `--skip-verify` | Skip MD5 checksum verification of blob files (faster) |
 | `--config-path` | Path to the configuration file (default: `/etc/arca/config.toml`) |
 
 ### Usage
@@ -128,22 +135,24 @@ arca recover
 arca recover --skip-verify
 ```
 
-### Credential Preservation
-
-During recovery, credentials are read from the existing database before it is replaced. If the old database is readable, credentials survive the recovery. If the database is completely lost, you'll need to let Arca generate new root credentials on the next startup.
-
 ### Duplicate Keys and Versions
 
-When several sidecars claim the same `bucket + key` (the versions of a versioned object, or overwritten objects whose old blob was not yet reclaimed), the **oldest** one wins. This is a known bug (TD-032 in [Technical Debt](../tech-debt.md)): sidecars are inserted newest first by `last_modified`, the buckets are re-created unversioned, and every insert overwrites the previous one, so the last insert (the oldest sidecar) is what remains. The version IDs are discarded.
+Several sidecars can claim the same bucket and key. A sidecar that the old database knows gets its version ID from there. For the others, recover decides from the version ID in the sidecar and from the bucket's versioning state:
+
+- **With a version ID**: each ID is a version, and the most recent one is current.
+- **Without a version ID, bucket not versioned**: the most recent sidecar wins. The others are old copies not reclaimed yet, and are listed as `SUPERSEDED`.
+- **Without a version ID, versioned bucket**: they are versions written by v0.37.0 or earlier, and each gets a new version ID. A single one becomes the `null` version.
+
+If the old database is lost and no sidecar of the bucket has a version ID, recover cannot know that the bucket was versioned: only the most recent copy of each object is restored, and the older versions are among the superseded ones.
+
+!!! danger "Check the list before running `arca gc`"
+    The files of superseded and skipped objects are no longer referenced by the database, so [garbage collection](gc.md) deletes them. If you need them, copy them elsewhere before you run `arca gc`, or before you start a server that collects by itself (`[storage] blob_gc_enabled = true`, or any cluster node).
 
 ### Edge Cases
 
-- **Multipart objects**: a multipart object assembled as a composite has a sidecar but no blob file, so it is reported as an orphaned sidecar, skipped with a warning, and missing from the rebuilt database. Its part blobs carry ordinary sidecars whose key is `{key}#{upload_id}#{part_number}`, so each part is re-created as a separate, bogus object under that key (TD-014 in [Technical Debt](../tech-debt.md)). Other objects with a multipart ETag (containing `-`) skip checksum verification, because the composite ETag is not the MD5 of the blob.
-- **Encrypted objects**: checksum verification is skipped (with a note), because the ciphertext on disk cannot be compared with the plaintext ETag
-- **Compressed objects**: the ETag is the MD5 of the plaintext but recover hashes the compressed bytes on disk, so verification fails and the object is skipped with a checksum-mismatch warning. Run with `--skip-verify` to keep them (TD-032).
-- **Orphaned sidecars** (no blob file): skipped with a warning
-- **Malformed JSON**: skipped with a warning
-- **Checksum mismatches**: skipped with a warning (blob may be corrupted)
+- **Multipart objects** with a missing or corrupted part are skipped with a warning that names the part.
+- **Encrypted objects** are recovered without a checksum verification, because their content cannot be read without the key.
+- **Orphaned sidecars** (no blob file), **malformed JSON** and **checksum mismatches** are skipped with a warning.
 
 ## `arca fsck`
 

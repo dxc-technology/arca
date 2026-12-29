@@ -458,8 +458,10 @@ async fn install_object(
             .await
             .map_err(|e| ArcaError::Internal(format!("put_object_if: {e}")))?;
 
-            // Generate version ID and insert new row.
-            record.version_id = Some(uuid::Uuid::new_v4().to_string());
+            // Insert the new row with the version ID the caller proposed (the
+            // one it already wrote in the sidecar), or a fresh one.
+            record.version_id
+                .get_or_insert_with(|| uuid::Uuid::new_v4().to_string());
             record.is_latest = true;
             record.is_delete_marker = false;
             insert_object_row(tx, &record, &metadata_json, seq).await

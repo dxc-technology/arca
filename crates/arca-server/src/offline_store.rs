@@ -26,11 +26,17 @@ pub async fn open_metadata_store(config: &Config) -> Result<Arc<dyn MetadataStor
             anyhow::bail!("Database does not exist: {}", db_path.display());
         }
     }
+    let backend = open_backend_from_storage(&config.storage, backend).await?;
+    Ok(into_metadata_store(config, backend))
+}
+
+/// The metadata store of an open backend, in this node's mode.
+pub fn into_metadata_store(config: &Config, backend: Backend) -> Arc<dyn MetadataStore> {
     // The same mode as the server on this node: a tool writing next to a
     // running cluster node must tombstone its deletes and, on PostgreSQL, take
     // the same write gate (the commit-ordered seq counter) as the server.
     let cluster_enabled = config.cluster.as_ref().is_some_and(|c| c.enabled);
-    Ok(match open_backend_from_storage(&config.storage, backend).await? {
+    match backend {
         Backend::Sqlite(store) => {
             store.set_cluster_mode(cluster_enabled);
             store as Arc<dyn MetadataStore>
@@ -39,7 +45,7 @@ pub async fn open_metadata_store(config: &Config) -> Result<Arc<dyn MetadataStor
             store.set_cluster_mode(cluster_enabled);
             store as Arc<dyn MetadataStore>
         }
-    })
+    }
 }
 
 #[cfg(test)]

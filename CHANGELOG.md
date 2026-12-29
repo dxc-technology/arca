@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`arca recover` supports PostgreSQL.** The rebuilt metadata goes to the configured backend. A PostgreSQL database that already holds buckets or objects is refused.
+
+### Changed
+
+- **`arca recover` never deletes the old database.** It is renamed to `arca.db.bak-<timestamp>`, with its WAL, and read from a copy. The command ends with a summary of what was restored, skipped and superseded, and warns when garbage collection would delete the files of the last two.
+- **Sidecars carry the version id and the owner of the object, and mark multipart parts.** Existing sidecars remain valid and are not rewritten.
+
 ### Fixed
 
+- **`arca recover` rebuilt a wrong database (TD-014, TD-032).** Multipart objects were dropped and their parts came back as bogus objects; the oldest copy of each key won; versions, version ids and owners were lost; compressed objects were skipped as corrupted; SSE-C objects came back unreadable; only credentials survived from the old database. It now restores every object and version whose data is intact, and takes the rest from the old SQLite database, as far as it can be read: users, teams, grants, credentials, server settings, bucket configuration and tags, and each version's retention, legal hold, tags and checksums, plus the delete markers. Without that database, and always on PostgreSQL, those are lost: see the [Disaster Recovery](https://dxc-technology.github.io/arca/operations/recovery/) page.
+- **S3 requests are served again as soon as a maintenance-mode job ends.** The job was reported as completed up to a second before the S3 API stopped answering 503.
 - **A bucket recreated with the same name inherited the deleted one's settings (TD-059).** DeleteBucket removed the bucket and its tags but kept its configuration (versioning, Object Lock, lifecycle, encryption, compression, replication, notifications) and unfinished multipart uploads, so a leftover lifecycle rule could expire the objects of a new bucket. They now go with the bucket, and so do the part files of its unfinished uploads. The upgrade removes what earlier versions left behind for buckets that no longer exist; the part files those uploads kept on disk are reclaimed by blob GC or `arca gc`. A bucket recreated **before** the upgrade keeps the settings it inherited: check its configuration.
 - **In a cluster, a node that was down while a bucket was deleted and recreated no longer brings the old settings back**, nor old versions of its objects.
 - **In a cluster, DeleteBucket checks the other nodes.** The node serving it looked only at its own copy and could delete a bucket another node still held objects in. It now answers `409 BucketNotEmpty` when any reachable node holds one, and `503` when a node that should answer does not.
-- **S3 requests are served again as soon as a maintenance-mode job ends.** The job was reported as completed up to a second before the S3 API stopped answering 503.
 
 ### Documentation
 

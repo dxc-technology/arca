@@ -300,7 +300,7 @@ pub struct CompositePart {
 }
 
 /// Sidecar metadata written alongside blob files for disaster recovery.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SidecarMeta {
     pub bucket: String,
     pub key: String,
@@ -318,7 +318,8 @@ pub struct SidecarMeta {
     /// Compression metadata. Absent/null = uncompressed (backward compatible).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compression: Option<BlobCompressionInfo>,
-    /// Version ID for versioned objects. Absent for unversioned (backward compat).
+    /// Version ID for versioned objects. Absent for unversioned ones, and for
+    /// versioned ones written by v0.37.0 and earlier, which never set it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version_id: Option<String>,
     /// Composite parts, when this blob is the result of a
@@ -328,9 +329,37 @@ pub struct SidecarMeta {
     /// exist; reads stream from each part in order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub composite: Option<Vec<CompositePart>>,
+    /// Owner of the object. Absent in sidecars written by v0.37.0 and
+    /// earlier, and in those of multipart parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    /// Whether the blob is a part of a multipart upload, never an object of
+    /// its own. Absent in sidecars written by v0.37.0 and earlier: see
+    /// [`SidecarMeta::is_multipart_part`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multipart_part: bool,
 }
 
 impl SidecarMeta {
+    /// Whether this sidecar describes a multipart part. Sidecars written
+    /// before the `multipart_part` marker are told by their key,
+    /// `{key}#{upload_id}#{part_number}` with a UUID upload id.
+    pub fn is_multipart_part(&self) -> bool {
+        if self.multipart_part {
+            return true;
+        }
+        // A sidecar with an owner was written by a version that marks parts.
+        if self.owner.is_some() || self.composite.is_some() {
+            return false;
+        }
+        let mut fields = self.key.rsplitn(3, '#');
+        let (Some(number), Some(upload_id), Some(_)) = (fields.next(), fields.next(), fields.next()) else {
+            return false;
+        };
+        number.parse::<u32>().is_ok_and(|n| (1..=10_000).contains(&n))
+            && uuid::Uuid::try_parse(upload_id).is_ok()
+    }
+
     /// Whether every blob id this sidecar names (its composite parts) is a
     /// valid [`BlobId`]. A sidecar from a cluster peer must pass before it is
     /// stored: its part ids later become file names.
@@ -560,6 +589,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite,
+            ..Default::default()
         }
     }
 
@@ -570,6 +600,34 @@ mod tests {
             plaintext_etag: String::new(),
             encryption: None,
         }
+    }
+
+    #[test]
+    fn multipart_parts_are_told_by_marker_or_by_legacy_key() {
+        let with_key = |key: &str| SidecarMeta { key: key.into(), ..sidecar(None) };
+        let upload = "550e8400-e29b-41d4-a716-446655440000";
+        let legacy = with_key(&format!("dir/a#b#{upload}#7"));
+        assert!(legacy.is_multipart_part());
+        assert!(SidecarMeta { multipart_part: true, ..with_key("k") }.is_multipart_part());
+
+        assert!(!with_key("k").is_multipart_part());
+        assert!(!with_key("k#x#1").is_multipart_part());
+        assert!(!with_key(&format!("k#{upload}#0")).is_multipart_part());
+        assert!(!with_key(&format!("k#{upload}#10001")).is_multipart_part());
+        assert!(!with_key(&format!("{upload}#1")).is_multipart_part());
+        // An object really named like a part: its owner tells it apart.
+        assert!(!SidecarMeta { owner: Some("root".into()), ..legacy }.is_multipart_part());
+    }
+
+    #[test]
+    fn a_sidecar_written_by_an_older_version_still_parses() {
+        let old = r#"{"bucket":"b","key":"k","size":1,"etag":"e","content_type":null,
+                      "last_modified":"2026-01-01T00:00:00Z"}"#;
+        let meta: SidecarMeta = serde_json::from_str(old).unwrap();
+        assert!(meta.owner.is_none() && meta.version_id.is_none() && !meta.multipart_part);
+        // And the new fields stay out of the file when unset.
+        let json = serde_json::to_string(&meta).unwrap();
+        assert!(!json.contains("owner") && !json.contains("multipart_part"), "{json}");
     }
 
     #[test]

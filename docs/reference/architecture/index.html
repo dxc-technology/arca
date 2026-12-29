@@ -2763,11 +2763,19 @@
 </tr>
 <tr>
 <td><code>version_id</code> (optional)</td>
-<td>Version id (currently never set: sidecars are written before the commit assigns the version, TD-032)</td>
+<td>Version id. The handler proposes it before writing the sidecar and the store uses it when versioning is Enabled; if versioning has just changed (the handler caches it for 30 s), the sidecar is rewritten after the commit. Never set by v0.37.0 and earlier</td>
 </tr>
 <tr>
 <td><code>composite</code> (optional)</td>
 <td>List of <code>CompositePart</code> for a composite blob (see below)</td>
+</tr>
+<tr>
+<td><code>owner</code> (optional)</td>
+<td>Owner of the object. Not set by v0.37.0 and earlier</td>
+</tr>
+<tr>
+<td><code>multipart_part</code> (optional)</td>
+<td><code>true</code> on the sidecar of a multipart part, which is never an object. Parts written by v0.37.0 and earlier are told by their key</td>
 </tr>
 </tbody>
 </table>
@@ -2855,11 +2863,11 @@
 <p>Known gaps, tracked in <a href="../../tech-debt/">Technical Debt</a>:</p>
 <ul>
 <li><strong>A failed metadata write keeps its blob (TD-057).</strong> When the row's commit fails with a database error, the handler answers 500 and keeps the blob and sidecar it wrote, as after a crash before the row (table above): the error does not prove that nothing was committed (a cluster quorum shortfall comes after the local commit, an error at COMMIT leaves the outcome unknown). Only a refused precondition deletes the fresh blob.</li>
-<li><strong><code>recover</code> is lossy (TD-014, TD-032).</strong> It drops multipart (composite) objects, re-creates parts as bogus objects, keeps the oldest version of each key, restores only buckets, objects and credentials, and always writes a SQLite database. Treat it as a last resort; see <a href="../../operations/recovery/">Disaster Recovery</a>.</li>
+<li><strong>A rebuild does not restore everything.</strong> <code>arca recover</code> restores objects and versions from the sidecars. Settings, delete markers, object tags, retention, legal hold and checksums have no trace there: they come from the old SQLite database when it is readable, and are lost otherwise. See <a href="../../operations/recovery/#what-is-restored-and-what-is-lost">Disaster Recovery</a>.</li>
 </ul>
 <h3 id="multipart-uploads-and-composite-blobs">Multipart uploads and composite blobs<a class="headerlink" href="#multipart-uploads-and-composite-blobs" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>UploadPart</strong> stores each part as an ordinary UUID blob through the same write stack as PutObject, with a sidecar whose key is <code>{key}#{upload_id}#{part_number}</code>, and a row in <code>parts</code>. Re-uploading a part number deletes the previous part blob. (UploadPartCopy writes a part sidecar only when the part is encrypted.)</li>
+<li><strong>UploadPart</strong> stores each part as an ordinary UUID blob through the same write stack as PutObject, with a sidecar whose key is <code>{key}#{upload_id}#{part_number}</code> and that carries the <code>multipart_part</code> marker, and a row in <code>parts</code>. Re-uploading a part number deletes the previous part blob. UploadPartCopy does the same.</li>
 <li><strong>CompleteMultipartUpload</strong> validates the part list (ETags, order, 5 MiB minimum for all but the last part), then calls <code>BlobStore::concat</code>:<ul>
 <li><code>FsBlobStore::concat</code>: when every part has a sidecar and is plain (no encryption, no compression), it returns a <strong>composite</strong> result without copying any byte. Otherwise it copies the parts into a new blob.</li>
 <li><code>EncryptingBlobStore::concat</code>: when every part is SSE-S3 encrypted and uncompressed, it returns a composite that keeps each part's own DEK and nonce. Otherwise it decrypts and re-encrypts into a new blob.</li>
@@ -3123,7 +3131,7 @@
 </tbody>
 </table>
 <h2 id="known-limitations">Known Limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
-<p>Open workarounds and bugs, each with an ID referenced in the code, are listed in <a href="../../tech-debt/">Technical Debt</a>; planned work is in the <a href="../../roadmap/">Roadmap</a>. The items most relevant to this page are TD-014 and TD-032 (<code>recover</code>), TD-025 (cluster CAS), TD-033 (object tags in a cluster), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).</p>
+<p>Open workarounds and bugs, each with an ID referenced in the code, are listed in <a href="../../tech-debt/">Technical Debt</a>; planned work is in the <a href="../../roadmap/">Roadmap</a>. The items most relevant to this page are TD-025 (cluster CAS), TD-033 (object tags in a cluster), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).</p>
 
 
 

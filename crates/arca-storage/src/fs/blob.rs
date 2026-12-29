@@ -1106,6 +1106,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &meta).await.unwrap();
 
@@ -1136,6 +1137,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &meta).await.unwrap();
 
@@ -1272,6 +1274,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         raw.write_sidecar(&blob_id, &meta).await.unwrap();
 
@@ -1328,6 +1331,7 @@ mod tests {
                 compression: None,
                 version_id: None,
                 composite: None,
+                ..Default::default()
             };
             store.write_sidecar(&blob_id, &sidecar).await.unwrap();
             ids.push(blob_id);
@@ -1376,6 +1380,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -1403,6 +1408,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -1434,6 +1440,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -1464,6 +1471,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -1497,6 +1505,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: result.composite_parts.clone(),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
         output_id
@@ -1630,6 +1639,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: Some(composite),
+            ..Default::default()
         };
         store.write_sidecar(&output_id, &sidecar).await.unwrap();
 
@@ -1672,6 +1682,7 @@ mod tests {
             }),
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&part_id, &sidecar).await.unwrap();
 
@@ -1729,6 +1740,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         }
     }
 
@@ -1995,6 +2007,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         for id in hostile_ids() {
             assert!(RawBlobOps::read_raw(&store, &id).await.is_err(), "read_raw {id:?}");

@@ -92,14 +92,14 @@ swap is atomic and the old blob stays in place until it succeeds:
 The orphaned old blob is then reclaimed: by the encrypting store's delete on a
 single node, and by the cluster's blob GC in a cluster.
 
-!!! warning "Skipped objects (TD-014)"
+!!! warning "Skipped objects (TD-018)"
     Two object kinds are **skipped** and left as they are:
 
     - **SSE-C objects** (customer-provided keys) — the server never holds the key,
       so it cannot re-encrypt them.
     - **Multipart / composite objects** — the optimised `CompleteMultipartUpload`
       stores them as composite blobs that re-encryption does not yet rewrite
-      (tracked as TD-014).
+      (tracked as TD-018).
 
 ### Live mode and the throttle
 

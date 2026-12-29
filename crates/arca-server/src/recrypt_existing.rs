@@ -436,6 +436,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         }
     }
 

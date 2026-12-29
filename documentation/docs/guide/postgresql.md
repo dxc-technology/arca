@@ -50,7 +50,7 @@ Arca connects when it starts and refuses to start if the database cannot be reac
 !!! note "The password is in the config file"
     There is no environment variable for the connection string. Protect the config file as a secret: the Linux packages install it as `0640 root:arca`, and on Kubernetes mount the whole `config.toml` from a `Secret`.
 
-The commands that open the metadata store (`arca credential`, `arca user`, `arca fsck`, `arca gc`, `arca migrate-db`, ...) read the same config file, so they work on the PostgreSQL database as they do on SQLite. `arca recover` is the exception: it always writes a SQLite file (see [Disaster Recovery](../operations/recovery.md)).
+The commands that open the metadata store (`arca credential`, `arca user`, `arca fsck`, `arca gc`, `arca recover`, `arca migrate-db`, ...) read the same config file, so they work on the PostgreSQL database as they do on SQLite. `arca recover` needs an empty PostgreSQL database (see [Disaster Recovery](../operations/recovery.md#postgresql)).
 
 ## Trying it locally
 

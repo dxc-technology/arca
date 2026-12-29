@@ -231,6 +231,7 @@ case "$*" in
     *" ps -q "*)            echo 0123456789ab ;;
     *" ps arca")            echo "arca  running" ;;
     inspect*)               echo healthy ;;
+    *" recover "*)          echo "already contains data" ;;
     *"--to-cluster"*)
         printf '[cluster]\nenabled = true\ncluster_id = "arca-0a1b2c"\nsecret = "%064d"\n# key_file\n' 0
         echo "Reconciled object_seq write counter" ;;
@@ -291,6 +292,8 @@ test_postgres_mode_runs_conditional_write_suite() {
 }
 test_migrate_db_mode_is_isolated()           { isolated_mode_test migrate-db migrate-db; }
 test_migrate_topology_mode_is_isolated()     { isolated_mode_test migrate-topology migrate-topology; }
+test_recover_sqlite_mode_is_isolated()       { isolated_mode_test recover-sqlite recover sqlite; }
+test_recover_postgres_mode_is_isolated()     { isolated_mode_test recover-postgres recover postgres; }
 test_replication_mode_is_isolated()          { isolated_mode_test replication replication; }
 test_notifications_mode_is_isolated()        { isolated_mode_test notifications notifications; }
 
@@ -434,6 +437,7 @@ test_kms_mode_cleans_up_when_a_step_fails()         { failing_mode_test kms kms;
 test_postgres_mode_cleans_up_when_a_step_fails()    { failing_mode_test postgres postgres; }
 test_notifications_mode_cleans_up_when_a_step_fails() { failing_mode_test notifications notifications; }
 test_migrate_topology_mode_cleans_up_when_a_step_fails() { failing_mode_test migrate-topology migrate-topology; }
+test_recover_mode_cleans_up_when_a_step_fails()     { failing_mode_test recover-postgres recover postgres; }
 
 test_a_passing_mode_cleans_up_exactly_once() {
     local mode

@@ -18,7 +18,9 @@ use arca_core::store::{
 use arca_core::types::{BlobId, ObjectRecord};
 use arca_core::{FailureClass, S3Error, S3ErrorCode};
 
-use super::sidecar::{part_sidecar, write_sidecar_or_discard};
+use super::sidecar::{
+    align_sidecar_version, part_sidecar, propose_version_id, write_sidecar_or_discard,
+};
 use super::ssec::{extract_ssec_copy_source_key, extract_ssec_key};
 
 /// S3 system metadata headers that are stored and returned alongside user
@@ -770,7 +772,7 @@ pub async fn put_object(
     let now = chrono::Utc::now();
 
     // Write sidecar (for disaster recovery).
-    let sidecar = SidecarMeta {
+    let mut sidecar = SidecarMeta {
         bucket: bucket.clone(),
         key: key.clone(),
         size: put_result.size,
@@ -780,8 +782,10 @@ pub async fn put_object(
         metadata: metadata.clone(),
         encryption: encryption_info.clone(),
         compression: put_result.compression.clone(),
-        version_id: None,
+        version_id: propose_version_id(&state, &bucket).await,
         composite: None,
+        owner: Some(owner.clone()),
+        multipart_part: false,
     };
     if let Err(resp) =
         write_sidecar_or_discard(state.blob.as_ref(), &blob_id, &sidecar, &resource).await
@@ -822,7 +826,7 @@ pub async fn put_object(
             }
         }),
         owner: owner.clone(),
-        version_id: None,
+        version_id: sidecar.version_id.clone(),
         is_latest: true,
         is_delete_marker: false,
         is_tombstone: false,
@@ -878,6 +882,14 @@ pub async fn put_object(
         // does not prove that nothing was committed; gc reclaims an orphan.
         Err(e) => return internal_error_response(e, &resource),
     };
+
+    align_sidecar_version(
+        state.blob.as_ref(),
+        &record.blob_id,
+        &mut sidecar,
+        version_id.as_deref(),
+    )
+    .await;
 
     // Clean up old blob in background (don't block the response).
     if let Some(old_record) = old {
@@ -1307,7 +1319,7 @@ async fn copy_object(
     let now = chrono::Utc::now();
 
     // Write sidecar.
-    let sidecar = SidecarMeta {
+    let mut sidecar = SidecarMeta {
         bucket: dest_bucket.clone(),
         key: dest_key.clone(),
         size: put_result.size,
@@ -1317,8 +1329,10 @@ async fn copy_object(
         metadata: metadata.clone(),
         encryption: encryption_info.clone(),
         compression: put_result.compression.clone(),
-        version_id: None,
+        version_id: propose_version_id(&state, &dest_bucket).await,
         composite: None,
+        owner: Some(owner.clone()),
+        multipart_part: false,
     };
     if let Err(resp) =
         write_sidecar_or_discard(state.blob.as_ref(), &new_blob_id, &sidecar, &resource).await
@@ -1345,7 +1359,7 @@ async fn copy_object(
             }
         }),
         owner: owner.clone(),
-        version_id: None,
+        version_id: sidecar.version_id.clone(),
         is_latest: true,
         is_delete_marker: false,
         is_tombstone: false,
@@ -1370,6 +1384,14 @@ async fn copy_object(
         // does not prove that nothing was committed; gc reclaims an orphan.
         Err(e) => return internal_error_response(e, &resource),
     };
+
+    align_sidecar_version(
+        state.blob.as_ref(),
+        &record.blob_id,
+        &mut sidecar,
+        version_id.as_deref(),
+    )
+    .await;
 
     // Clean up old blob in background (don't block the response).
     if let Some(old_record) = old {

@@ -488,9 +488,9 @@ pub(crate) async fn find_foreign_files(blobs_dir: &Path) -> Result<Vec<DiskFile>
 
 /// The files of the blobs directory, by kind.
 #[derive(Default)]
-struct Inventory {
-    blobs: HashMap<BlobId, DiskFile>,
-    sidecars: HashMap<BlobId, DiskFile>,
+pub(crate) struct Inventory {
+    pub(crate) blobs: HashMap<BlobId, DiskFile>,
+    pub(crate) sidecars: HashMap<BlobId, DiskFile>,
     reclaimable_tmp: Vec<DiskFile>,
     recovery_tmp: Vec<DiskFile>,
     /// Files whose name is not a blob id (nor a temp file name).
@@ -498,7 +498,7 @@ struct Inventory {
 }
 
 impl Inventory {
-    async fn walk(blobs_dir: &Path) -> Result<Self> {
+    pub(crate) async fn walk(blobs_dir: &Path) -> Result<Self> {
         let mut inv = Inventory::default();
         let mut stack = vec![blobs_dir.to_path_buf()];
         while let Some(dir) = stack.pop() {
@@ -553,7 +553,7 @@ impl Inventory {
 }
 
 /// Parses every sidecar; the ones that cannot be read are returned apart.
-async fn read_sidecars(
+pub(crate) async fn read_sidecars(
     files: &HashMap<BlobId, DiskFile>,
 ) -> (HashMap<BlobId, SidecarMeta>, Vec<UnreadableSidecar>) {
     let mut parsed = HashMap::new();
@@ -612,7 +612,7 @@ async fn check_checksums(
 }
 
 /// Computes MD5 hex of a file.
-async fn compute_md5(path: &Path) -> Result<String> {
+pub(crate) async fn compute_md5(path: &Path) -> Result<String> {
     let mut file = fs::File::open(path)
         .await
         .context("opening file for checksum")?;
@@ -873,6 +873,7 @@ mod tests {
             compression: None,
             version_id: None,
             composite: None,
+            ..Default::default()
         }
     }
 

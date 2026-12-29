@@ -195,8 +195,10 @@ Each blob has a sidecar holding `SidecarMeta` (`arca-core/src/store/blob.rs`) as
 | `content_type`, `last_modified`, `metadata` | Object attributes (`metadata` holds `x-amz-meta-*` and system headers) |
 | `encryption` (optional) | `BlobEncryptionInfo`: algorithm, wrapped DEK, nonces, key id |
 | `compression` (optional) | `BlobCompressionInfo`: algorithm, chunk size, original and compressed size. When the blob is also encrypted, `compressed_size` is the length of the bytes the encryption layer encrypted (the compressed frame), while `size` stays the object's size |
-| `version_id` (optional) | Version id (currently never set: sidecars are written before the commit assigns the version, TD-032) |
+| `version_id` (optional) | Version id. The handler proposes it before writing the sidecar and the store uses it when versioning is Enabled; if versioning has just changed (the handler caches it for 30 s), the sidecar is rewritten after the commit. Never set by v0.37.0 and earlier |
 | `composite` (optional) | List of `CompositePart` for a composite blob (see below) |
+| `owner` (optional) | Owner of the object. Not set by v0.37.0 and earlier |
+| `multipart_part` (optional) | `true` on the sidecar of a multipart part, which is never an object. Parts written by v0.37.0 and earlier are told by their key |
 
 Sidecars serve two purposes: runtime reads (the encryption, compression and composite layers read them to decide how to decode a blob) and offline rebuilds (`arca recover`). The sidecar format is documented for operators in [Disaster Recovery](../operations/recovery.md).
 
@@ -233,11 +235,11 @@ Durability: a write is acknowledged only after its data is on stable storage. Th
 Known gaps, tracked in [Technical Debt](../tech-debt.md):
 
 - **A failed metadata write keeps its blob (TD-057).** When the row's commit fails with a database error, the handler answers 500 and keeps the blob and sidecar it wrote, as after a crash before the row (table above): the error does not prove that nothing was committed (a cluster quorum shortfall comes after the local commit, an error at COMMIT leaves the outcome unknown). Only a refused precondition deletes the fresh blob.
-- **`recover` is lossy (TD-014, TD-032).** It drops multipart (composite) objects, re-creates parts as bogus objects, keeps the oldest version of each key, restores only buckets, objects and credentials, and always writes a SQLite database. Treat it as a last resort; see [Disaster Recovery](../operations/recovery.md).
+- **A rebuild does not restore everything.** `arca recover` restores objects and versions from the sidecars. Settings, delete markers, object tags, retention, legal hold and checksums have no trace there: they come from the old SQLite database when it is readable, and are lost otherwise. See [Disaster Recovery](../operations/recovery.md#what-is-restored-and-what-is-lost).
 
 ### Multipart uploads and composite blobs
 
-- **UploadPart** stores each part as an ordinary UUID blob through the same write stack as PutObject, with a sidecar whose key is `{key}#{upload_id}#{part_number}`, and a row in `parts`. Re-uploading a part number deletes the previous part blob. (UploadPartCopy writes a part sidecar only when the part is encrypted.)
+- **UploadPart** stores each part as an ordinary UUID blob through the same write stack as PutObject, with a sidecar whose key is `{key}#{upload_id}#{part_number}` and that carries the `multipart_part` marker, and a row in `parts`. Re-uploading a part number deletes the previous part blob. UploadPartCopy does the same.
 - **CompleteMultipartUpload** validates the part list (ETags, order, 5 MiB minimum for all but the last part), then calls `BlobStore::concat`:
     - `FsBlobStore::concat`: when every part has a sidecar and is plain (no encryption, no compression), it returns a **composite** result without copying any byte. Otherwise it copies the parts into a new blob.
     - `EncryptingBlobStore::concat`: when every part is SSE-S3 encrypted and uncompressed, it returns a composite that keeps each part's own DEK and nonce. Otherwise it decrypts and re-encrypts into a new blob.
@@ -410,4 +412,4 @@ Exact versions are pinned in `Cargo.toml` and the Dockerfiles.
 
 ## Known Limitations
 
-Open workarounds and bugs, each with an ID referenced in the code, are listed in [Technical Debt](../tech-debt.md); planned work is in the [Roadmap](../roadmap.md). The items most relevant to this page are TD-014 and TD-032 (`recover`), TD-025 (cluster CAS), TD-033 (object tags in a cluster), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).
+Open workarounds and bugs, each with an ID referenced in the code, are listed in [Technical Debt](../tech-debt.md); planned work is in the [Roadmap](../roadmap.md). The items most relevant to this page are TD-025 (cluster CAS), TD-033 (object tags in a cluster), TD-034 (no body integrity check), and TD-037 (virtual-hosted-style addressing).

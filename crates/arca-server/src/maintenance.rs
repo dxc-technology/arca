@@ -344,7 +344,7 @@ async fn process_migrate_db(
 }
 
 /// Whether an etag is a multipart/composite etag (`<32 hex>-<n>`). Multipart
-/// objects are composite blobs (TD-014) and are skipped by re-encryption jobs.
+/// objects are composite blobs (TD-018) and are skipped by re-encryption jobs.
 fn is_multipart_etag(etag: &str) -> bool {
     match etag.rsplit_once('-') {
         Some((hash, count)) => {
@@ -359,7 +359,7 @@ fn is_multipart_etag(etag: &str) -> bool {
 
 /// Whether an object row is a candidate for the given re-encryption direction.
 /// Skips delete markers / tombstones / empty blobs, SSE-C (customer key),
-/// multipart/composite (TD-014), and rows already in the target state.
+/// multipart/composite (TD-018), and rows already in the target state.
 fn is_recrypt_candidate(r: &ObjectRecord, direction: RecryptDirection) -> bool {
     if r.is_delete_marker || r.is_tombstone || r.blob_id.0.is_empty() {
         return false;
@@ -555,6 +555,8 @@ async fn recrypt_one(
         compression: None,
         version_id: version_id.clone(),
         composite: None,
+        owner: Some(record.owner.clone()),
+        multipart_part: false,
     };
     // The sidecar also makes the new blob durable (same directory, its write
     // fsyncs it): without it the blob must not be swapped in.

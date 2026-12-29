@@ -579,6 +579,7 @@ mod tests {
             compression: result.compression.clone(),
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -644,6 +645,7 @@ mod tests {
             compression: result.compression.clone(),
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
 
@@ -739,6 +741,7 @@ mod tests {
             compression: result.compression.clone(),
             version_id: None,
             composite: None,
+            ..Default::default()
         };
         store.write_sidecar(&blob_id, &sidecar).await.unwrap();
         (blob_id, result)

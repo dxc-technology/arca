@@ -13,7 +13,9 @@ use arca_core::types::{BlobId, MultipartUploadRecord, ObjectPart, ObjectRecord, 
 use arca_core::{S3Error, S3ErrorCode};
 
 use super::object::extract_metadata;
-use super::sidecar::{part_sidecar, write_sidecar_or_discard};
+use super::sidecar::{
+    align_sidecar_version, part_sidecar, propose_version_id, write_sidecar_or_discard,
+};
 
 use super::integrity::ChecksumAlgorithm;
 use super::multipart_checksum::{plan_complete, select_for_upload, ChecksumType};
@@ -494,33 +496,36 @@ pub async fn complete_multipart_upload(
     // part source blobs MUST stay on disk and must NOT be deleted below.
     let is_composite = put_result.composite_parts.is_some();
 
-    // Write sidecar for the final blob.
-    let sidecar = SidecarMeta {
-        bucket: bucket.clone(),
-        key: key.clone(),
-        size: put_result.size,
-        etag: composite_etag.clone(),
-        content_type: upload.content_type.clone(),
-        last_modified: now.to_rfc3339(),
-        metadata: upload.metadata.clone(),
-        encryption: put_result.encryption.clone(),
-        compression: None,
-        version_id: None,
-        composite: put_result.composite_parts.clone(),
-    };
-    if let Err(resp) =
-        write_sidecar_or_discard(state.blob.as_ref(), &final_blob_id, &sidecar, &resource).await
-    {
-        return resp;
-    }
-
-    // Extract inline tags sentinel from upload metadata before building the object record.
+    // Extract inline tags sentinel from upload metadata before building the
+    // sidecar and the object record.
     let mut obj_metadata = upload.metadata;
     // Validated at CreateMultipartUpload; stored with the object row.
     let inline_tags = obj_metadata
         .remove("_arca_tagging")
         .and_then(|th| xml_types::parse_tagging_header(&th).ok())
         .unwrap_or_default();
+
+    // Write sidecar for the final blob.
+    let mut sidecar = SidecarMeta {
+        bucket: bucket.clone(),
+        key: key.clone(),
+        size: put_result.size,
+        etag: composite_etag.clone(),
+        content_type: upload.content_type.clone(),
+        last_modified: now.to_rfc3339(),
+        metadata: obj_metadata.clone(),
+        encryption: put_result.encryption.clone(),
+        compression: None,
+        version_id: propose_version_id(&state, &bucket).await,
+        composite: put_result.composite_parts.clone(),
+        owner: Some(owner.clone()),
+        multipart_part: false,
+    };
+    if let Err(resp) =
+        write_sidecar_or_discard(state.blob.as_ref(), &final_blob_id, &sidecar, &resource).await
+    {
+        return resp;
+    }
 
     // Insert object record (returns old for cleanup).
     let record = ObjectRecord {
@@ -535,7 +540,7 @@ pub async fn complete_multipart_upload(
         encryption_algorithm: put_result.encryption.as_ref().map(|e| e.algorithm.clone()),
         encryption_key_id: put_result.encryption.as_ref().map(|e| e.key_id.clone()),
         owner: owner.clone(),
-        version_id: None,
+        version_id: sidecar.version_id.clone(),
         is_latest: true,
         is_delete_marker: false,
         is_tombstone: false,
@@ -607,6 +612,14 @@ pub async fn complete_multipart_upload(
         // does not prove that nothing was committed; gc reclaims an orphan.
         Err(e) => return internal_error_response(e, &resource),
     };
+
+    align_sidecar_version(
+        state.blob.as_ref(),
+        &record.blob_id,
+        &mut sidecar,
+        version_id.as_deref(),
+    )
+    .await;
 
     // Clean up old blob in background (don't block the response).
     if let Some(old_record) = old {

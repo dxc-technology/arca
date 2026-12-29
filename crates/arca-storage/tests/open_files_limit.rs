@@ -46,6 +46,7 @@ fn sidecar(key: &str, size: u64, etag: String) -> SidecarMeta {
         compression: None,
         version_id: None,
         composite: None,
+        ..Default::default()
     }
 }
 
