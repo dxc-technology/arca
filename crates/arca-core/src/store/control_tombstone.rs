@@ -40,6 +40,14 @@ pub const TOMBSTONE_BUCKET_TAGS: &str = "bucket_tags";
 pub const TOMBSTONE_SERVER_CONFIG: &str = "server_config";
 pub const TOMBSTONE_MULTIPART: &str = "multipart";
 
+/// Keyed by bucket name, recorded by every bucket delete next to
+/// [`TOMBSTONE_BUCKET`] and, unlike it, NOT cleared when the bucket is
+/// recreated: every configuration key, tag set and multipart upload of that
+/// name older than it belonged to the deleted bucket and is dead. It needs no
+/// list of keys, so it also covers children the deleting node never saw. A
+/// peer that predates it ignores it.
+pub const TOMBSTONE_BUCKET_CHILDREN: &str = "bucket_children";
+
 /// A record that a control-plane entity was deleted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ControlTombstone {

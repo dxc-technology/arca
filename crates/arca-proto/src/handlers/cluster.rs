@@ -25,7 +25,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 
 use arca_core::cluster::{
-    ping_nonce_mac, ClusterManifest, ClusterManifestRequest, ClusterObjectAck,
+    ping_nonce_mac, ClusterBucketEmpty, ClusterBucketEmptyRequest, ClusterManifest, ClusterManifestRequest, ClusterObjectAck,
     ClusterPingResponse, ClusterVersionDelete, ControlOp, ManifestEntry,
     CLUSTER_PING_NONCE_HEADER, CLUSTER_SIDECAR_HEADER,
 };
@@ -447,6 +447,32 @@ pub async fn manifest(State(state): State<AppState>, body: Bytes) -> Response {
         Err(e) => err(
             StatusCode::INTERNAL_SERVER_ERROR,
             &format!("manifest failed: {e}"),
+        ),
+    }
+}
+
+/// `POST /cluster/v1/bucket-empty`: whether THIS node holds no object of the
+/// bucket (decision H14). Answered by the store below the cluster decorator,
+/// which would ask the peers again.
+pub async fn bucket_empty(State(state): State<AppState>, body: Bytes) -> Response {
+    let inner = match &state.cluster_inner {
+        Some(i) => i,
+        None => return not_clustered(),
+    };
+    let req: ClusterBucketEmptyRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(e) => {
+            return err(
+                StatusCode::BAD_REQUEST,
+                &format!("invalid bucket-empty request json: {e}"),
+            )
+        }
+    };
+    match inner.metadata.bucket_is_empty(&req.bucket).await {
+        Ok(empty) => Json(ClusterBucketEmpty { empty }).into_response(),
+        Err(e) => err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("bucket_is_empty failed: {e}"),
         ),
     }
 }

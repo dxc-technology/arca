@@ -613,3 +613,38 @@ class TestSeqReconciliation:
             for key in (SEQ_KEY, "after.txt"):
                 s3_client.delete_object(Bucket=SEQ_BUCKET, Key=key)
             s3_client.delete_bucket(Bucket=SEQ_BUCKET)
+
+
+class TestVersionTombstones:
+    """An unversioned PUT keeps the tombstones of the key's versions: a bucket
+    may be the recreation of a versioned one, and they stop a returning cluster
+    node from re-inserting those versions (TD-059)."""
+
+    def test_unversioned_put_keeps_version_tombstones(self, s3_client):
+        key = "tombstoned.txt"
+        s3_client.put_object(Bucket=BUCKET, Key=key, Body=b"first")
+        conn = psycopg2.connect(PG_DSN)
+        try:
+            with conn, conn.cursor() as cur:
+                # What a cluster node keeps of a hard-deleted version.
+                cur.execute(
+                    "UPDATE objects SET version_id = 'v-old', is_tombstone = TRUE,"
+                    " is_latest = FALSE, blob_id = '' WHERE bucket = %s AND key = %s",
+                    (BUCKET, key),
+                )
+                assert cur.rowcount == 1
+            s3_client.put_object(Bucket=BUCKET, Key=key, Body=b"second")
+            s3_client.put_object(Bucket=BUCKET, Key=key, Body=b"third")
+            with conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT version_id, is_tombstone, is_latest FROM objects"
+                    " WHERE bucket = %s AND key = %s ORDER BY is_tombstone",
+                    (BUCKET, key),
+                )
+                assert cur.fetchall() == [(None, False, True), ("v-old", True, False)]
+                cur.execute(
+                    "DELETE FROM objects WHERE bucket = %s AND is_tombstone", (BUCKET,)
+                )
+        finally:
+            conn.close()
+        assert s3_client.get_object(Bucket=BUCKET, Key=key)["Body"].read() == b"third"

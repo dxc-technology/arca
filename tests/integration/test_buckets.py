@@ -83,6 +83,48 @@ class TestListBuckets:
 
 
 class TestDeleteBucket:
+    def test_recreated_bucket_starts_clean(self, s3_client):
+        """A bucket recreated with the same name inherits nothing: a leftover
+        lifecycle rule would expire the new bucket's objects."""
+        bucket = "test-recreate"
+        s3_client.create_bucket(Bucket=bucket)
+        s3_client.put_bucket_lifecycle_configuration(
+            Bucket=bucket,
+            LifecycleConfiguration={
+                "Rules": [
+                    {
+                        "ID": "expire",
+                        "Status": "Enabled",
+                        "Filter": {"Prefix": ""},
+                        "Expiration": {"Days": 1},
+                    }
+                ]
+            },
+        )
+        s3_client.put_bucket_versioning(
+            Bucket=bucket, VersioningConfiguration={"Status": "Enabled"}
+        )
+        upload_id = s3_client.create_multipart_upload(Bucket=bucket, Key="big")["UploadId"]
+        s3_client.upload_part(
+            Bucket=bucket, Key="big", UploadId=upload_id, PartNumber=1, Body=b"left behind"
+        )
+
+        s3_client.delete_bucket(Bucket=bucket)
+        s3_client.create_bucket(Bucket=bucket)
+        try:
+            with pytest.raises(ClientError) as exc_info:
+                s3_client.get_bucket_lifecycle_configuration(Bucket=bucket)
+            assert (
+                exc_info.value.response["Error"]["Code"] == "NoSuchLifecycleConfiguration"
+            )
+            assert "Status" not in s3_client.get_bucket_versioning(Bucket=bucket)
+            assert not s3_client.list_multipart_uploads(Bucket=bucket).get("Uploads")
+            with pytest.raises(ClientError) as exc_info:
+                s3_client.list_parts(Bucket=bucket, Key="big", UploadId=upload_id)
+            assert exc_info.value.response["Error"]["Code"] == "NoSuchUpload"
+        finally:
+            s3_client.delete_bucket(Bucket=bucket)
+
     def test_delete_existing(self, s3_client):
         """DELETE /{bucket} should delete an existing bucket (204)."""
         s3_client.create_bucket(Bucket="test-delete")

@@ -406,19 +406,24 @@ async fn install_object(
     let metadata_json = serde_json::to_value(&record.metadata)
         .unwrap_or_else(|_| serde_json::json!({}));
 
-    // An unversioned PUT deletes every row of the key before inserting the
-    // new one, which is then the key's only row and already latest: exactly
-    // what recompute_is_latest would pick, unless it is a tombstone.
+    // An unversioned PUT deletes every row of the key that can be latest
+    // before inserting the new one, which then already is: exactly what
+    // recompute_is_latest would pick, unless it is a tombstone.
     let needs_latest_fixup =
         !matches!(versioning, VersioningState::Unversioned) || record.is_tombstone;
 
     let old = match versioning {
         VersioningState::Unversioned => {
-            // Find old, DELETE + INSERT.
+            // Find old, DELETE + INSERT. Tombstones of versions stay: the
+            // bucket may be the recreation of a versioned one, and they are
+            // what stops a returning node from re-inserting those versions.
             let old = fetch_latest_object(tx, &record.bucket, &record.key).await
                 .map_err(|e| ArcaError::Internal(format!("put_object_if: {e}")))?;
 
-            sqlx_core::query::query("DELETE FROM objects WHERE bucket = $1 AND key = $2")
+            sqlx_core::query::query(
+                "DELETE FROM objects WHERE bucket = $1 AND key = $2
+                 AND NOT (is_tombstone AND version_id IS NOT NULL)",
+            )
                 .bind(&record.bucket)
                 .bind(&record.key)
                 .execute(&mut **tx)
@@ -1044,27 +1049,30 @@ impl MetadataStore for PgStore {
         Ok(row.as_ref().map(row_to_bucket_info))
     }
 
-    // TECHDEBT(TD-059): config and multipart rows survive the bucket, so a
-    // bucket recreated with the same name inherits them.
+    // Everything that belongs to the bucket goes with it, so a bucket recreated
+    // with the same name starts clean. Object tombstones stay (see
+    // `bucket_is_empty`).
     async fn delete_bucket(&self, name: &str) -> Result<bool, ArcaError> {
-        // Clean up tags associated with this bucket, then delete the bucket.
         let mut tx = self
             .pool
             .begin()
             .await
             .map_err(|e| ArcaError::Internal(format!("delete_bucket: {e}")))?;
 
-        sqlx_core::query::query("DELETE FROM bucket_tags WHERE bucket = $1")
-            .bind(name)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| ArcaError::Internal(format!("delete_bucket: {e}")))?;
-
-        sqlx_core::query::query("DELETE FROM object_tags WHERE bucket = $1")
-            .bind(name)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| ArcaError::Internal(format!("delete_bucket: {e}")))?;
+        for sql in [
+            "DELETE FROM bucket_tags WHERE bucket = $1",
+            "DELETE FROM object_tags WHERE bucket = $1",
+            "DELETE FROM bucket_config WHERE bucket = $1",
+            "DELETE FROM parts WHERE upload_id IN
+                 (SELECT upload_id FROM multipart_uploads WHERE bucket = $1)",
+            "DELETE FROM multipart_uploads WHERE bucket = $1",
+        ] {
+            sqlx_core::query::query(sql)
+                .bind(name)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| ArcaError::Internal(format!("delete_bucket: {e}")))?;
+        }
 
         let result = sqlx_core::query::query("DELETE FROM buckets WHERE name = $1")
             .bind(name)

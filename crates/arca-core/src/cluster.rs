@@ -22,7 +22,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::store::control_tombstone::{
-    ControlTombstone, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CONFIG, TOMBSTONE_BUCKET_TAGS,
+    ControlTombstone, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CHILDREN, TOMBSTONE_BUCKET_CONFIG,
+    TOMBSTONE_BUCKET_TAGS,
     TOMBSTONE_CREDENTIAL, TOMBSTONE_GRANT, TOMBSTONE_MULTIPART, TOMBSTONE_SERVER_CONFIG,
     TOMBSTONE_TEAM, TOMBSTONE_TEAM_GRANT, TOMBSTONE_TEAM_MEMBER, TOMBSTONE_USER,
     TOMBSTONE_USER_GRANT,
@@ -225,6 +226,19 @@ pub struct ClusterVersionDelete {
     pub bucket: String,
     pub key: String,
     pub version_id: String,
+}
+
+/// Body of `POST /cluster/v1/bucket-empty`: asks a peer whether IT holds any
+/// object of the bucket, before a node deletes the bucket (decision H14).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClusterBucketEmptyRequest {
+    pub bucket: String,
+}
+
+/// Response of `POST /cluster/v1/bucket-empty`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClusterBucketEmpty {
+    pub empty: bool,
 }
 
 /// Response of `POST /cluster/v1/object` and `POST /cluster/v1/object/delete`:
@@ -905,6 +919,24 @@ pub fn plan_control_merge(local: &ControlSnapshot, remote: &ControlSnapshot) -> 
         }
     }
 
+    // -- Deleted bucket generations: when each bucket name was last deleted.
+    // Outlives a recreate, so the bucket families below (config, tags,
+    // uploads) can tell children of the deleted bucket from new ones. --
+    let children_dead: HashMap<String, DateTime<Utc>> = {
+        let l_dead = tombstone_map(&local.tombstones, TOMBSTONE_BUCKET_CHILDREN);
+        let r_dead = tombstone_map(&remote.tombstones, TOMBSTONE_BUCKET_CHILDREN);
+        for (key, at) in &r_dead {
+            let res = resolve_key(None, l_dead.get(key).copied(), None, Some(*at));
+            apply_tombstone_actions(&mut plan, TOMBSTONE_BUCKET_CHILDREN, key, &res);
+        }
+        let mut latest: HashMap<String, DateTime<Utc>> = HashMap::new();
+        for (key, at) in l_dead.iter().chain(&r_dead) {
+            let entry = latest.entry(key.to_string()).or_insert(*at);
+            *entry = (*entry).max(*at);
+        }
+        latest
+    };
+
     // -- User↔grant attachments (child of users AND grants) --
     {
         let l_alive: HashMap<String, &TimestampedUserGrant> = local
@@ -1028,11 +1060,15 @@ pub fn plan_control_merge(local: &ControlSnapshot, remote: &ControlSnapshot) -> 
         let l_dead = tombstone_map(&local.tombstones, TOMBSTONE_BUCKET_CONFIG);
         let r_dead = tombstone_map(&remote.tombstones, TOMBSTONE_BUCKET_CONFIG);
         for key in union_keys_owned(&l_alive, &r_alive, &l_dead, &r_dead) {
+            let bucket_dead = [l_alive.get(&key), r_alive.get(&key)]
+                .into_iter()
+                .flatten()
+                .find_map(|x| children_dead.get(&x.bucket).copied());
             let res = resolve_key(
                 l_alive.get(&key).map(|x| x.updated_at),
                 l_dead.get(key.as_str()).copied(),
                 r_alive.get(&key).map(|x| x.updated_at),
-                r_dead.get(key.as_str()).copied(),
+                r_dead.get(key.as_str()).copied().max(bucket_dead),
             );
             if res.upsert_from_remote {
                 let x = *r_alive.get(&key).unwrap();
@@ -1065,11 +1101,14 @@ pub fn plan_control_merge(local: &ControlSnapshot, remote: &ControlSnapshot) -> 
         let r_dead = tombstone_map(&remote.tombstones, TOMBSTONE_BUCKET_TAGS);
         for key in union_keys(&l_alive, &r_alive, &l_dead, &r_dead) {
             let key: &str = &key;
+            let bucket_dead = (l_alive.contains_key(key) || r_alive.contains_key(key))
+                .then(|| children_dead.get(key).copied())
+                .flatten();
             let res = resolve_key(
                 l_alive.get(key).map(|x| x.updated_at),
                 l_dead.get(key).copied(),
                 r_alive.get(key).map(|x| x.updated_at),
-                r_dead.get(key).copied(),
+                r_dead.get(key).copied().max(bucket_dead),
             );
             if res.upsert_from_remote {
                 let x = *r_alive.get(key).unwrap();
@@ -1143,11 +1182,15 @@ pub fn plan_control_merge(local: &ControlSnapshot, remote: &ControlSnapshot) -> 
         let r_dead = tombstone_map(&remote.tombstones, TOMBSTONE_MULTIPART);
         for key in union_keys(&l_alive, &r_alive, &l_dead, &r_dead) {
             let key: &str = &key;
+            let bucket_dead = [l_alive.get(key), r_alive.get(key)]
+                .into_iter()
+                .flatten()
+                .find_map(|x| children_dead.get(&x.bucket).copied());
             let res = resolve_key(
                 l_alive.get(key).map(|x| x.initiated_at),
                 l_dead.get(key).copied(),
                 r_alive.get(key).map(|x| x.initiated_at),
-                r_dead.get(key).copied(),
+                r_dead.get(key).copied().max(bucket_dead),
             );
             if res.alive {
                 alive_uploads.insert(key.to_string());
@@ -2741,6 +2784,67 @@ mod tests {
         };
         let plan = plan_control_merge(&local_dead, &remote);
         assert!(plan.upsert_bucket_configs.is_empty(), "dead bucket parent");
+    }
+
+    /// A bucket deleted and recreated while a node was away: what belonged to
+    /// the deleted bucket is dropped on both sides, what was set since stays.
+    #[test]
+    fn merge_drops_children_of_a_deleted_bucket_generation() {
+        let bucket = |at: i64| BucketInfo {
+            name: "b".to_string(),
+            created_at: ts(at),
+            owner: "root".to_string(),
+        };
+        let bc = |key: &str, at: i64| TimestampedBucketConfig {
+            bucket: "b".to_string(),
+            key: key.to_string(),
+            value: "v".to_string(),
+            updated_at: ts(at),
+        };
+        let tags = |at: i64| TimestampedBucketTags {
+            bucket: "b".to_string(),
+            tags: vec![("env".to_string(), "dev".to_string())],
+            updated_at: ts(at),
+        };
+        // Missed the delete (200) and the recreate (300).
+        let returning = ControlSnapshot {
+            buckets: vec![bucket(10)],
+            bucket_configs: vec![bc("lifecycle", 100), bc("versioning", 100)],
+            bucket_tags: vec![tags(100)],
+            multipart_uploads: vec![upload("up1", 100)],
+            parts: vec![part("up1", 1, 110)],
+            ..Default::default()
+        };
+        let current = ControlSnapshot {
+            buckets: vec![bucket(300)],
+            bucket_configs: vec![bc("versioning", 310)],
+            tombstones: vec![tomb(TOMBSTONE_BUCKET_CHILDREN, "b", 200)],
+            ..Default::default()
+        };
+
+        // The up-to-date node adopts nothing from the returning one.
+        let plan = plan_control_merge(&current, &returning);
+        assert!(plan.upsert_bucket_configs.is_empty());
+        assert!(plan.upsert_bucket_tags.is_empty());
+        assert!(plan.upsert_multipart_uploads.is_empty());
+        assert!(plan.upsert_parts.is_empty());
+        assert!(plan.delete_bucket_configs.is_empty(), "the new versioning setting stays");
+
+        // The returning node drops its stale children and keeps the new ones.
+        let plan = plan_control_merge(&returning, &current);
+        assert_eq!(plan.delete_bucket_configs, vec![("b".to_string(), "lifecycle".to_string())]);
+        assert_eq!(plan.delete_bucket_tags, vec!["b".to_string()]);
+        assert_eq!(plan.delete_multipart_uploads, vec!["up1".to_string()]);
+        assert_eq!(plan.upsert_bucket_configs.len(), 1);
+        assert_eq!(plan.upsert_bucket_configs[0].updated_at, ts(310));
+        assert!(plan
+            .adopt_tombstones
+            .iter()
+            .any(|t| t.entity_type == TOMBSTONE_BUCKET_CHILDREN && t.deleted_at == ts(200)));
+        assert!(
+            !plan.clear_tombstones.iter().any(|t| t.entity_type == TOMBSTONE_BUCKET_CHILDREN),
+            "the marker outlives the recreate"
+        );
     }
 
     #[test]

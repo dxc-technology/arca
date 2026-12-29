@@ -26,7 +26,8 @@ pub use blob::{
 pub use connector::{ConnectorRegistry, DeliveryResult, NotificationConnector, TestResult};
 pub use control_snapshot::ControlSnapshotStore;
 pub use control_tombstone::{
-    ControlTombstone, ControlTombstoneStore, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CONFIG,
+    ControlTombstone, ControlTombstoneStore, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CHILDREN,
+    TOMBSTONE_BUCKET_CONFIG,
     TOMBSTONE_BUCKET_TAGS, TOMBSTONE_CREDENTIAL, TOMBSTONE_GRANT, TOMBSTONE_MULTIPART,
     TOMBSTONE_SERVER_CONFIG, TOMBSTONE_TEAM, TOMBSTONE_TEAM_GRANT, TOMBSTONE_TEAM_MEMBER,
     TOMBSTONE_USER, TOMBSTONE_USER_GRANT,

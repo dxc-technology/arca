@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use arca_auth::{sign_outbound_request, SignOutboundInput};
 use arca_core::cluster::{
-    ClusterManifest, ClusterManifestRequest, ClusterObjectAck, ClusterPingResponse,
+    ClusterBucketEmpty, ClusterBucketEmptyRequest, ClusterManifest, ClusterManifestRequest, ClusterObjectAck, ClusterPingResponse,
     ClusterVersionDelete, ControlOp, ControlSnapshot, CLUSTER_ACCESS_KEY,
     CLUSTER_PING_NONCE_HEADER, CLUSTER_REGION, CLUSTER_SIDECAR_HEADER,
 };
@@ -205,6 +205,24 @@ impl ClusterClient {
             .post_json_recv(endpoint, "/cluster/v1/manifest", body)
             .await?;
         serde_json::from_slice(&bytes).map_err(|e| ClusterError::Serde(e.to_string()))
+    }
+
+    /// Asks a peer whether it holds no object of `bucket`
+    /// (`POST /cluster/v1/bucket-empty`, decision H14). A peer that predates
+    /// the route answers 404.
+    pub async fn bucket_is_empty(
+        &self,
+        endpoint: &str,
+        bucket: &str,
+    ) -> Result<bool, ClusterError> {
+        let req = ClusterBucketEmptyRequest { bucket: bucket.to_string() };
+        let body = serde_json::to_vec(&req).map_err(|e| ClusterError::Serde(e.to_string()))?;
+        let bytes = self
+            .post_json_recv(endpoint, "/cluster/v1/bucket-empty", body)
+            .await?;
+        serde_json::from_slice::<ClusterBucketEmpty>(&bytes)
+            .map(|r| r.empty)
+            .map_err(|e| ClusterError::Serde(e.to_string()))
     }
 
     /// Pulls a peer's full control-plane snapshot (`GET

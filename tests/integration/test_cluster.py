@@ -94,6 +94,8 @@ NODES = {
 ACCESS_KEY = os.environ.get("AWS_ACCESS_KEY_ID", "AKIA5B6BSHJA8CIHZSVG")
 SECRET_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv")
 REGION = "us-east-1"
+# `[cluster] secret` of docker/cluster/config.toml.
+CLUSTER_SECRET = "arca-itest-cluster-secret-3f9c2a71"
 
 # Deterministic names for the values that must survive a node stop/start.
 CATCHUP_BUCKET = "cluster-catchup"
@@ -109,6 +111,11 @@ FAILOVER_BODY = b"written while all nodes were up; must survive a node failure"
 # re-entry (the control-plane reconcile, not the object manifest, covers them).
 CATCHUP_CP_BUCKET = "cluster-catchup-cp"
 CATCHUP_CRED_DESC = "cluster-catchup-credential"
+
+# Bucket deleted and recreated while node 3 is down (TD-059): seeded with a
+# lifecycle rule, versioning and an upload in phase A, recreated with only
+# versioning in phase B, checked on every node in phase D.
+RECREATED_BUCKET = "cluster-recreated"
 
 # Quorum-mode partition phase: deterministic names across its sub-phases.
 PARTITION_BUCKET = "cluster-partition"
@@ -197,6 +204,35 @@ def _admin_request(method, endpoint, path, payload=None):
     resp = requests.request(method, url, headers=dict(req.headers), data=data, timeout=10)
     resp.raise_for_status()
     return resp.json() if resp.content else None
+
+
+def _cluster_post(endpoint, path, payload):
+    """Signed inter-node POST, as a peer sends it, returning parsed JSON."""
+    url = f"{endpoint}{path}"
+    data = json.dumps(payload)
+    req = AWSRequest(
+        method="POST",
+        url=url,
+        data=data,
+        headers={"x-amz-arca-replication-source": "itest-peer"},
+    )
+    S3SigV4Auth(Credentials("arca-cluster", CLUSTER_SECRET), "s3", "arca").add_auth(req)
+    resp = requests.post(url, headers=dict(req.headers), data=data, timeout=10)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _object_row(endpoint, bucket, key):
+    """The node's full metadata row of an object, read from its manifest."""
+    since = 0
+    while True:
+        page = _cluster_post(endpoint, "/cluster/v1/manifest", {"since": since, "limit": 1000})
+        for entry in page["entries"]:
+            record = entry["record"]
+            if record["bucket"] == bucket and record["key"] == key:
+                return record
+        assert page["entries"], f"{bucket}/{key} is not in the manifest of {endpoint}"
+        since = page["cursor"]
 
 
 def _r5_user_id(endpoint):
@@ -574,6 +610,79 @@ def test_r5_seed_control_state_everywhere():
     _wait_object(node3, R5_LOCK_BUCKET, R5_LOCK_KEY, R5_LOCK_BODY, timeout=30)
 
 
+def _lifecycle_rules(client, bucket):
+    """The bucket's lifecycle rules, or [] when it has no configuration."""
+    try:
+        return client.get_bucket_lifecycle_configuration(Bucket=bucket)["Rules"]
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "NoSuchLifecycleConfiguration":
+            raise
+        return []
+
+
+@pytest.mark.cluster_full
+def test_delete_bucket_refused_while_a_peer_holds_an_object():
+    """DeleteBucket on node 1 is refused when only node 2 holds an object of
+    the bucket, i.e. node 1 missed the fan-out (decision H14)."""
+    node1 = _s3(NODES[1])
+    bucket = f"cl-peer-object-{uuid.uuid4().hex[:10]}"
+    node1.create_bucket(Bucket=bucket)
+    node1.put_object(Bucket=bucket, Key="k", Body=b"x")
+    row = _object_row(NODES[1], bucket, "k")
+    node1.delete_object(Bucket=bucket, Key="k")
+    # Another key, so that the tombstone of "k" does not win over it.
+    _cluster_post(NODES[2], "/cluster/v1/object", {**row, "key": "only-on-node-2"})
+    with pytest.raises(ClientError) as exc:
+        node1.delete_bucket(Bucket=bucket)
+    assert exc.value.response["Error"]["Code"] == "BucketNotEmpty"
+    node1.head_bucket(Bucket=bucket)
+
+
+@pytest.mark.cluster_full
+def test_recreated_bucket_seed():
+    """Give a bucket a configuration and an unfinished upload on every node."""
+    lb = _s3(LB)
+    _ensure_bucket(lb, RECREATED_BUCKET)
+    lb.put_bucket_lifecycle_configuration(
+        Bucket=RECREATED_BUCKET,
+        LifecycleConfiguration={
+            "Rules": [
+                {
+                    "ID": "expire",
+                    "Status": "Enabled",
+                    "Filter": {"Prefix": ""},
+                    "Expiration": {"Days": 1},
+                }
+            ]
+        },
+    )
+    lb.create_multipart_upload(Bucket=RECREATED_BUCKET, Key="unfinished")
+    node3 = _s3(NODES[3])
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        try:
+            if _lifecycle_rules(node3, RECREATED_BUCKET) and _mp_upload_id(
+                node3, RECREATED_BUCKET, "unfinished"
+            ):
+                return
+        except ClientError:
+            pass  # the bucket itself has not reached node 3 yet
+        time.sleep(1)
+    pytest.fail("the bucket's configuration did not reach node 3 within 60s")
+
+
+@pytest.mark.cluster_two_thirds
+def test_recreate_bucket_while_node_down():
+    """Delete and recreate the bucket while node 3 still holds the old one."""
+    lb = _s3(LB)
+    lb.delete_bucket(Bucket=RECREATED_BUCKET)
+    lb.create_bucket(Bucket=RECREATED_BUCKET)
+    lb.put_bucket_versioning(
+        Bucket=RECREATED_BUCKET, VersioningConfiguration={"Status": "Enabled"}
+    )
+    assert _lifecycle_rules(lb, RECREATED_BUCKET) == []
+
+
 @pytest.mark.cluster_two_thirds
 def test_failover_read_after_node_down():
     """An object seeded while all nodes were up is still readable after a failure."""
@@ -776,6 +885,33 @@ def test_credential_catchup_on_returned_node():
     pytest.fail(
         f"credential '{CATCHUP_CRED_DESC}' did not appear on node 3 within 90s: {last}"
     )
+
+
+@pytest.mark.cluster_catchup_verify
+def test_recreated_bucket_inherits_nothing_from_returned_node():
+    """Node 3 drops the old bucket's lifecycle rule and upload, learns the new
+    bucket's setting, and pushes nothing back to the other nodes (TD-059)."""
+    node3 = _s3(NODES[3])
+    deadline = time.time() + 90
+    while time.time() < deadline:
+        versioning = node3.get_bucket_versioning(Bucket=RECREATED_BUCKET).get("Status")
+        rules = _lifecycle_rules(node3, RECREATED_BUCKET)
+        upload = _mp_upload_id(node3, RECREATED_BUCKET, "unfinished")
+        if versioning == "Enabled" and not rules and upload is None:
+            break
+        time.sleep(1)
+    else:
+        pytest.fail(
+            f"node 3 did not converge: versioning={versioning}, rules={rules}, upload={upload}"
+        )
+    # Nodes 1 and 2 have pulled node 3's snapshot by now (it runs every few
+    # seconds); give them two more rounds before checking.
+    time.sleep(10)
+    for n in NODES:
+        client = _s3(NODES[n])
+        assert _lifecycle_rules(client, RECREATED_BUCKET) == [], f"node {n}"
+        assert _mp_upload_id(client, RECREATED_BUCKET, "unfinished") is None, f"node {n}"
+        assert client.get_bucket_versioning(Bucket=RECREATED_BUCKET)["Status"] == "Enabled"
 
 
 @pytest.mark.cluster_catchup_verify

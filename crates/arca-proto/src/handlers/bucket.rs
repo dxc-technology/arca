@@ -1834,9 +1834,7 @@ pub async fn delete_bucket(
         Err(e) => return internal_error_response(e, &resource),
     }
 
-    // Check bucket is empty.
-    // TECHDEBT(TD-059): in a cluster this is this node's view only; a peer
-    // may still hold an object this node missed.
+    // Check bucket is empty (in a cluster, on every eligible peer too).
     match state.metadata.bucket_is_empty(&bucket).await {
         Ok(true) => {}
         Ok(false) => {
@@ -1845,16 +1843,49 @@ pub async fn delete_bucket(
         Err(e) => return internal_error_response(e, &resource),
     }
 
+    if let Err(e) = abort_bucket_uploads(&state, &bucket).await {
+        return internal_error_response(e, &resource);
+    }
+
     match state.metadata.delete_bucket(&bucket).await {
-        Ok(true) => Response::builder()
-            .status(StatusCode::NO_CONTENT)
-            .body(axum::body::Body::empty())
-            .expect("build delete bucket response"),
+        Ok(true) => {
+            // A bucket recreated right away must not see the old settings.
+            state.invalidate_bucket_encryption_cache(&bucket);
+            state.invalidate_bucket_replication_cache(&bucket);
+            state.invalidate_bucket_compression_cache(&bucket);
+            Response::builder()
+                .status(StatusCode::NO_CONTENT)
+                .body(axum::body::Body::empty())
+                .expect("build delete bucket response")
+        }
         Ok(false) => {
             let err = S3Error::new(S3ErrorCode::NoSuchBucket, &resource);
             s3_error_response(err)
         }
         Err(e) => internal_error_response(e, &resource),
+    }
+}
+
+/// Aborts the unfinished multipart uploads of a bucket about to be deleted, as
+/// AbortMultipartUpload does: deleting only their rows would leave the part
+/// blobs on disk. Each upload is taken atomically, so a concurrent Complete
+/// either finds it gone or has already consumed it.
+async fn abort_bucket_uploads(state: &AppState, bucket: &str) -> Result<(), ArcaError> {
+    loop {
+        let uploads = state
+            .metadata
+            .list_multipart_uploads(bucket, None, None, None, 1000)
+            .await?;
+        if uploads.is_empty() {
+            return Ok(());
+        }
+        for upload in &uploads {
+            for part in state.metadata.delete_multipart_upload(&upload.upload_id).await? {
+                if let Err(e) = state.blob.delete(&part.blob_id).await {
+                    tracing::warn!(error = %e, blob_id = %part.blob_id, "Failed to delete part blob of a deleted bucket");
+                }
+            }
+        }
     }
 }
 

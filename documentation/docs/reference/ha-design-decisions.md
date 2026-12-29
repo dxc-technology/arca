@@ -1,6 +1,6 @@
 # HA Design Decisions
 
-These are the design decisions behind Arca's HA clustering, taken during the HA hardening that shipped in **v0.26.0** (Phase 29.1, the remediation of the Phase 29 review). Code comments cite them as "decision H*n*" (for example `decision H4` in `cluster_meta.rs`); each section below has a stable anchor (`#h1` to `#h13`) so those citations stay resolvable.
+These are the design decisions behind Arca's HA clustering, taken during the HA hardening that shipped in **v0.26.0** (Phase 29.1, the remediation of the Phase 29 review). Code comments cite them as "decision H*n*" (for example `decision H4` in `cluster_meta.rs`); each section below has a stable anchor (`#h1` to `#h14`) so those citations stay resolvable.
 
 Each decision states what the code does **today**, which is not always what was first planned: where a decision was refined later, the section says so.
 
@@ -23,6 +23,7 @@ Each decision states what the code does **today**, which is not always what was 
 | [H11](#h11) | One release for the whole hardening plan | v0.26.0 (release history) |
 | [H12](#h12) | Authenticate the peer, not just the request | v0.26.0 |
 | [H13](#h13) | PostgreSQL single node: a per-key write gate instead of the counter | Unreleased |
+| [H14](#h14) | DeleteBucket asks the peers, and marks the bucket's children dead beyond a recreate | Unreleased |
 
 ## H1: True write quorum {#h1}
 
@@ -222,6 +223,27 @@ Cluster mode is unchanged. When the store opens (server or offline tool, both mo
 **Alternatives rejected.** *SERIALIZABLE isolation*: retries on every conflict, and every caller would need a retry loop. *`SELECT ... FOR UPDATE` on the current row*: there is no row to lock when the key does not exist yet (`If-None-Match: *`), which is exactly the race to close. *Keeping the counter and shortening its hold*: the hold already starts at the first statement, by design (it is the gate).
 
 **Where in the code.** `crates/arca-storage/src/pg/write_gate.rs` (`begin_object_write`, `lock_keys`, `reconcile_object_seq`); `delete_objects_if` in `crates/arca-storage/src/pg/metadata.rs`; migration `0018_local_object_seq.sql`; `open_metadata_store` in `crates/arca-server/src/offline_store.rs`.
+
+**Since.** Unreleased.
+
+## H14: Deleting a bucket {#h14}
+
+**Decision.** Two rules on top of the bucket tombstone:
+
+1. **The emptiness check is cluster-wide.** Before deleting a bucket, the serving node asks every eligible peer whether it holds an object of it (`POST /cluster/v1/bucket-empty`). One that does makes DeleteBucket answer `409 BucketNotEmpty`; one that is eligible but does not answer makes it `503`, to be retried.
+2. **A `bucket_children` tombstone outlives a recreate.** Every bucket delete records it next to the `bucket` tombstone. Creating the bucket again clears the latter but not the former: every configuration key, tag set and multipart upload of that name older than it belonged to the deleted bucket, so the control-plane merge neither adopts it from a peer nor keeps it locally.
+
+An unversioned PutObject also keeps the tombstones of the key's versions, which a recreated bucket may have inherited from a versioned one.
+
+**Rationale.** [H1](#h1) allows a node to miss an object's fan-out, so its own view cannot prove a bucket empty. And the merge drops a bucket's children only while the bucket is dead: once the name is alive again, a node that was away during the delete pushed the old configuration into the new bucket, a lifecycle expiration rule included.
+
+**Failure paths.** A peer that is down is not asked, otherwise one dead node would block every bucket delete: an object only it holds becomes an orphan row there, and reappears if the bucket is recreated. A peer that has not yet applied an object's deletion still reports the bucket as not empty until anti-entropy converges. A setting changed right after a recreate on a node whose clock is behind the deleting node's is lost if its timestamp falls before the delete, like any last-writer-wins write.
+
+**Upgrade.** Additive ([H10](#h10)). A peer that predates the route answers `404` and is left out of the check, with a warning; one that predates the tombstone ignores it. The guarantee is complete once every node is upgraded.
+
+**Alternatives rejected.** *One tombstone per configuration key*: the deleting node cannot name the keys it never received. *Dropping children older than the bucket's `created_at`*: a setting changed right after the create, through a node with its clock slightly behind, would be lost. Measured from the delete, the margin also includes the time between the delete and the recreate.
+
+**Where in the code.** `bucket_is_empty` and `delete_bucket` in `crates/arca-server/src/cluster/cluster_meta.rs`; `plan_control_merge` in `crates/arca-core/src/cluster.rs`; `bucket_empty` in `crates/arca-proto/src/handlers/cluster.rs`.
 
 **Since.** Unreleased.
 

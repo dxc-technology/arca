@@ -263,6 +263,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/object/delete", post(cluster::receive_version_delete))
         .route("/v1/op", post(cluster::receive_op))
         .route("/v1/manifest", post(cluster::manifest))
+        .route("/v1/bucket-empty", post(cluster::bucket_empty))
         .route("/v1/control-snapshot", get(cluster::control_snapshot))
         // Admin proxy receive routes (decision H9): serve THIS
         // node's node-local admin pages (audit, metrics history, notification

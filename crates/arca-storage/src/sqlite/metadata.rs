@@ -175,10 +175,13 @@ fn install_object(
 
     let old = match versioning {
         VersioningState::Unversioned => {
-            // Same as before: find old, DELETE + INSERT.
+            // Find old, DELETE + INSERT. Tombstones of versions stay: the
+            // bucket may be the recreation of a versioned one, and they are
+            // what stops a returning node from re-inserting those versions.
             let old = fetch_latest_object(tx, &record.bucket, &record.key)?;
             tx.execute_cached(
-                "DELETE FROM objects WHERE bucket = ?1 AND key = ?2",
+                "DELETE FROM objects WHERE bucket = ?1 AND key = ?2
+                 AND NOT (is_tombstone = 1 AND version_id IS NOT NULL)",
                 params![record.bucket, record.key],
             )?;
             // Clean up tags from overwritten object
@@ -190,8 +193,8 @@ fn install_object(
             record.is_latest = true;
             record.is_delete_marker = false;
             insert_object_row(tx, &record, &metadata_json)?;
-            // The DELETE above removed every row of the key, so the new row
-            // is its only one and already latest: exactly what
+            // The DELETE above removed every row of the key that can be
+            // latest, so the new row already is: exactly what
             // recompute_is_latest would pick (it keeps the origin and the
             // cluster replicas agreeing, Phase 29 Risk #1), unless the row
             // is a tombstone, which never is latest.
@@ -334,21 +337,28 @@ impl MetadataStore for SqliteStore {
             .map_err(|e: TrError| ArcaError::Internal(format!("head_bucket: {e}")))
     }
 
-    // TECHDEBT(TD-059): config and multipart rows survive the bucket, so a
-    // bucket recreated with the same name inherits them.
+    // Everything that belongs to the bucket goes with it, so a bucket recreated
+    // with the same name starts clean. Object tombstones stay (see
+    // `bucket_is_empty`).
     async fn delete_bucket(&self, name: &str) -> Result<bool, ArcaError> {
         let name = name.to_string();
-        self.conn
-            .call(move |conn| {
-                // Clean up tags associated with this bucket
-                conn.execute_cached("DELETE FROM bucket_tags WHERE bucket = ?1", params![name])?;
-                conn.execute_cached("DELETE FROM object_tags WHERE bucket = ?1", params![name])?;
-                let affected =
-                    conn.execute_cached("DELETE FROM buckets WHERE name = ?1", params![name])?;
-                Ok(affected > 0)
-            })
-            .await
-            .map_err(|e: TrError| ArcaError::Internal(format!("delete_bucket: {e}")))
+        self.write(move |tx| {
+            for sql in [
+                "DELETE FROM bucket_tags WHERE bucket = ?1",
+                "DELETE FROM object_tags WHERE bucket = ?1",
+                "DELETE FROM bucket_config WHERE bucket = ?1",
+                "DELETE FROM parts WHERE upload_id IN
+                     (SELECT upload_id FROM multipart_uploads WHERE bucket = ?1)",
+                "DELETE FROM multipart_uploads WHERE bucket = ?1",
+            ] {
+                tx.execute_cached(sql, params![name])?;
+            }
+            let affected =
+                tx.execute_cached("DELETE FROM buckets WHERE name = ?1", params![name])?;
+            Ok(affected > 0)
+        })
+        .await
+        .map_err(|e: WriteError<rusqlite::Error>| ArcaError::Internal(format!("delete_bucket: {e}")))
     }
 
     async fn bucket_is_empty(&self, name: &str) -> Result<bool, ArcaError> {
@@ -4414,6 +4424,60 @@ mod tests {
 
         assert!(store.get_object("b", "k").await.unwrap().is_none(), "the object resurrected");
         assert!(store.bucket_is_empty("b").await.unwrap());
+    }
+
+    /// A bucket recreated with the same name starts clean: no configuration
+    /// (a lifecycle rule would expire the new objects), no uploads, no parts.
+    #[tokio::test]
+    async fn recreated_bucket_inherits_nothing() {
+        let store = test_store().await;
+        for bucket in ["b", "other"] {
+            store.create_bucket(bucket).await.unwrap();
+            enable_versioning(&store, bucket).await;
+            store.set_bucket_config(bucket, "lifecycle", "rule").await.unwrap();
+            let upload_id = format!("up-{bucket}");
+            store.create_multipart_upload(&make_upload(&upload_id, bucket, "k")).await.unwrap();
+            store.put_part(&make_part(&upload_id, 1)).await.unwrap();
+        }
+
+        assert!(store.delete_bucket("b").await.unwrap());
+        store.create_bucket("b").await.unwrap();
+
+        assert_eq!(store.get_bucket_config("b", "lifecycle").await.unwrap(), None);
+        assert_eq!(store.get_bucket_config("b", "versioning").await.unwrap(), None);
+        assert!(store.get_multipart_upload("up-b").await.unwrap().is_none());
+        assert!(store.list_parts("up-b").await.unwrap().is_empty());
+        // The neighbour is untouched.
+        assert!(store.get_bucket_config("other", "lifecycle").await.unwrap().is_some());
+        assert!(store.get_multipart_upload("up-other").await.unwrap().is_some());
+        assert_eq!(store.list_parts("up-other").await.unwrap().len(), 1);
+    }
+
+    /// An unversioned PUT in a recreated bucket keeps the tombstones of the
+    /// previous generation's versions, so a node that missed their deletion
+    /// cannot re-insert one.
+    #[tokio::test]
+    async fn unversioned_put_keeps_version_tombstones() {
+        let store = test_store().await;
+        store.set_cluster_mode(true);
+        store.create_bucket("b").await.unwrap();
+        enable_versioning(&store, "b").await;
+        let mut stale = make_record("b", "k");
+        stale.last_modified = chrono::Utc::now() - chrono::Duration::seconds(60);
+        let (_, version_id) = store.put_object(&stale).await.unwrap();
+        stale.version_id = version_id.clone();
+        store.delete_object_version("b", "k", &version_id.unwrap()).await.unwrap();
+        assert!(store.delete_bucket("b").await.unwrap());
+        store.create_bucket("b").await.unwrap();
+        let mut fresh = make_record("b", "k");
+        fresh.blob_id = BlobId("fresh".into());
+        store.put_object(&fresh).await.unwrap();
+
+        store.apply_remote_object(&stale).await.unwrap();
+
+        let versions = store.list_object_versions("b", None, None, None, 10).await.unwrap();
+        assert_eq!(blob_ids(&versions), ["fresh"], "the old version resurrected");
+        assert_eq!(store.get_object("b", "k").await.unwrap().unwrap().blob_id.0, "fresh");
     }
 
     #[tokio::test]

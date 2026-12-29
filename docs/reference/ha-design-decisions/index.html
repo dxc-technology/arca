@@ -1087,6 +1087,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#h14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        H14: Deleting a bucket
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-named-mechanisms" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1647,6 +1658,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#h14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        H14: Deleting a bucket
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-named-mechanisms" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1678,7 +1700,7 @@
 
 
 <h1 id="ha-design-decisions">HA Design Decisions<a class="headerlink" href="#ha-design-decisions" title="Permanent link">&para;</a></h1>
-<p>These are the design decisions behind Arca's HA clustering, taken during the HA hardening that shipped in <strong>v0.26.0</strong> (Phase 29.1, the remediation of the Phase 29 review). Code comments cite them as "decision H<em>n</em>" (for example <code>decision H4</code> in <code>cluster_meta.rs</code>); each section below has a stable anchor (<code>#h1</code> to <code>#h13</code>) so those citations stay resolvable.</p>
+<p>These are the design decisions behind Arca's HA clustering, taken during the HA hardening that shipped in <strong>v0.26.0</strong> (Phase 29.1, the remediation of the Phase 29 review). Code comments cite them as "decision H<em>n</em>" (for example <code>decision H4</code> in <code>cluster_meta.rs</code>); each section below has a stable anchor (<code>#h1</code> to <code>#h14</code>) so those citations stay resolvable.</p>
 <p>Each decision states what the code does <strong>today</strong>, which is not always what was first planned: where a decision was refined later, the section says so.</p>
 <ul>
 <li>For how to run a cluster, see the operator guide: <a href="../../guide/ha/">High Availability</a>.</li>
@@ -1757,6 +1779,11 @@
 <tr>
 <td><a href="#h13">H13</a></td>
 <td>PostgreSQL single node: a per-key write gate instead of the counter</td>
+<td>Unreleased</td>
+</tr>
+<tr>
+<td><a href="#h14">H14</a></td>
+<td>DeleteBucket asks the peers, and marks the bucket's children dead beyond a recreate</td>
 <td>Unreleased</td>
 </tr>
 </tbody>
@@ -1882,6 +1909,19 @@
 <p><strong>Failure paths.</strong> A hash collision only makes two unrelated keys wait for each other. A crash releases the transaction's advisory locks. A deadlock PostgreSQL still detects fails the transaction like any database error (every entry of a batch reports <code>InternalError</code>). A configuration switched to cluster by hand, without <code>migrate-topology</code>, starts with the counter already above every single-node <code>seq</code>.</p>
 <p><strong>Alternatives rejected.</strong> <em>SERIALIZABLE isolation</em>: retries on every conflict, and every caller would need a retry loop. <em><code>SELECT ... FOR UPDATE</code> on the current row</em>: there is no row to lock when the key does not exist yet (<code>If-None-Match: *</code>), which is exactly the race to close. <em>Keeping the counter and shortening its hold</em>: the hold already starts at the first statement, by design (it is the gate).</p>
 <p><strong>Where in the code.</strong> <code>crates/arca-storage/src/pg/write_gate.rs</code> (<code>begin_object_write</code>, <code>lock_keys</code>, <code>reconcile_object_seq</code>); <code>delete_objects_if</code> in <code>crates/arca-storage/src/pg/metadata.rs</code>; migration <code>0018_local_object_seq.sql</code>; <code>open_metadata_store</code> in <code>crates/arca-server/src/offline_store.rs</code>.</p>
+<p><strong>Since.</strong> Unreleased.</p>
+<h2 id="h14">H14: Deleting a bucket<a class="headerlink" href="#h14" title="Permanent link">&para;</a></h2>
+<p><strong>Decision.</strong> Two rules on top of the bucket tombstone:</p>
+<ol>
+<li><strong>The emptiness check is cluster-wide.</strong> Before deleting a bucket, the serving node asks every eligible peer whether it holds an object of it (<code>POST /cluster/v1/bucket-empty</code>). One that does makes DeleteBucket answer <code>409 BucketNotEmpty</code>; one that is eligible but does not answer makes it <code>503</code>, to be retried.</li>
+<li><strong>A <code>bucket_children</code> tombstone outlives a recreate.</strong> Every bucket delete records it next to the <code>bucket</code> tombstone. Creating the bucket again clears the latter but not the former: every configuration key, tag set and multipart upload of that name older than it belonged to the deleted bucket, so the control-plane merge neither adopts it from a peer nor keeps it locally.</li>
+</ol>
+<p>An unversioned PutObject also keeps the tombstones of the key's versions, which a recreated bucket may have inherited from a versioned one.</p>
+<p><strong>Rationale.</strong> <a href="#h1">H1</a> allows a node to miss an object's fan-out, so its own view cannot prove a bucket empty. And the merge drops a bucket's children only while the bucket is dead: once the name is alive again, a node that was away during the delete pushed the old configuration into the new bucket, a lifecycle expiration rule included.</p>
+<p><strong>Failure paths.</strong> A peer that is down is not asked, otherwise one dead node would block every bucket delete: an object only it holds becomes an orphan row there, and reappears if the bucket is recreated. A peer that has not yet applied an object's deletion still reports the bucket as not empty until anti-entropy converges. A setting changed right after a recreate on a node whose clock is behind the deleting node's is lost if its timestamp falls before the delete, like any last-writer-wins write.</p>
+<p><strong>Upgrade.</strong> Additive (<a href="#h10">H10</a>). A peer that predates the route answers <code>404</code> and is left out of the check, with a warning; one that predates the tombstone ignores it. The guarantee is complete once every node is upgraded.</p>
+<p><strong>Alternatives rejected.</strong> <em>One tombstone per configuration key</em>: the deleting node cannot name the keys it never received. <em>Dropping children older than the bucket's <code>created_at</code></em>: a setting changed right after the create, through a node with its clock slightly behind, would be lost. Measured from the delete, the margin also includes the time between the delete and the recreate.</p>
+<p><strong>Where in the code.</strong> <code>bucket_is_empty</code> and <code>delete_bucket</code> in <code>crates/arca-server/src/cluster/cluster_meta.rs</code>; <code>plan_control_merge</code> in <code>crates/arca-core/src/cluster.rs</code>; <code>bucket_empty</code> in <code>crates/arca-proto/src/handlers/cluster.rs</code>.</p>
 <p><strong>Since.</strong> Unreleased.</p>
 <h2 id="other-named-mechanisms">Other named mechanisms<a class="headerlink" href="#other-named-mechanisms" title="Permanent link">&para;</a></h2>
 <p>The review and the hardening plan labelled findings with section numbers and short IDs. Code comments and the changelog still use some of them; this glossary gives each a plain name. All shipped in v0.26.0.</p>

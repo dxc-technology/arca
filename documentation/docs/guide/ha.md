@@ -51,6 +51,8 @@ Real-time fan-out is synchronous (awaited before the client gets its response) a
 4. **Read-repair** — a `GET` for an object whose bytes are missing locally fetches them from a peer on the spot.
 5. **Blob repair + GC** — on a slower cadence each node proactively fetches blob bytes it has the row for but not the file (durability), and reclaims orphan blobs left after deletes (composite-multipart-aware, so live parts are never deleted). The repair sweep is **budget-bounded** (`[cluster] blob_repair_budget`, default 100 fetches per anti-entropy tick, resuming where it left off), so one huge backlog cannot monopolize the worker — between budget slices, lazy read-repair still covers anything a client actually asks for.
 
+Deleting a bucket asks every reachable node first: `409 BucketNotEmpty` means that some node still holds an object of it, even if the node you are talking to does not list it (it will after the next anti-entropy pass). See [decision H14](../reference/ha-design-decisions.md#h14).
+
 !!! warning "Object tags do not self-heal"
     Object tags (`PutObjectTagging` / `DeleteObjectTagging`) replicate **only** through the real-time fan-out. They do not advance the anti-entropy cursor and are not part of the control-plane snapshot, so a node that was down or unreachable during a tag change keeps the old tags until the object itself is written again. Bucket tag sets are not affected (they reconcile with the control plane). Tracked as TD-033 in [Technical Debt](../tech-debt.md).
 

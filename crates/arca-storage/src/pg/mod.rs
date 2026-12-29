@@ -138,6 +138,11 @@ const MIGRATIONS: &[Migration] = &[
         description: "Granular S3 actions: migrate grants, widen S3ReadOnlyAccess",
         sql: include_str!("migrations/0019_granular_s3_actions.sql"),
     },
+    Migration {
+        version: 20,
+        description: "Remove the configuration and uploads of deleted buckets",
+        sql: include_str!("migrations/0020_orphaned_bucket_children.sql"),
+    },
 ];
 
 impl PgStore {

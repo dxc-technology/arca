@@ -59,7 +59,7 @@ use arca_core::cluster::{pair_key, quorum_satisfied, ClusterState, ControlOp};
 use arca_core::error::ArcaError;
 use arca_core::store::{
     CompletedUpload, ControlTombstoneStore, DeletePrecondition, MetadataStore, NoncurrentExpiry, VersionPosition,
-    WritePrecondition, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CONFIG, TOMBSTONE_BUCKET_TAGS, TOMBSTONE_MULTIPART,
+    WritePrecondition, TOMBSTONE_BUCKET, TOMBSTONE_BUCKET_CHILDREN, TOMBSTONE_BUCKET_CONFIG, TOMBSTONE_BUCKET_TAGS, TOMBSTONE_MULTIPART,
 };
 use arca_core::types::{
     BlobId, BucketInfo, MultipartUploadRecord, ObjectRecord, PartRecord, StorageStats,
@@ -70,7 +70,7 @@ use super::cluster_control::{clear_tombstone, record_tombstone};
 use chrono::{DateTime, Utc};
 use futures_util::future::join_all;
 
-use crate::cluster::client::ClusterClient;
+use crate::cluster::client::{ClusterClient, ClusterError};
 
 /// Maps the cluster admission gate to the client-facing `503` (shared by the
 /// metadata and control-plane decorators). `WriteGate::NoQuorum` is the
@@ -322,6 +322,9 @@ impl MetadataStore for ClusterMetadataStore {
             {
                 tracing::warn!(error = %e, bucket = %name, "failed to record bucket tombstone (delete may be resurrected by reconcile)");
             }
+            // Outlives a recreate: a peer that missed the delete must not push
+            // the deleted bucket's configuration into the new one.
+            record_tombstone(&self.tombstones, TOMBSTONE_BUCKET_CHILDREN, name).await;
             self.fan_out_op(&ControlOp::BucketDelete {
                 name: name.to_string(),
             })
@@ -331,7 +334,42 @@ impl MetadataStore for ClusterMetadataStore {
     }
 
     async fn bucket_is_empty(&self, name: &str) -> Result<bool, ArcaError> {
-        self.inner.bucket_is_empty(name).await
+        if !self.inner.bucket_is_empty(name).await? {
+            return Ok(false);
+        }
+        // A peer may hold an object whose fan-out this node missed (decision
+        // H14). A peer that is down is not asked: it would block every delete.
+        let answers = join_all(self.cluster.peers().into_iter().filter(|p| p.eligible()).map(
+            |peer| async move {
+                (self.client.bucket_is_empty(&peer.endpoint, name).await, peer.endpoint)
+            },
+        ))
+        .await;
+        let mut unanswered = None;
+        for (answer, endpoint) in answers {
+            match answer {
+                Ok(true) => {}
+                Ok(false) => return Ok(false),
+                Err(ClusterError::Http { status: 404, .. }) => {
+                    tracing::warn!(peer = %endpoint, bucket = %name, "peer cannot report whether it holds objects of the bucket (older version); not taken into account");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, peer = %endpoint, bucket = %name, "could not ask the peer whether the bucket is empty");
+                    unanswered = Some(endpoint);
+                }
+            }
+        }
+        match unanswered {
+            None => Ok(true),
+            Some(endpoint) => Err(ArcaError::S3(
+                S3Error::with_message(
+                    S3ErrorCode::ServiceUnavailable,
+                    format!("could not check that the bucket is empty on cluster node {endpoint}; retry"),
+                    format!("/{name}"),
+                )
+                .with_failure_class(FailureClass::Notable),
+            )),
+        }
     }
 
     async fn get_stats(&self) -> Result<StorageStats, ArcaError> {
@@ -1081,6 +1119,14 @@ mod tests {
     /// given JSON body — enough for the reqwest-based fan-out to parse an ack.
     /// The listener dies with the returned handle.
     async fn spawn_fake_peer(body: &'static str) -> (String, tokio::task::JoinHandle<()>) {
+        spawn_fake_peer_answering("200 OK", body).await
+    }
+
+    /// [`spawn_fake_peer`] with another status line.
+    async fn spawn_fake_peer_answering(
+        status: &'static str,
+        body: &'static str,
+    ) -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1119,7 +1165,7 @@ mod tests {
                         }
                     }
                     let resp = format!(
-                        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                        "HTTP/1.1 {status}\r\ncontent-type: application/json\r\n\
                          content-length: {}\r\nconnection: close\r\n\r\n{}",
                         body.len(),
                         body
@@ -1365,6 +1411,55 @@ mod tests {
         assert_eq!(store.get_object_tags("b", "k", "").await.unwrap().len(), 1);
         assert!(store.delete_object_tags("b", "k", "").await.unwrap());
         assert!(store.get_object_tags("b", "k", "").await.unwrap().is_empty());
+    }
+
+    /// `bucket_is_empty` on a node whose own copy of the bucket is empty, with
+    /// one eligible peer at `endpoint`.
+    async fn locally_empty_bucket_is_empty(endpoint: &str) -> Result<bool, ArcaError> {
+        let (inner, _dir) = temp_store().await;
+        inner.create_bucket("b").await.unwrap();
+        let cluster = Arc::new(ClusterState::new("self-node", None, None));
+        cluster.set_peers(vec![peer_at(endpoint)]);
+        ClusterMetadataStore::new(inner, client(), cluster, tombstones().await)
+            .bucket_is_empty("b")
+            .await
+    }
+
+    /// A bucket is empty only if every eligible peer agrees (decision H14).
+    #[tokio::test]
+    async fn bucket_is_empty_asks_the_peers() {
+        let (holds_objects, _h1) = spawn_fake_peer(r#"{"empty":false}"#).await;
+        assert!(!locally_empty_bucket_is_empty(&holds_objects).await.unwrap());
+        let (empty, _h2) = spawn_fake_peer(r#"{"empty":true}"#).await;
+        assert!(locally_empty_bucket_is_empty(&empty).await.unwrap());
+        // A peer that predates the route cannot say: the local view decides.
+        let (older, _h3) = spawn_fake_peer_answering("404 Not Found", "").await;
+        assert!(locally_empty_bucket_is_empty(&older).await.unwrap());
+        // An eligible peer that does not answer: refuse, the client retries.
+        match locally_empty_bucket_is_empty("http://127.0.0.1:1").await.unwrap_err() {
+            ArcaError::S3(e) => assert_eq!(e.code, S3ErrorCode::ServiceUnavailable),
+            other => panic!("expected ServiceUnavailable, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn delete_bucket_marks_its_children_dead_beyond_a_recreate() {
+        let (inner, _dir) = temp_store().await;
+        let cluster = Arc::new(ClusterState::new("self-node", None, None));
+        let tombstones = tombstones().await;
+        let store = ClusterMetadataStore::new(inner, client(), cluster, tombstones.clone());
+        store.create_bucket("b").await.unwrap();
+        assert!(store.delete_bucket("b").await.unwrap());
+        store.create_bucket("b").await.unwrap();
+
+        let types: Vec<String> = tombstones
+            .list_control_tombstones()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|t| t.entity_type)
+            .collect();
+        assert_eq!(types, [TOMBSTONE_BUCKET_CHILDREN]);
     }
 
     #[tokio::test]

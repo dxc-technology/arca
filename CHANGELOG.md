@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bucket recreated with the same name inherited the deleted one's settings (TD-059).** DeleteBucket removed the bucket and its tags but kept its configuration (versioning, Object Lock, lifecycle, encryption, compression, replication, notifications) and unfinished multipart uploads, so a leftover lifecycle rule could expire the objects of a new bucket. They now go with the bucket, and so do the part files of its unfinished uploads. The upgrade removes what earlier versions left behind for buckets that no longer exist; the part files those uploads kept on disk are reclaimed by blob GC or `arca gc`. A bucket recreated **before** the upgrade keeps the settings it inherited: check its configuration.
+- **In a cluster, a node that was down while a bucket was deleted and recreated no longer brings the old settings back**, nor old versions of its objects.
+- **In a cluster, DeleteBucket checks the other nodes.** The node serving it looked only at its own copy and could delete a bucket another node still held objects in. It now answers `409 BucketNotEmpty` when any reachable node holds one, and `503` when a node that should answer does not.
+
 ### Documentation
 
 - **PostgreSQL metadata backend guide.** A new page covers when to choose PostgreSQL over SQLite, the database and role it needs (one database per node), `[storage.postgres]`, local testing with `bin/arca start --postgres`, moving between backends and backups. It also documents that the connection to PostgreSQL is never encrypted, so a server that enforces TLS cannot be used.

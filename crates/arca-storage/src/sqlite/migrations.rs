@@ -610,6 +610,20 @@ const MIGRATIONS: &[Migration] = &[
             WHERE grant_id = 'grant-s3-read-only';
         ",
     },
+    Migration {
+        version: 30,
+        description: "Remove the configuration and uploads of deleted buckets",
+        // DeleteBucket used to keep them, so a bucket recreated with the same
+        // name inherited them, lifecycle expiration rules included. The part
+        // blobs of these uploads become unreferenced: blob GC (or `arca gc`)
+        // reclaims them.
+        sql: "
+            DELETE FROM parts WHERE upload_id IN
+                (SELECT upload_id FROM multipart_uploads WHERE bucket NOT IN (SELECT name FROM buckets));
+            DELETE FROM multipart_uploads WHERE bucket NOT IN (SELECT name FROM buckets);
+            DELETE FROM bucket_config WHERE bucket NOT IN (SELECT name FROM buckets);
+        ",
+    },
 ];
 
 /// Ensures the `_migrations` tracking table exists.
@@ -717,7 +731,7 @@ mod tests {
         run_migrations(&conn).unwrap();
 
         let version = current_version(&conn).unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, 30);
 
         // Verify credentials table exists
         let count: u32 = conn
@@ -767,13 +781,40 @@ mod tests {
         run_migrations(&conn).unwrap();
 
         let version = current_version(&conn).unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, 30);
 
         let count: u32 = conn
             .query_row("SELECT COUNT(*) FROM _migrations", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(count, 29);
+        assert_eq!(count, 30);
     }
+
+    /// v30 removes what buckets deleted by earlier versions left behind.
+    #[test]
+    fn orphaned_bucket_children_are_removed() {
+        let conn = open_memory_db();
+        run_migrations(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO buckets (name, created_at) VALUES ('live', 'now');
+             INSERT INTO bucket_config (bucket, config_key, config_value, updated_at)
+                VALUES ('live', 'lifecycle', 'x', 'now'), ('gone', 'lifecycle', 'x', 'now');
+             INSERT INTO multipart_uploads (upload_id, bucket, key, initiated_at)
+                VALUES ('u-live', 'live', 'k', 'now'), ('u-gone', 'gone', 'k', 'now');
+             INSERT INTO parts (upload_id, part_number, blob_id, size, etag)
+                VALUES ('u-live', 1, 'p1', 1, 'e'), ('u-gone', 1, 'p2', 1, 'e');",
+        )
+        .unwrap();
+        let v30 = MIGRATIONS.iter().find(|m| m.version == 30).unwrap();
+        conn.execute_batch(v30.sql).unwrap();
+
+        let rows = |sql: &str| -> Vec<String> {
+            conn.prepare(sql).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        assert_eq!(rows("SELECT bucket FROM bucket_config"), ["live"]);
+        assert_eq!(rows("SELECT upload_id FROM multipart_uploads"), ["u-live"]);
+        assert_eq!(rows("SELECT upload_id FROM parts"), ["u-live"]);
+    }
+
     fn grant_actions(conn: &Connection, grant_id: &str) -> Vec<String> {
         let doc: String = conn
             .query_row("SELECT document FROM grants WHERE grant_id = ?1", [grant_id], |r| r.get(0))
