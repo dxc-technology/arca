@@ -156,6 +156,12 @@ pub async fn maintenance_tick(
         // nothing to do (active_job never returns terminal jobs anyway).
         _ => {}
     }
+
+    // Serve S3 again as soon as the job is over, not at the next tick: a
+    // client that sees it completed must not get a 503.
+    if let Ok(active) = store.active_job().await {
+        set_drain(drain_tx, active.is_some_and(|j| j.mode == "maintenance"));
+    }
 }
 
 /// Dispatches a job to its processor. New job types plug in here (M3 added
@@ -639,10 +645,9 @@ mod tests {
         assert_eq!(j.status, "completed");
         assert_eq!(j.done, 3);
 
-        // A maintenance-mode job drained while active; now that it is terminal a
-        // follow-up tick releases the drain.
-        maintenance_tick(&store, None, None, &tx).await;
-        assert!(!*rx.borrow(), "drain released after the job finished");
+        // The tick that finishes the job also releases its drain.
+        assert!(rx.has_changed().unwrap(), "drained while the job was active");
+        assert!(!*rx.borrow(), "drain released with the job");
     }
 
     #[tokio::test]
