@@ -215,6 +215,7 @@ script_setup() {
     mkdir -p config docker mockbin
     cp -R "$REPO/config/fragments" config/
     cp "$REPO"/docker/docker-compose*.yml docker/
+    cp -R "$REPO/docker/cluster" docker/
     echo "developer config" > config/.generated.toml
     printf 'FEATURES="tls encryption"\nBUILD_TARGET="development"\nARCA_CERTS_DIR="../certs/local"\n' > .arca-env
     cp .arca-env .arca-env.orig
@@ -284,6 +285,15 @@ test_virtual_host_mode_is_isolated()         { isolated_mode_test virtual-host v
 test_recrypt_mode_is_isolated()              { isolated_mode_test recrypt recrypt; }
 test_kms_mode_is_isolated()                  { isolated_mode_test kms kms; }
 test_postgres_mode_is_isolated()             { isolated_mode_test postgres postgres; }
+test_otlp_mode_is_isolated() {
+    script_setup
+    # Stops at the log checks: the mocked servers log no outage.
+    bin/test otlp > run.log 2>&1 || true
+    assert_isolated arca-test-otlp &&
+    assert_contains "$(cat run.log)" "arca logged 0 export failures" &&
+    assert_contains "$(compose_calls | grep ' down ')" "-v" &&
+    assert_eq "1" "$(compose_calls | grep -c ' down ')"
+}
 test_postgres_mode_runs_conditional_write_suite() {
     script_setup
     run_mode postgres &&

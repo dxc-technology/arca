@@ -1436,6 +1436,8 @@ GET /admin/audit
 }
 ```
 
+Each entry carries the `request_id` the client received in `x-amz-request-id` (empty in entries written by v0.38.0 and earlier). The entry of a request traced with [OpenTelemetry](../operations/monitoring.md#opentelemetry-otlp) also has a `trace_id`, and when `monitoring.otlp.trace_url_template` is set the response includes it as `trace_url_template`.
+
 **Response** `400`: audit logging is not enabled.
 
 Related endpoints (this node only, no `?node=`): `GET /admin/audit/stats` returns `{"total_entries": N}`; `DELETE /admin/audit` with body `{"confirm": "CLEAR AUDIT LOG"}` clears the log and returns `{"deleted": N}`.

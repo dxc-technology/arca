@@ -1,0 +1,24 @@
+# `bin/test otlp`: OTLP over HTTPS.
+[server]
+bind = "0.0.0.0"
+port = 9000
+
+[server.limits]
+drain_timeout_seconds = 0
+
+[storage]
+data_dir = "/data"
+
+[monitoring.metrics]
+interval_seconds = 1
+
+[monitoring.otlp]
+endpoint = "https://otel-collector:5318"
+protocol = "http"
+traces = true
+metrics = true
+logs = true
+metrics_interval_seconds = 1
+service_name = "arca-http-tls"
+headers = { x-otlp-test = "secret-of-arca-http-tls" }
+ca_file = "/certs/arca-ca.crt"

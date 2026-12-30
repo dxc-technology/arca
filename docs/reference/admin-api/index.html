@@ -4499,6 +4499,7 @@ To create a credential for a different user, use
 <a id="__codelineno-81-5" name="__codelineno-81-5" href="#__codelineno-81-5"></a><span class="w">    </span><span class="nt">&quot;limit&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span>
 <a id="__codelineno-81-6" name="__codelineno-81-6" href="#__codelineno-81-6"></a><span class="p">}</span>
 </code></pre></div>
+<p>Each entry carries the <code>request_id</code> the client received in <code>x-amz-request-id</code> (empty in entries written by v0.38.0 and earlier). The entry of a request traced with <a href="../../operations/monitoring/#opentelemetry-otlp">OpenTelemetry</a> also has a <code>trace_id</code>, and when <code>monitoring.otlp.trace_url_template</code> is set the response includes it as <code>trace_url_template</code>.</p>
 <p><strong>Response</strong> <code>400</code>: audit logging is not enabled.</p>
 <p>Related endpoints (this node only, no <code>?node=</code>): <code>GET /admin/audit/stats</code> returns <code>{"total_entries": N}</code>; <code>DELETE /admin/audit</code> with body <code>{"confirm": "CLEAR AUDIT LOG"}</code> clears the log and returns <code>{"deleted": N}</code>.</p>
 <hr />

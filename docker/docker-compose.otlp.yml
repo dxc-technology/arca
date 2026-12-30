@@ -1,0 +1,22 @@
+# OpenTelemetry overlay (`bin/arca start --otlp`, `bin/test otlp`): a Collector
+# receiving Arca's traces, metrics and logs, and Jaeger to look at the traces.
+# Config is handled separately by docker-compose.config.yml.
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ../docker/otlp/collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+
+  # The UI has no authentication: loopback only.
+  jaeger:
+    image: jaegertracing/jaeger
+    ports:
+      - "${JAEGER_HOST_PORT:-127.0.0.1:16686}:16686"
+
+  arca:
+    depends_on:
+      - otel-collector

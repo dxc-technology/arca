@@ -65,7 +65,7 @@ continuing from the MVP phases (0–11).
     <div style="background:#4caf50;color:#fff;padding:3px 7px;font-weight:700;font-size:.7em;border-left:1px solid rgba(128,128,128,.3)">29</div>
     <div style="background:#4caf50;color:#fff;padding:3px 7px;font-weight:700;font-size:.7em;border-left:1px solid rgba(128,128,128,.3)">29.1</div>
     <div style="background:#4caf50;color:#fff;padding:3px 7px;font-weight:700;font-size:.7em;border-left:1px solid rgba(128,128,128,.3)">30</div>
-    <div style="background:transparent;color:inherit;padding:3px 7px;font-weight:700;font-size:.7em;border-left:1px solid rgba(128,128,128,.3);opacity:.5">31</div>
+    <div style="background:#4caf50;color:#fff;padding:3px 7px;font-weight:700;font-size:.7em;border-left:1px solid rgba(128,128,128,.3)">31</div>
   </div>
 </div>
 <!-- /post-mvp-progress-bar -->
@@ -104,7 +104,7 @@ continuing from the MVP phases (0–11).
 | 29 | [Multi-Node High Availability](#phase-29-multi-node-high-availability-p3) | P3 | All prior | `v0.25.0` | <span style="color:#4caf50">&#x2714;</span> |
 | 29.1 | [HA Hardening](#phase-291-ha-hardening-p1) | P1 | 29 | `v0.26.0` | <span style="color:#4caf50">&#x2714;</span> |
 | 30 | [Migration and Maintenance](#phase-30-migration-and-maintenance-p3) | P3 | 13, 24, 29 | `v0.28.0` | <span style="color:#4caf50">&#x2714;</span> |
-| 31 | [OpenTelemetry Integration](#phase-31-opentelemetry-integration-p3) | P3 | 18 | | |
+| 31 | [OpenTelemetry Integration](#phase-31-opentelemetry-integration-p3) | P3 | 18 | Unreleased | <span style="color:#4caf50">&#x2714;</span> |
 
 ---
 
@@ -520,14 +520,14 @@ See the [Migration & Maintenance guide](guide/maintenance.md).
 ### Phase 31 — OpenTelemetry Integration [P3]
 
 Export traces, metrics, and logs via the OpenTelemetry Protocol (OTLP) for integration
-with observability platforms (Grafana, Datadog, Jaeger, etc.).
+with observability platforms (Grafana, Datadog, Jaeger, etc.). See [OpenTelemetry](operations/monitoring.md#opentelemetry-otlp).
 
-- [ ] Distributed tracing: instrument request handling with `tracing` + `opentelemetry-otlp`. Each S3/admin request produces a trace span with operation, bucket, key, status, latency. Spans propagate `traceparent` (W3C Trace Context) for end-to-end visibility
-- [ ] OTLP metrics export: export the existing Prometheus counters, histograms, and gauges via OTLP gRPC/HTTP alongside the `/admin/metrics` scrape endpoint
-- [ ] OTLP log export: forward structured log entries (and optionally audit records) via OTLP for centralized log aggregation
-- [ ] Config: `[monitoring.otlp]` section with `endpoint`, `protocol` (`grpc` | `http`), per-signal enable flags (`traces`, `metrics`, `logs`), `service_name`, optional headers/auth
-- [ ] Docker Compose overlay with OpenTelemetry Collector + Jaeger for local development and testing
-- [ ] (Console) Trace ID in audit log entries, linkable to external trace viewer
+- [x] Distributed tracing: each S3/admin request produces a trace with operation, bucket and status (the key only on request), the metadata and blob store calls, and the calls to the other cluster nodes. An incoming `traceparent` (W3C Trace Context) is continued; the server decides what is recorded (`trace_sample_ratio`)
+- [x] OTLP metrics export: the counters, histograms and gauges of `/admin/metrics`, under the same names, over gRPC or HTTP
+- [x] OTLP log export: the server log at the current log level, with the trace id of the request. Audit records are not exported
+- [x] Config: `[monitoring.otlp]` with `endpoint`, `protocol` (`grpc` | `http`), one flag per signal, `service_name`, authentication headers, private CA. Nothing is added to the request path when it is not configured
+- [x] Docker Compose overlay with OpenTelemetry Collector + Jaeger (`bin/arca start --otlp`) and `bin/test otlp`
+- [x] (Console) Trace ID in audit log entries, linkable to external trace viewer
 
 **Depends on**: Phase 18 (monitoring and audit infrastructure)
 

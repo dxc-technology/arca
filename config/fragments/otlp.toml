@@ -1,0 +1,11 @@
+# OpenTelemetry export, every signal on. The receiving end is the Collector of
+# docker/docker-compose.otlp.yml, which forwards the traces to Jaeger.
+[monitoring.otlp]
+endpoint = "http://otel-collector:4317"
+traces = true
+metrics = true
+logs = true
+# Shorter than the default (60), to see the numbers move during development.
+metrics_interval_seconds = 5
+# Jaeger's UI, as the browser reaches it: the console links to it.
+trace_url_template = "http://localhost:16686/trace/{trace_id}"

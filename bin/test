@@ -19,6 +19,7 @@ set -euo pipefail
 #   bin/test virtual-host Run the virtual-hosted-style addressing tests (server.domain)
 #   bin/test recrypt      Run HOT re-encryption (maintenance jobs) tests
 #   bin/test kms          Run KMS integration tests
+#   bin/test otlp         Run the OpenTelemetry export tests (Collector, Jaeger, 3-node cluster)
 #   bin/test postgres     Run PostgreSQL backend integration tests
 #   bin/test recover      Run the disaster recovery tests (SQLite and PostgreSQL)
 #   bin/test s3-compat    Run Ceph s3-tests compatibility suite
@@ -580,6 +581,112 @@ run_kms() {
     trap - EXIT
     cleanup_kms
     return $rc
+}
+
+# OpenTelemetry export against a real Collector. One Arca per transport (gRPC
+# and HTTP, with and without TLS) and a 3-node cluster, through three phases
+# that need the Collector stopped or started from outside the test container.
+run_otlp() {
+    echo "==> Running OpenTelemetry export tests..."
+    use_test_project otlp
+    enable_otlp
+    build_config
+    export ARCA_OTLP_CLUSTER_CONFIG="$REPO_ROOT/config/.generated-test-otlp-cluster.toml"
+    { cat docker/cluster/config.toml; echo; cat "$FRAGMENTS_DIR/otlp.toml"; } > "$ARCA_OTLP_CLUSTER_CONFIG"
+    # No drain: phase C measures how long the last export holds the shutdown.
+    printf '\n[server.limits]\ndrain_timeout_seconds = 0\n' \
+        | tee -a "$GENERATED_CONFIG" >> "$ARCA_OTLP_CLUSTER_CONFIG"
+    # A volume of its own: `bin/test tls` may be running.
+    TEST_CERTS_VOLUME="arca-otlp-test-certs"
+
+    COMPOSE="$(compose_cmd) -f $REPO_ROOT/docker/docker-compose.otlp-test.yml"
+    local T="integration/test_otlp.py"
+    local single=(arca arca-grpc-tls arca-http arca-http-tls)
+    local servers=("${single[@]}" arca-1 arca-2 arca-3)
+
+    cleanup_otlp() {
+        echo "Cleaning up OpenTelemetry test..."
+        $COMPOSE down -v 2>/dev/null || true
+        remove_test_certs
+    }
+    trap cleanup_otlp EXIT
+
+    $COMPOSE build arca test
+    make_test_certs "otel-collector"
+    $COMPOSE up -d --no-build "${servers[@]}"
+    sleep 3
+    if [[ -z "$($COMPOSE ps -q --status running otel-collector)" ]]; then
+        echo "FAIL: the Collector did not start:" >&2
+        $COMPOSE logs --no-color --tail 5 otel-collector >&2
+        return 1
+    fi
+
+    echo "── Phase A: every signal, every transport ──"
+    otlp_signals "$T" "$@"
+
+    echo "── Phase B: Collector stopped and restarted under load ──"
+    local load
+    $COMPOSE run --rm --no-deps -T test "$T" -m otlp_outage -v "$@" &
+    load=$!
+    sleep 5
+    $COMPOSE stop otel-collector
+    sleep 10
+    $COMPOSE start otel-collector
+    wait "$load"
+    # The Collector starts a new file: what is in it arrived after the outage.
+    otlp_signals "$T" "$@"
+    otlp_check_logs "${single[@]}"
+
+    echo "── Phase C: Arca stopped while the Collector is down ──"
+    $COMPOSE stop otel-collector
+    $COMPOSE run --rm --no-deps test "$T" -m otlp_collector_down -v "$@"
+    local started=$SECONDS server code
+    $COMPOSE stop -t 60 "${servers[@]}"
+    if (( SECONDS - started > 10 )); then
+        echo "FAIL: stopping took $((SECONDS - started))s with the Collector down" >&2
+        return 1
+    fi
+    for server in "${servers[@]}"; do
+        code="$(docker inspect -f '{{.State.ExitCode}}' "$($COMPOSE ps -aq "$server")")"
+        if [[ "$code" != 0 ]]; then
+            echo "FAIL: $server exited with code $code" >&2
+            return 1
+        fi
+    done
+    echo "    OK: every server stopped cleanly in $((SECONDS - started))s."
+
+    trap - EXIT
+    cleanup_otlp
+}
+
+# The transports and the cluster do not depend on each other: two runners.
+otlp_signals() {        # otlp_signals <test file> [pytest args...]
+    local transports rc=0
+    $COMPOSE run --rm --no-deps -T test "$1" -m otlp_signals -k TestEveryTransport -v "${@:2}" &
+    transports=$!
+    $COMPOSE run --rm --no-deps -T test "$1" -m otlp_signals -k "not TestEveryTransport" -v "${@:2}" || rc=1
+    wait "$transports" || rc=1
+    return "$rc"
+}
+
+# After an outage each server warned once per signal at most, logged the
+# recovery, and never printed the value of an authentication header.
+otlp_check_logs() {     # otlp_check_logs <service>...
+    local server log failing recovered
+    for server in "$@"; do
+        log="$($COMPOSE logs --no-color "$server" 2>&1)"
+        failing="$(grep -c 'OpenTelemetry export is failing' <<< "$log" || true)"
+        recovered="$(grep -c 'OpenTelemetry export recovered' <<< "$log" || true)"
+        if (( failing < 1 || failing > 6 || recovered != failing )); then
+            echo "FAIL: $server logged $failing export failures and $recovered recoveries" >&2
+            return 1
+        fi
+        if grep -q "secret-of-" <<< "$log"; then
+            echo "FAIL: $server logged the value of an OTLP header" >&2
+            return 1
+        fi
+        echo "    OK: $server logged $failing failure(s) and as many recoveries, no header value."
+    done
 }
 
 run_postgres() {
@@ -1963,6 +2070,10 @@ case "${1:-all}" in
         shift
         run_postgres "$@"
         ;;
+    otlp)
+        shift
+        run_otlp "$@"
+        ;;
     migrate-db)
         shift
         run_migrate_db "$@"
@@ -2041,6 +2152,7 @@ case "${1:-all}" in
         echo "  recrypt              Run HOT re-encryption (maintenance jobs) tests"
         echo "  kms                  Run KMS integration tests (with OpenBAO)"
         echo "  postgres             Run PostgreSQL backend integration tests"
+        echo "  otlp                 Run the OpenTelemetry export tests (Collector, Jaeger, 3-node cluster)"
         echo "  migrate-db           Run metadata backend migration (SQLite->PostgreSQL) test"
         echo "  migrate-topology     Run single <-> HA cluster transition (migrate-topology) test"
         echo "  recover [backend]    Run the disaster recovery (arca recover) test (sqlite, postgres; default both)"

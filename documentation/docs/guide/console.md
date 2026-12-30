@@ -545,6 +545,8 @@ Filters are built into the column headers. Click a filterable column header (ind
 
 Click any row to open a slide-in detail panel on the right showing all fields: operation, timestamp, HTTP method, status, duration, bucket, key, version ID, error code, user ID, access key, source IP, user agent, bytes received/sent, and request ID.
 
+For a request traced with [OpenTelemetry](../operations/monitoring.md#opentelemetry-otlp) the panel also shows the trace ID, which opens the trace in your viewer when `trace_url_template` is configured.
+
 !!! note
     Read-only monitoring operations (Health, Metrics, ListAudit, etc.) are not logged to avoid feedback loops.
 

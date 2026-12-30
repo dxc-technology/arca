@@ -1303,6 +1303,100 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#opentelemetry-otlp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenTelemetry (OTLP)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="OpenTelemetry (OTLP)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#traces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traces
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-collector-is-slow-or-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the collector is slow or down
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#try-it-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try it locally
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1671,6 +1765,100 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#opentelemetry-otlp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenTelemetry (OTLP)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="OpenTelemetry (OTLP)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#traces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traces
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-collector-is-slow-or-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the collector is slow or down
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#try-it-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try it locally
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1873,6 +2061,67 @@
 <a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span>list-buckets<span class="w"> </span>--query<span class="w"> </span><span class="s1">&#39;Buckets | length(@)&#39;</span><span class="w"> </span>--output<span class="w"> </span>text
 </code></pre></div>
 <p>Or use the Admin API directly with any HTTP client that supports SigV4 signing. See the <a href="../../reference/admin-api/">Admin API reference</a> for the full endpoint list.</p>
+<h2 id="opentelemetry-otlp">OpenTelemetry (OTLP)<a class="headerlink" href="#opentelemetry-otlp" title="Permanent link">&para;</a></h2>
+<p>Arca can push traces, metrics and logs to any backend that accepts the OpenTelemetry Protocol: an OpenTelemetry Collector, Jaeger, Grafana Alloy, or a commercial service. Each signal is off by default and has its own switch.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">[monitoring.otlp]</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="n">endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://collector.example.com:4317&quot;</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">traces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="n">metrics</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="n">logs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="n">trace_sample_ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="n">trace_url_template</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://jaeger.example.com/trace/{trace_id}&quot;</span>
+</code></pre></div>
+<p>All the settings are in the <a href="../../guide/configuration/#opentelemetry-export">configuration reference</a>. In a cluster, use the same section on every node: each one exports its own data, with its <code>node_id</code> as <code>service.instance.id</code>.</p>
+<h3 id="traces">Traces<a class="headerlink" href="#traces" title="Permanent link">&para;</a></h3>
+<p>Each S3 and admin request becomes a trace:</p>
+<ul>
+<li><strong>the request</strong>, named after the operation (<code>PutObject</code>), with method, status, bucket and request id;</li>
+<li><strong>the calls to the metadata and blob stores</strong> made to serve it;</li>
+<li><strong>the calls to the other cluster nodes</strong>, continued on each of them, so one write is one trace across the nodes.</li>
+</ul>
+<p>Health checks, <code>/admin/metrics</code>, CORS preflights, inter-node pings and background workers are not traced. Query strings, access keys and authentication headers are never recorded, and object keys only with <code>trace_object_keys = true</code>.</p>
+<p>If the client sends a W3C <code>traceparent</code> header, the request joins the client's trace. Which requests are recorded is still decided by the node that receives them, with <code>trace_sample_ratio</code>: a client can neither force nor prevent the recording.</p>
+<p>The trace id is stored in the <a href="../../guide/console/#audit-log">audit log</a>, where the console links it to your viewer when <code>trace_url_template</code> is set. The log records of a traced request carry it too, so you can go from an audit entry to its trace and its log lines.</p>
+<h3 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h3>
+<p>The metrics of <code>/admin/metrics</code>, with the same names and labels, which stays available. Request latency is a histogram with the same buckets. The bucket, object and byte totals come from the last internal snapshot (<code>monitoring.metrics.interval_seconds</code>), so exporting more often does not query the database more often.</p>
+<h3 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h3>
+<p>The server log, at the current <a href="#log-level">log level</a>, including changes made from the console. Audit records are not exported. The first startup lines, written before the database is open, only go to the standard output.</p>
+<h3 id="when-the-collector-is-slow-or-down">When the collector is slow or down<a class="headerlink" href="#when-the-collector-is-slow-or-down" title="Permanent link">&para;</a></h3>
+<p>Requests are never delayed: data waits in bounded queues and the excess is dropped. For each signal Arca logs one <code>WARN</code> when the export starts failing and one <code>INFO</code> when it recovers, or, if the queue fills up, a <code>WARN</code> when it starts dropping data and an <code>INFO</code> with the count when it stops. At shutdown, the last export can take up to 5 seconds.</p>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A request's span ends when the response starts, like the latency in the metrics: the time to transfer the body of a GET is not included.</li>
+<li>Changing the section needs a restart.</li>
+</ul>
+<h3 id="cost">Cost<a class="headerlink" href="#cost" title="Permanent link">&para;</a></h3>
+<p>With <code>[monitoring.otlp]</code> absent there is no cost: the components are not installed at startup. With it, measured on small requests, the worst case, on a single node:</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th style="text-align: right;">Throughput, metadata requests</th>
+<th style="text-align: right;">Throughput, small PUTs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Traces of every request, and metrics</td>
+<td style="text-align: right;">-11%</td>
+<td style="text-align: right;">within the measurement noise (±5%)</td>
+</tr>
+<tr>
+<td>All signals, 10% of the requests traced</td>
+<td style="text-align: right;">-8%</td>
+<td style="text-align: right;">-5%</td>
+</tr>
+</tbody>
+</table>
+<p>Sampling lowers the volume of data sent much more than the cost on the server.</p>
+<h3 id="try-it-locally">Try it locally<a class="headerlink" href="#try-it-locally" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build<span class="w"> </span>--otlp<span class="w">    </span><span class="c1"># Arca, a Collector and Jaeger</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
+</code></pre></div>
+<p>Jaeger's UI is on <code>http://localhost:16686</code>, and the audit entries in the console link to it. Metrics and logs are summarised in the output of the <code>otel-collector</code> container.</p>
 
 
 

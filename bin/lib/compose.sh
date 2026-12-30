@@ -56,6 +56,7 @@ _HAS_CONNECTOR_SMTP=false
 _HAS_CONNECTOR_GRPC=false
 _HAS_REPLICATION=false
 _HAS_CLUSTER=false
+_HAS_OTLP=false
 
 # --- Feature registration ---
 
@@ -447,6 +448,12 @@ enable_cluster() {
     _FEATURES+=(cluster)
 }
 
+enable_otlp() {
+    if $_HAS_OTLP; then return; fi
+    _HAS_OTLP=true
+    _FEATURES+=(otlp)
+}
+
 # --- Test isolation ---
 #
 # A self-contained test suite starts, recreates and finally `down -v`s its own
@@ -465,7 +472,8 @@ use_test_project() {    # use_test_project <name>
     for port in ARCA_HOST_PORT ARCA_REPLICA_HOST_PORT OPENBAO_HOST_PORT \
             POSTGRES_HOST_PORT WEBHOOK_RECEIVER_HOST_PORT \
             ARCA_NODE1_HOST_PORT ARCA_NODE2_HOST_PORT ARCA_NODE3_HOST_PORT \
-            CONSOLE_HOST_PORT CONSOLE_TLS_HOST_PORT; do
+            CONSOLE_HOST_PORT CONSOLE_TLS_HOST_PORT \
+            JAEGER_HOST_PORT; do
         export "$port=127.0.0.1:0"
     done
 }
@@ -691,6 +699,10 @@ compose_cmd() {
                     files+=("$repl_file")
                 fi
                 ;;
+            otlp)
+                # OpenTelemetry Collector and Jaeger
+                files+=("$REPO_ROOT/docker/docker-compose.otlp.yml")
+                ;;
         esac
     done
 
@@ -786,6 +798,7 @@ load_env() {
             connector-grpc)         enable_connector_grpc ;;
             replication)            enable_replication ;;
             cluster)                enable_cluster ;;
+            otlp)                   enable_otlp ;;
             custom)                 _FEATURES+=(custom) ;;
         esac
     done

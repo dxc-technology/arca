@@ -143,6 +143,27 @@ The cache is transparent to clients: write operations (create/delete bucket, put
 | `monitoring.metrics.retention_days` | *(console-managed)* | Days to retain metrics snapshots. When set in TOML, the value is locked. |
 | `monitoring.metrics.interval_seconds` | `60` | How often to snapshot gauge metrics (seconds). |
 
+#### OpenTelemetry export
+
+`[monitoring.otlp]` sends traces, metrics and logs to an OpenTelemetry collector. Without this section, or with every signal off, nothing is added to the request path. See [OpenTelemetry](../operations/monitoring.md#opentelemetry-otlp) for what is exported, the limits and the cost.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `monitoring.otlp.endpoint` | *(required)* | Base URL of the collector: `http://` or `https://`, usually port 4317 for gRPC and 4318 for HTTP. With `protocol = "http"`, `/v1/<signal>` is appended. |
+| `monitoring.otlp.protocol` | `grpc` | `grpc` or `http` (protobuf body). |
+| `monitoring.otlp.traces` | `false` | Export a trace for each request. |
+| `monitoring.otlp.metrics` | `false` | Export the metrics of `/admin/metrics`. Requires `monitoring.metrics.enabled`. |
+| `monitoring.otlp.logs` | `false` | Export the server log, at the current log level. |
+| `monitoring.otlp.metrics_interval_seconds` | `60` | How often metrics are exported. |
+| `monitoring.otlp.trace_sample_ratio` | `1.0` | Share of the requests to trace, from 0 to 1. |
+| `monitoring.otlp.trace_object_keys` | `false` | Record object keys in the traces. |
+| `monitoring.otlp.trace_url_template` | *(none)* | URL of a trace in your viewer, with `{trace_id}` in place of the id, for example `https://jaeger.example.com/trace/{trace_id}`. The console links to it from the audit log. |
+| `monitoring.otlp.service_name` | `arca` | `service.name` of the exported data. |
+| `monitoring.otlp.headers` | *(none)* | Headers sent with every export, for authentication: `headers = { authorization = "Bearer ..." }`. The values never appear in the log or in the Admin API. |
+| `monitoring.otlp.ca_file` | *(none)* | PEM file of the private CA that signed the collector's certificate, trusted on top of the public ones. Only with `https://`. |
+
+An invalid value, or an unknown key in this section, stops the startup with an error. A collector that cannot be reached does not. Changes need a restart.
+
 ### Lifecycle Worker
 
 | Setting | Default | Description |

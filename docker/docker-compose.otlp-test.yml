@@ -1,0 +1,88 @@
+# `bin/test otlp`, on top of docker-compose.otlp.yml: one Arca per transport
+# (`arca` itself covers gRPC without TLS, with the configuration of
+# `bin/arca start --otlp`), a 3-node cluster, and a Collector that also writes
+# what it receives where the test runner can read it.
+
+x-arca: &arca
+  image: ghcr.io/dxc-technology/arca:${BUILD_TARGET:-production}
+  environment: &arca-env
+    ARCA_LOG: "info,arca=debug,tower_http=debug"
+    ARCA_ROOT_ACCESS_KEY: AKIA5B6BSHJA8CIHZSVG
+    ARCA_ROOT_SECRET_KEY: hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv
+  depends_on:
+    - otel-collector
+
+services:
+  otel-collector:
+    # Root: it reads the 0640 TLS key and writes to a fresh volume.
+    user: "0:0"
+    command: ["--config=/etc/otelcol/config.yaml", "--config=/etc/otelcol/test.yaml"]
+    volumes:
+      - ../docker/otlp/collector-test.yaml:/etc/otelcol/test.yaml:ro
+      - ${ARCA_CERTS_DIR:-arca-otlp-test-certs}:/certs:ro
+      - otlp-received:/telemetry
+
+  arca:
+    environment:
+      <<: *arca-env
+
+  arca-grpc-tls:
+    <<: *arca
+    volumes:
+      - ../docker/otlp/arca-grpc-tls.toml:/etc/arca/config.toml:ro
+      - ${ARCA_CERTS_DIR:-arca-otlp-test-certs}:/certs:ro
+      - arca-grpc-tls-data:/data
+
+  arca-http:
+    <<: *arca
+    volumes:
+      - ../docker/otlp/arca-http.toml:/etc/arca/config.toml:ro
+      - arca-http-data:/data
+
+  arca-http-tls:
+    <<: *arca
+    volumes:
+      - ../docker/otlp/arca-http-tls.toml:/etc/arca/config.toml:ro
+      - ${ARCA_CERTS_DIR:-arca-otlp-test-certs}:/certs:ro
+      - arca-http-tls-data:/data
+
+  # docker/cluster/config.toml plus the otlp fragment (ARCA_OTLP_CLUSTER_CONFIG,
+  # written by bin/test). The seeds name the nodes arca-N-cluster.
+  arca-1:
+    <<: *arca
+    volumes:
+      - ${ARCA_OTLP_CLUSTER_CONFIG:-../docker/cluster/config.toml}:/etc/arca/config.toml:ro
+      - arca-1-data:/data
+    networks: {default: {aliases: [arca-1-cluster]}}
+
+  arca-2:
+    <<: *arca
+    volumes:
+      - ${ARCA_OTLP_CLUSTER_CONFIG:-../docker/cluster/config.toml}:/etc/arca/config.toml:ro
+      - arca-2-data:/data
+    networks: {default: {aliases: [arca-2-cluster]}}
+
+  arca-3:
+    <<: *arca
+    volumes:
+      - ${ARCA_OTLP_CLUSTER_CONFIG:-../docker/cluster/config.toml}:/etc/arca/config.toml:ro
+      - arca-3-data:/data
+    networks: {default: {aliases: [arca-3-cluster]}}
+
+  test:
+    environment:
+      ARCA_OTLP_RECEIVED: /telemetry/received.jsonl
+    volumes:
+      - otlp-received:/telemetry:ro
+
+volumes:
+  otlp-received:
+  arca-grpc-tls-data:
+  arca-http-data:
+  arca-http-tls-data:
+  arca-1-data:
+  arca-2-data:
+  arca-3-data:
+  # Created and filled by make_test_certs, outside compose's project naming.
+  arca-otlp-test-certs:
+    name: arca-otlp-test-certs

@@ -155,3 +155,70 @@ aws s3api --endpoint-url http://localhost:9000 \
 ```
 
 Or use the Admin API directly with any HTTP client that supports SigV4 signing. See the [Admin API reference](../reference/admin-api.md) for the full endpoint list.
+
+## OpenTelemetry (OTLP)
+
+Arca can push traces, metrics and logs to any backend that accepts the OpenTelemetry Protocol: an OpenTelemetry Collector, Jaeger, Grafana Alloy, or a commercial service. Each signal is off by default and has its own switch.
+
+```toml
+[monitoring.otlp]
+endpoint = "https://collector.example.com:4317"
+traces = true
+metrics = true
+logs = true
+trace_sample_ratio = 0.1
+trace_url_template = "https://jaeger.example.com/trace/{trace_id}"
+```
+
+All the settings are in the [configuration reference](../guide/configuration.md#opentelemetry-export). In a cluster, use the same section on every node: each one exports its own data, with its `node_id` as `service.instance.id`.
+
+### Traces
+
+Each S3 and admin request becomes a trace:
+
+- **the request**, named after the operation (`PutObject`), with method, status, bucket and request id;
+- **the calls to the metadata and blob stores** made to serve it;
+- **the calls to the other cluster nodes**, continued on each of them, so one write is one trace across the nodes.
+
+Health checks, `/admin/metrics`, CORS preflights, inter-node pings and background workers are not traced. Query strings, access keys and authentication headers are never recorded, and object keys only with `trace_object_keys = true`.
+
+If the client sends a W3C `traceparent` header, the request joins the client's trace. Which requests are recorded is still decided by the node that receives them, with `trace_sample_ratio`: a client can neither force nor prevent the recording.
+
+The trace id is stored in the [audit log](../guide/console.md#audit-log), where the console links it to your viewer when `trace_url_template` is set. The log records of a traced request carry it too, so you can go from an audit entry to its trace and its log lines.
+
+### Metrics
+
+The metrics of `/admin/metrics`, with the same names and labels, which stays available. Request latency is a histogram with the same buckets. The bucket, object and byte totals come from the last internal snapshot (`monitoring.metrics.interval_seconds`), so exporting more often does not query the database more often.
+
+### Logs
+
+The server log, at the current [log level](#log-level), including changes made from the console. Audit records are not exported. The first startup lines, written before the database is open, only go to the standard output.
+
+### When the collector is slow or down
+
+Requests are never delayed: data waits in bounded queues and the excess is dropped. For each signal Arca logs one `WARN` when the export starts failing and one `INFO` when it recovers, or, if the queue fills up, a `WARN` when it starts dropping data and an `INFO` with the count when it stops. At shutdown, the last export can take up to 5 seconds.
+
+### Limits
+
+- A request's span ends when the response starts, like the latency in the metrics: the time to transfer the body of a GET is not included.
+- Changing the section needs a restart.
+
+### Cost
+
+With `[monitoring.otlp]` absent there is no cost: the components are not installed at startup. With it, measured on small requests, the worst case, on a single node:
+
+| Configuration | Throughput, metadata requests | Throughput, small PUTs |
+|---------------|------------------------------:|-----------------------:|
+| Traces of every request, and metrics | -11% | within the measurement noise (±5%) |
+| All signals, 10% of the requests traced | -8% | -5% |
+
+Sampling lowers the volume of data sent much more than the cost on the server.
+
+### Try it locally
+
+```bash
+bin/arca start -d --build --otlp    # Arca, a Collector and Jaeger
+bin/console start -d --build
+```
+
+Jaeger's UI is on `http://localhost:16686`, and the audit entries in the console link to it. Metrics and logs are summarised in the output of the `otel-collector` container.

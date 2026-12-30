@@ -1,0 +1,35 @@
+# Added to collector.yaml by `bin/test otlp`: TLS receivers, and a copy of
+# everything received as JSON lines for the test runner to read.
+receivers:
+  otlp:
+    protocols:
+      grpc: {include_metadata: true}
+      http: {include_metadata: true}
+  otlp/tls:
+    protocols:
+      grpc:
+        endpoint: "0.0.0.0:5317"
+        include_metadata: true
+        tls: {cert_file: /certs/arca-server.crt, key_file: /certs/arca-server.key}
+      http:
+        endpoint: "0.0.0.0:5318"
+        include_metadata: true
+        tls: {cert_file: /certs/arca-server.crt, key_file: /certs/arca-server.key}
+
+processors:
+  # Records the header each exporter was told to send, to prove it arrived.
+  transform:
+    trace_statements: &received_header
+      - set(resource.attributes["test.header"], otelcol.client.metadata["x-otlp-test"][0])
+    metric_statements: *received_header
+    log_statements: *received_header
+
+exporters:
+  file:
+    path: /telemetry/received.jsonl
+
+service:
+  pipelines:
+    traces: {receivers: [otlp, otlp/tls], processors: [transform], exporters: [otlp_grpc/jaeger, file]}
+    metrics: {receivers: [otlp, otlp/tls], processors: [transform], exporters: [file]}
+    logs: {receivers: [otlp, otlp/tls], processors: [transform], exporters: [file]}

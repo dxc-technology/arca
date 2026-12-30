@@ -1,0 +1,21 @@
+# OpenTelemetry Collector for local development (`bin/arca start --otlp`):
+# traces go to Jaeger; metrics and logs to the Collector's own output, one
+# summary line per batch (raise `verbosity` to `detailed` to read them).
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: "0.0.0.0:4317"}
+      http: {endpoint: "0.0.0.0:4318"}
+
+exporters:
+  debug:
+    verbosity: normal
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls: {insecure: true}
+
+service:
+  pipelines:
+    traces: {receivers: [otlp], exporters: [otlp_grpc/jaeger]}
+    metrics: {receivers: [otlp], exporters: [debug]}
+    logs: {receivers: [otlp], exporters: [debug]}

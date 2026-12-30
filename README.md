@@ -15,7 +15,7 @@ Arca is a ground-up implementation of the S3 API, designed as a **drop-in replac
 
 ## Status
 
-Production-grade and actively developed. **30 of 31** planned phases are complete (latest release **v0.38.0**), covering 60+ S3 operations plus encryption, versioning, RBAC, monitoring, lifecycle, object lock, tagging, notifications, compression, replication, and high-availability clustering. Arca passes the [Ceph s3-tests](https://github.com/ceph/s3-tests) compatibility suite with **383/825 passing and 0 unexpected failures** (100% pass rate on implemented features; RGW-only extensions out of scope). See the [roadmap](https://dxc-technology.github.io/arca/roadmap/) for what's next.
+Production-grade and actively developed. **All 31** planned phases are complete (latest release **v0.38.0**), covering 60+ S3 operations plus encryption, versioning, RBAC, monitoring, lifecycle, object lock, tagging, notifications, compression, replication, and high-availability clustering. Arca passes the [Ceph s3-tests](https://github.com/ceph/s3-tests) compatibility suite with **383/825 passing and 0 unexpected failures** (100% pass rate on implemented features; RGW-only extensions out of scope). See the [roadmap](https://dxc-technology.github.io/arca/roadmap/) for what's next.
 
 ## Features
 
@@ -32,7 +32,7 @@ Production-grade and actively developed. **30 of 31** planned phases are complet
 - **Streaming-first** — never buffers full objects in memory; concurrent hashing during upload
 - **Disaster recovery & integrity** — sidecar `.meta` files enable full DB rebuild (`arca recover`); `arca fsck` checks filesystem/DB consistency
 - **Native TLS** — HTTPS without a reverse proxy, with auto-detection and SIGHUP cert reload
-- **Monitoring** — Prometheus metrics, audit log, and an admin API under `/admin/*`
+- **Monitoring** — Prometheus metrics, OpenTelemetry export (traces, metrics, logs), audit log, and an admin API under `/admin/*`
 - **Web console** — browser-based UI for buckets, objects, credentials, users, policies, notifications, replication, and cluster topology
 - **Presigned URLs** — query-string auth for GET/PUT/HEAD/DELETE
 - **S3 compatibility tested** — 383/825 Ceph s3-tests passing, 0 unexpected failures
@@ -192,17 +192,17 @@ How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table")
 
 | Suite | Tests | Details |
 |-------|------:|---------|
-| Unit tests (Rust) | 1482 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 235, arca-server 430, arca-storage 474, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
+| Unit tests (Rust) | 1507 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 238, arca-server 450, arca-storage 476, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
 | S3 API integration | 595 | `bin/test integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`: boto3 and MinIO clients, multipart, copy, versioning, tagging, lifecycle, Object Lock, conditional writes, checksums and body integrity, aws-chunked signatures, virtual-hosted style, presigned URLs, compression, console proxy mode |
-| Access control and admin | 145 | `bin/test integration`: RBAC and its side doors, monitoring and audit, export/import, maintenance jobs |
+| Access control and admin | 162 | `bin/test integration`, `otlp`: RBAC and its side doors, monitoring and audit, export/import, maintenance jobs, OpenTelemetry export |
 | Encryption and TLS | 72 | `bin/test encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`: SSE-S3, SSE-C, SSE-KMS, re-encryption, HTTPS and certificate permissions |
 | Storage backends | 41 | `bin/test postgres`, `migrate-db`, `migrate-topology`, `recover`: PostgreSQL metadata, SQLite to PostgreSQL migration, single node to cluster migration, disaster recovery |
 | Cluster and replication | 81 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
 | Notifications and connectors | 105 | `bin/test notifications`, `connectors`: event delivery and the 12 connectors |
-| Shell libraries and tooling | 329 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
-| **Arca tests** | **2,850** | **All tests written for this project** |
+| Shell libraries and tooling | 330 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
+| **Arca tests** | **2,893** | **All tests written for this project** |
 | [Ceph s3-tests](https://dxc-technology.github.io/arca/s3-compatibility/) | 825 | 383 pass, 351 fail, 91 skip, 0 unexpected failures (RGW-only extensions excluded; 2 pass on AWS behaviour where RGW differs) |
-| **Total** | **3,675** | |
+| **Total** | **3,718** | |
 
 ## License
 

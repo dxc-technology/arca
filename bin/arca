@@ -15,6 +15,7 @@ set -euo pipefail
 #   bin/arca start -d --kms           Start with global encryption (KMS)
 #   bin/arca start -d --kms --per-bucket  KMS encryption available per-bucket only
 #   bin/arca start -d --postgres      Start with PostgreSQL metadata backend
+#   bin/arca start -d --otlp          Start with OpenTelemetry export, a Collector and Jaeger
 #   bin/arca start -d --config <path> Start with a custom config file
 #   bin/arca stop                     Stop the server (and all associated services)
 #   bin/arca status                   Show container status
@@ -38,7 +39,7 @@ usage() {
 }
 
 usage_start() {
-    echo "Usage: bin/arca start [-d] [--build|--release <tag>] [--dev] [--tls] [--encryption|--kms] [--per-bucket] [--postgres] [--replication|--cluster] [--config <path>]"
+    echo "Usage: bin/arca start [-d] [--build|--release <tag>] [--dev] [--tls] [--encryption|--kms] [--per-bucket] [--postgres] [--replication|--cluster] [--otlp] [--config <path>]"
     echo ""
     echo "Options:"
     echo "  -d              Run in background (detached)"
@@ -58,6 +59,8 @@ usage_start() {
     echo "  --replication   Start a second Arca instance (arca-replica on :9001)"
     echo "  --cluster       Enable HA clustering (single-node dev cluster; mutually exclusive with --replication)"
     echo "  --postgres      Use PostgreSQL as metadata backend"
+    echo "  --otlp          Export traces, metrics and logs to an OpenTelemetry Collector;"
+    echo "                  traces are shown by Jaeger on http://localhost:16686"
     echo "  --config <path> Use a custom config file (overrides fragments)"
     exit "${1:-0}"
 }
@@ -82,6 +85,7 @@ cmd_start() {
     local want_postgres=false
     local want_replication=false
     local want_cluster=false
+    local want_otlp=false
 
     # Parse all flags first (order-independent)
     while [[ $# -gt 0 ]]; do
@@ -104,6 +108,7 @@ cmd_start() {
             --postgres)   want_postgres=true; shift ;;
             --replication) want_replication=true; shift ;;
             --cluster)    want_cluster=true; shift ;;
+            --otlp)       want_otlp=true; shift ;;
             --config|-c)
                 if [[ -z "${2:-}" ]]; then
                     echo "Error: --config requires a file path" >&2
@@ -168,6 +173,7 @@ cmd_start() {
     if $want_postgres; then enable_postgres; fi
     if $want_replication; then enable_replication; fi
     if $want_cluster; then enable_cluster; fi
+    if $want_otlp; then enable_otlp; fi
 
     # Handle custom config: copy to .generated.toml, skip fragment concatenation
     if [[ -n "$custom_config" ]]; then

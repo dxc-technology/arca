@@ -44,6 +44,9 @@ def pytest_configure(config):
         ("cluster_gc_seed", "requires the gc overlay with all 3 up; seeds the tombstone-GC guinea pig"),
         ("cluster_gc_blocked", "requires node 3 down beyond the 20s test grace; observes the \u00a73.2 GC guard"),
         ("cluster_gc_recovered", "requires node 3 back up; verifies no resurrection and the guard releasing"),
+        ("otlp_signals", "requires the otlp stack with the Collector up"),
+        ("otlp_outage", "requires the runner to stop and restart the Collector meanwhile"),
+        ("otlp_collector_down", "requires the otlp stack with the Collector stopped"),
     ]:
         config.addinivalue_line("markers", f"{name}: {desc}")
 

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **OpenTelemetry traces (OTLP).** With `traces = true`, each S3 and admin request becomes a trace: the request, its metadata and blob store calls, and the calls to the other cluster nodes. An incoming `traceparent` is continued, but the server alone decides which requests to record (`trace_sample_ratio`), and object keys are left out unless `trace_object_keys` is set.
 - **OpenTelemetry logs (OTLP).** With `logs = true`, the server log is also sent to the collector, at the current log level and with the trace id of the request. Audit records are not exported.
 - **Trace id in the audit log.** The entry of a traced request carries its trace id, in the Admin API and in the console, where it links to an external viewer when `trace_url_template` is set.
+- **Local OpenTelemetry environment.** `bin/arca start --otlp` starts Arca with a Collector and Jaeger, and `bin/test otlp` checks the export of every signal over gRPC and HTTP, with and without TLS, on a single node and on a cluster.
 
 ### Fixed
 

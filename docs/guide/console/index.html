@@ -3608,6 +3608,7 @@ create it on another user from the <a href="#user-management">Users</a> view.</p
 </ul>
 <h3 id="detail-panel">Detail Panel<a class="headerlink" href="#detail-panel" title="Permanent link">&para;</a></h3>
 <p>Click any row to open a slide-in detail panel on the right showing all fields: operation, timestamp, HTTP method, status, duration, bucket, key, version ID, error code, user ID, access key, source IP, user agent, bytes received/sent, and request ID.</p>
+<p>For a request traced with <a href="../../operations/monitoring/#opentelemetry-otlp">OpenTelemetry</a> the panel also shows the trace ID, which opens the trace in your viewer when <code>trace_url_template</code> is configured.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Read-only monitoring operations (Health, Metrics, ListAudit, etc.) are not logged to avoid feedback loops.</p>

@@ -47,7 +47,7 @@ bin/build --packages [--arch amd64]  # .deb + .rpm into build/packages/, tested 
 bin/build --push                 # publish the release at HEAD to ghcr.io (fallback; CI does it)
 bin/release vX.Y.Z               # create the GitHub release
 
-bin/arca start -d [--build --dev] [--tls] [--encryption] [--kms] [--config <path>]
+bin/arca start -d [--build --dev] [--tls] [--encryption] [--kms] [--otlp] [--config <path>]
                                  # --tls: certs in ./certs/, else a local CA in certs/local
 bin/arca start -d --release latest  # run the published image: pull, never build
                                  # (also bin/console start --release, bin/cluster up --release)
@@ -59,7 +59,7 @@ bin/test full            # unit, integration, notifications, replication, cluste
 bin/test unit [-p CRATE] # extra args go to cargo test
 bin/test integration     # against the running server as started; .arca-env enables encryption/KMS suites
 bin/test tls | tls-permissions | encryption | per-bucket-encryption | virtual-host | kms | console-proxy
-bin/test cluster | replication | notifications | recover     # self-contained
+bin/test cluster | replication | notifications | recover | otlp  # self-contained
 bin/test scripts | s3-report | perf-report         # no server needed
 
 bin/perf-test [suite [--profile quick --targets arca --variants plain]]
@@ -154,7 +154,7 @@ For a workaround or shortcut: add a `TECHDEBT(TD-XXX)` comment at the site, an e
 
 ## Test Coverage Table
 
-Update the "Test Coverage" table in `README.md` whenever test counts change. Rows are groups of `bin/test` modes: unit; S3 API (`integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`); access control and admin (RBAC, monitoring, export/import, maintenance, all in `integration`); encryption and TLS (`encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`); storage backends (`postgres`, `migrate-db`, `migrate-topology`, `recover`); cluster and replication; notifications and connectors; shell libraries and tooling (`scripts`, `s3-report`, `perf-report`). Add a new suite to the row of its mode, then recompute the bold totals from the rows. After `bin/s3-tests`, read `s3-tests/summary.json` and update the Ceph row with its numbers (the badge SVG updates itself). The README section has a hidden comment with the same steps.
+Update the "Test Coverage" table in `README.md` whenever test counts change. Rows are groups of `bin/test` modes: unit; S3 API (`integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`); access control and admin (RBAC, monitoring, export/import, maintenance, all in `integration`; `otlp`); encryption and TLS (`encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`); storage backends (`postgres`, `migrate-db`, `migrate-topology`, `recover`); cluster and replication; notifications and connectors; shell libraries and tooling (`scripts`, `s3-report`, `perf-report`). Add a new suite to the row of its mode, then recompute the bold totals from the rows. After `bin/s3-tests`, read `s3-tests/summary.json` and update the Ceph row with its numbers (the badge SVG updates itself). The README section has a hidden comment with the same steps.
 
 ## Versioning and Releases
 

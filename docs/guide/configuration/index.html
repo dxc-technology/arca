@@ -673,6 +673,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Monitoring">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#opentelemetry-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenTelemetry export
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1839,6 +1856,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Monitoring">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#opentelemetry-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OpenTelemetry export
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2470,6 +2504,80 @@
 </tr>
 </tbody>
 </table>
+<h4 id="opentelemetry-export">OpenTelemetry export<a class="headerlink" href="#opentelemetry-export" title="Permanent link">&para;</a></h4>
+<p><code>[monitoring.otlp]</code> sends traces, metrics and logs to an OpenTelemetry collector. Without this section, or with every signal off, nothing is added to the request path. See <a href="../../operations/monitoring/#opentelemetry-otlp">OpenTelemetry</a> for what is exported, the limits and the cost.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>monitoring.otlp.endpoint</code></td>
+<td><em>(required)</em></td>
+<td>Base URL of the collector: <code>http://</code> or <code>https://</code>, usually port 4317 for gRPC and 4318 for HTTP. With <code>protocol = "http"</code>, <code>/v1/&lt;signal&gt;</code> is appended.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.protocol</code></td>
+<td><code>grpc</code></td>
+<td><code>grpc</code> or <code>http</code> (protobuf body).</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.traces</code></td>
+<td><code>false</code></td>
+<td>Export a trace for each request.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.metrics</code></td>
+<td><code>false</code></td>
+<td>Export the metrics of <code>/admin/metrics</code>. Requires <code>monitoring.metrics.enabled</code>.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.logs</code></td>
+<td><code>false</code></td>
+<td>Export the server log, at the current log level.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.metrics_interval_seconds</code></td>
+<td><code>60</code></td>
+<td>How often metrics are exported.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.trace_sample_ratio</code></td>
+<td><code>1.0</code></td>
+<td>Share of the requests to trace, from 0 to 1.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.trace_object_keys</code></td>
+<td><code>false</code></td>
+<td>Record object keys in the traces.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.trace_url_template</code></td>
+<td><em>(none)</em></td>
+<td>URL of a trace in your viewer, with <code>{trace_id}</code> in place of the id, for example <code>https://jaeger.example.com/trace/{trace_id}</code>. The console links to it from the audit log.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.service_name</code></td>
+<td><code>arca</code></td>
+<td><code>service.name</code> of the exported data.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.headers</code></td>
+<td><em>(none)</em></td>
+<td>Headers sent with every export, for authentication: <code>headers = { authorization = "Bearer ..." }</code>. The values never appear in the log or in the Admin API.</td>
+</tr>
+<tr>
+<td><code>monitoring.otlp.ca_file</code></td>
+<td><em>(none)</em></td>
+<td>PEM file of the private CA that signed the collector's certificate, trusted on top of the public ones. Only with <code>https://</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>An invalid value, or an unknown key in this section, stops the startup with an error. A collector that cannot be reached does not. Changes need a restart.</p>
 <h3 id="lifecycle-worker">Lifecycle Worker<a class="headerlink" href="#lifecycle-worker" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
