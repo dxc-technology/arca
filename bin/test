@@ -617,14 +617,16 @@ run_postgres() {
     # tagging suite (guards the tag-count subquery of GET/HEAD in
     # pg/metadata.rs) and the RBAC side-door suite (guards the grant rewrite
     # of PostgreSQL migration 0019) and the bucket suite (guards the cascade
-    # of DeleteBucket in pg/metadata.rs)
+    # of DeleteBucket in pg/metadata.rs) and the audit log (its writer only
+    # logs a failed insert, guards pg/audit.rs)
     $COMPOSE run --rm \
         -e ARCA_POSTGRES_BACKEND=1 \
         test integration/test_postgres.py integration/test_conditional_writes.py \
         integration/test_versioning.py integration/test_multipart_abort_race.py \
         integration/test_object_owner.py integration/test_multipart_checksums.py \
         integration/test_tagging.py integration/test_rbac_bypass.py \
-        integration/test_buckets.py "$@"
+        integration/test_buckets.py \
+        integration/test_monitoring.py::TestAuditLog "$@"
     local rc=$?
 
     # Step 6: the seq reconciliation runs when the store opens, so it needs a

@@ -148,6 +148,11 @@ const MIGRATIONS: &[Migration] = &[
         description: "Add tags_updated_at to objects (tag convergence in a cluster)",
         sql: include_str!("migrations/0021_object_tags_updated_at.sql"),
     },
+    Migration {
+        version: 22,
+        description: "Add trace_id to audit_log (OpenTelemetry trace of the request)",
+        sql: include_str!("migrations/0022_audit_trace_id.sql"),
+    },
 ];
 
 impl PgStore {
@@ -297,4 +302,28 @@ async fn run_migrations(pool: &sqlx_postgres::PgPool) -> Result<(), ArcaError> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MIGRATIONS;
+
+    /// A migration file left out of the list would never be applied, and no
+    /// unit test reaches a real PostgreSQL to notice.
+    #[test]
+    fn every_migration_file_is_registered() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/pg/migrations");
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "sql"))
+            .collect();
+        files.sort();
+
+        assert_eq!(MIGRATIONS.len(), files.len(), "migrations registered and files");
+        for (n, (migration, file)) in MIGRATIONS.iter().zip(&files).enumerate() {
+            assert_eq!(migration.version as usize, n + 1);
+            assert_eq!(migration.sql, std::fs::read_to_string(file).unwrap(), "{}", file.display());
+        }
+    }
 }
