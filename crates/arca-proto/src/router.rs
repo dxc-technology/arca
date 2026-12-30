@@ -33,14 +33,23 @@ use crate::state::AppState;
 /// and virtual-hosted-style addressing).
 /// Auth reads the original URI from request extensions (set by NormalizeLayer).
 pub fn build_router(state: AppState) -> Router {
-    build_router_with_telemetry(state, None)
+    build_router_with_telemetry(state, RouterTelemetry::default())
 }
 
-/// [`build_router`], plus the latency middleware when an observer is given.
-/// Without one the two routers are identical.
+/// Optional telemetry layers. With none, the router is the plain one.
+#[derive(Default)]
+pub struct RouterTelemetry {
+    /// Receives the latency of every request.
+    pub latency_observer: Option<middleware::telemetry::LatencyObserver>,
+    /// Added to the authenticated cluster routes, inside their authentication:
+    /// it only sees requests signed by a peer.
+    pub cluster_layer: Option<Box<dyn FnOnce(Router<AppState>) -> Router<AppState>>>,
+}
+
+/// [`build_router`], plus the given telemetry layers.
 pub fn build_router_with_telemetry(
     state: AppState,
-    latency_observer: Option<middleware::telemetry::LatencyObserver>,
+    telemetry: RouterTelemetry,
 ) -> Router {
     // --- S3 router ---
     let mut s3_app = Router::new()
@@ -294,7 +303,12 @@ pub fn build_router_with_telemetry(
         .route(
             "/v1/blob/{blob_id}",
             put(cluster::receive_blob).get(cluster::get_blob),
-        )
+        );
+    let cluster_authed = match telemetry.cluster_layer {
+        Some(add_layer) => add_layer(cluster_authed),
+        None => cluster_authed,
+    };
+    let cluster_authed = cluster_authed
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::cluster_auth::cluster_auth_middleware,
@@ -386,7 +400,7 @@ pub fn build_router_with_telemetry(
             middleware::audit::audit_middleware,
         ));
     // Next to Audit, which feeds the internal metrics: both see the same requests.
-    let app = match latency_observer {
+    let app = match telemetry.latency_observer {
         Some(observer) => app.layer(axum::middleware::from_fn_with_state(
             observer,
             middleware::telemetry::latency_middleware,

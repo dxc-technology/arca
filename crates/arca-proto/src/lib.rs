@@ -16,7 +16,7 @@ pub mod state;
 pub mod xml;
 
 pub use log_filter::LogFilter;
-pub use router::{build_router, build_router_with_telemetry};
+pub use router::{build_router, build_router_with_telemetry, RouterTelemetry};
 pub use state::{AppState, AppStateInner, ClusterInnerStores};
 
 /// Decode an HTTP header value to a String, handling non-ASCII bytes.

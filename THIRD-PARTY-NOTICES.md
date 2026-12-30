@@ -2008,6 +2008,7 @@ Used by:
 - aws-lc-sys 0.45.0
 - mongodb-internal-macros 3.7.0
 - mongodb 3.7.0
+- opentelemetry-appender-tracing 0.33.1
 - opentelemetry-http 0.33.1
 - opentelemetry-otlp 0.33.1
 - opentelemetry 0.33.1

@@ -93,7 +93,17 @@ async fn async_main(cli: Cli) -> Result<()> {
         } => {
             // Load config first to get log_level, then initialize tracing.
             let config = config::load_config(&config_path)?;
-            let log_filter = Arc::new(init_tracing(&log_format, config.server.log_level.as_deref()));
+            let log_export = config
+                .monitoring
+                .as_ref()
+                .and_then(|m| m.otlp.as_ref())
+                .filter(|otlp| otlp.logs)
+                .map(|_| telemetry::LogExport::default());
+            let log_filter = Arc::new(init_tracing_with_export(
+                &log_format,
+                config.server.log_level.as_deref(),
+                log_export.clone(),
+            ));
 
             // Before any store is opened or port bound: an unfinished offline
             // rewrite may have left blobs and sidecars mismatched.
@@ -358,6 +368,7 @@ async fn async_main(cli: Cli) -> Result<()> {
                 config.monitoring.as_ref().and_then(|m| m.otlp.as_ref()),
                 cluster_node_id.as_deref(),
                 metrics_registry.clone(),
+                log_export,
             )?;
             let request_tracing = telemetry.as_ref().and_then(|t| t.request_tracing());
 
@@ -881,7 +892,17 @@ async fn async_main(cli: Cli) -> Result<()> {
 
             let router = arca_proto::build_router_with_telemetry(
                 state,
-                telemetry.as_ref().and_then(|t| t.latency_observer()),
+                arca_proto::RouterTelemetry {
+                    latency_observer: telemetry.as_ref().and_then(|t| t.latency_observer()),
+                    cluster_layer: request_tracing.clone().map(|tracing| {
+                        Box::new(move |routes: axum::Router<arca_proto::AppState>| {
+                            routes.layer(axum::middleware::from_fn_with_state(
+                                tracing,
+                                trace_request::trace_peer_middleware,
+                            ))
+                        }) as Box<dyn FnOnce(_) -> _>
+                    }),
+                },
             );
 
             // Inside NormalizeLayer: spans need the routed path.
@@ -1522,6 +1543,16 @@ fn startup_log_filter(env: Option<String>, config: Option<&str>) -> (String, &'s
 /// Initializes the tracing subscriber with a reloadable filter.
 /// Returns the handle that changes the filter at runtime.
 fn init_tracing(format: &LogFormat, config_level: Option<&str>) -> arca_proto::LogFilter {
+    init_tracing_with_export(format, config_level, None)
+}
+
+/// [`init_tracing`], plus the OpenTelemetry layer when given. Without it the
+/// subscriber has no trace of the export.
+fn init_tracing_with_export(
+    format: &LogFormat,
+    config_level: Option<&str>,
+    log_export: Option<telemetry::LogExport>,
+) -> arca_proto::LogFilter {
     let (startup, source) = startup_log_filter(std::env::var("ARCA_LOG").ok(), config_level);
     let filter = EnvFilter::new(&startup);
 
@@ -1530,18 +1561,15 @@ fn init_tracing(format: &LogFormat, config_level: Option<&str>) -> arca_proto::L
 
     let (filter_layer, reload_handle) = tracing_subscriber::reload::Layer::new(filter);
 
-    match format {
-        LogFormat::Text => {
-            tracing_subscriber::registry()
-                .with(filter_layer)
-                .with(tracing_subscriber::fmt::layer())
-                .init();
+    let registry = tracing_subscriber::registry().with(filter_layer);
+    match (format, log_export) {
+        (LogFormat::Text, None) => registry.with(tracing_subscriber::fmt::layer()).init(),
+        (LogFormat::Text, Some(export)) => {
+            registry.with(tracing_subscriber::fmt::layer()).with(export).init()
         }
-        LogFormat::Json => {
-            tracing_subscriber::registry()
-                .with(filter_layer)
-                .with(tracing_subscriber::fmt::layer().json())
-                .init();
+        (LogFormat::Json, None) => registry.with(tracing_subscriber::fmt::layer().json()).init(),
+        (LogFormat::Json, Some(export)) => {
+            registry.with(tracing_subscriber::fmt::layer().json()).with(export).init()
         }
     }
 

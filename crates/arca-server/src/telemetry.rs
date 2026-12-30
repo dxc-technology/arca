@@ -7,8 +7,8 @@
 //! slow or missing collector never delays a request.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -16,25 +16,36 @@ use arca_proto::metrics::{MetricsRegistry, BUCKET_BOUNDS_MS};
 use arca_proto::middleware::telemetry::LatencyObserver;
 use opentelemetry::metrics::{Meter, MeterProvider};
 use opentelemetry::trace::TracerProvider;
-use opentelemetry::KeyValue;
-use opentelemetry_otlp::{MetricExporter, SpanExporter, WithExportConfig, WithHttpConfig, WithTonicConfig};
+use opentelemetry::{InstrumentationScope, KeyValue};
+use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
+use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter, WithExportConfig, WithHttpConfig, WithTonicConfig};
 use opentelemetry_sdk::error::OTelSdkResult;
+use opentelemetry_sdk::logs::{
+    BatchLogProcessor, LogBatch, LogProcessor, SdkLogRecord, SdkLogger, SdkLoggerProvider,
+};
 use opentelemetry_sdk::metrics::data::ResourceMetrics;
 use opentelemetry_sdk::metrics::exporter::PushMetricExporter;
 use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider, Temporality};
-use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider, SpanData};
+use opentelemetry_sdk::trace::{
+    BatchSpanProcessor, SdkTracerProvider, Span, SpanData, SpanProcessor,
+};
 use opentelemetry_sdk::Resource;
+use tracing_subscriber::layer::{Context as LayerContext, Layer};
 
 use crate::config::{OtlpConfig, OtlpProtocol};
-use crate::trace_request::RequestTracing;
+use crate::trace_request::{self, RequestTracing};
 
 /// How long the shutdown waits for the last export.
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Spans, and log records, that wait for the export. More are dropped.
+const QUEUE_SIZE: usize = 8192;
 
 /// The running exporters.
 pub struct Telemetry {
     metrics: Option<(SdkMeterProvider, LatencyObserver)>,
     traces: Option<(SdkTracerProvider, Arc<RequestTracing>)>,
+    logs: Option<SdkLoggerProvider>,
 }
 
 impl Telemetry {
@@ -45,14 +56,15 @@ impl Telemetry {
         config: Option<&OtlpConfig>,
         instance_id: Option<&str>,
         registry: Arc<MetricsRegistry>,
+        log_export: Option<LogExport>,
     ) -> Result<Option<Self>> {
-        let Some(config) = config.filter(|c| c.metrics || c.traces) else {
+        let Some(config) = config.filter(|c| c.metrics || c.traces || c.logs) else {
             return Ok(None);
         };
         let resource = resource(config, instance_id);
 
         let metrics = if config.metrics {
-            let exporter = Reporting::new("metrics", metric_exporter(config)?);
+            let exporter = Reporting::new("metrics", metric_exporter(config)?, None);
             let reader = PeriodicReader::builder(exporter)
                 .with_interval(Duration::from_secs(config.metrics_interval_seconds))
                 .build();
@@ -67,19 +79,45 @@ impl Telemetry {
         };
 
         let traces = if config.traces {
-            // Spans wait in a bounded queue and are dropped when it is full.
+            let backlog = Arc::new(Backlog::new("traces"));
+            let exporter =
+                Reporting::new("traces", span_exporter(config)?, Some(backlog.clone()));
+            let queue = opentelemetry_sdk::trace::BatchConfigBuilder::default()
+                .with_max_queue_size(QUEUE_SIZE)
+                .build();
+            let inner = BatchSpanProcessor::builder(exporter).with_batch_config(queue).build();
             let provider = SdkTracerProvider::builder()
-                .with_resource(resource)
-                .with_sampler(Sampler::TraceIdRatioBased(config.trace_sample_ratio))
-                .with_batch_exporter(Reporting::new("traces", span_exporter(config)?))
+                .with_resource(resource.clone())
+                .with_sampler(trace_request::sampler(config.trace_sample_ratio))
+                .with_span_processor(Bounded { inner, backlog })
                 .build();
             let tracing = Arc::new(RequestTracing {
                 tracer: provider.tracer("arca"),
                 object_keys: config.trace_object_keys,
+                sample_ratio: config.trace_sample_ratio,
             });
             Some((provider, tracing))
         } else {
             None
+        };
+
+        let logs = match log_export {
+            Some(log_export) => {
+                let backlog = Arc::new(Backlog::new("logs"));
+                let exporter =
+                    Reporting::new("logs", log_exporter(config)?, Some(backlog.clone()));
+                let queue = opentelemetry_sdk::logs::BatchConfigBuilder::default()
+                    .with_max_queue_size(QUEUE_SIZE)
+                    .build();
+                let inner = BatchLogProcessor::builder(exporter).with_batch_config(queue).build();
+                let provider = SdkLoggerProvider::builder()
+                    .with_resource(resource)
+                    .with_log_processor(Bounded { inner, backlog })
+                    .build();
+                log_export.connect(&provider);
+                Some(provider)
+            }
+            None => None,
         };
 
         tracing::info!(
@@ -87,9 +125,10 @@ impl Telemetry {
             protocol = ?config.protocol,
             metrics = config.metrics,
             traces = config.traces,
+            logs = config.logs,
             "OpenTelemetry export enabled"
         );
-        Ok(Some(Self { metrics, traces }))
+        Ok(Some(Self { metrics, traces, logs }))
     }
 
     /// Where the router reports latencies, when metrics are exported.
@@ -114,6 +153,9 @@ impl Telemetry {
                 let _ = provider.shutdown();
             }
             if let Some((provider, _)) = self.metrics {
+                let _ = provider.shutdown();
+            }
+            if let Some(provider) = self.logs {
                 let _ = provider.shutdown();
             }
             let _ = done.send(());
@@ -179,6 +221,10 @@ fn metric_exporter(config: &OtlpConfig) -> Result<MetricExporter> {
 
 fn span_exporter(config: &OtlpConfig) -> Result<SpanExporter> {
     build_exporter!(SpanExporter, config, "/v1/traces")
+}
+
+fn log_exporter(config: &OtlpConfig) -> Result<LogExporter> {
+    build_exporter!(LogExporter, config, "/v1/logs")
 }
 
 fn grpc_tls(config: &OtlpConfig) -> Result<tonic::transport::ClientTlsConfig> {
@@ -331,11 +377,21 @@ struct Reporting<E> {
     signal: &'static str,
     inner: E,
     failing: AtomicBool,
+    /// The queue the exported items come from, except for metrics.
+    backlog: Option<Arc<Backlog>>,
 }
 
 impl<E> Reporting<E> {
-    fn new(signal: &'static str, inner: E) -> Self {
-        Self { signal, inner, failing: AtomicBool::new(false) }
+    fn new(signal: &'static str, inner: E, backlog: Option<Arc<Backlog>>) -> Self {
+        Self { signal, inner, failing: AtomicBool::new(false), backlog }
+    }
+
+    /// Reports the export of `items` queued items.
+    fn report_batch(&self, items: usize, result: &OTelSdkResult) {
+        self.report(result);
+        if let Some(backlog) = &self.backlog {
+            backlog.exported(items, result.is_ok());
+        }
     }
 
     fn report(&self, result: &OTelSdkResult) {
@@ -377,8 +433,9 @@ impl<E: opentelemetry_sdk::trace::SpanExporter> opentelemetry_sdk::trace::SpanEx
     for Reporting<E>
 {
     async fn export(&self, batch: Vec<SpanData>) -> OTelSdkResult {
+        let items = batch.len();
         let result = self.inner.export(batch).await;
-        self.report(&result);
+        self.report_batch(items, &result);
         result
     }
 
@@ -392,6 +449,180 @@ impl<E: opentelemetry_sdk::trace::SpanExporter> opentelemetry_sdk::trace::SpanEx
 
     fn set_resource(&mut self, resource: &Resource) {
         self.inner.set_resource(resource);
+    }
+}
+
+impl<E: opentelemetry_sdk::logs::LogExporter> opentelemetry_sdk::logs::LogExporter
+    for Reporting<E>
+{
+    async fn export(&self, batch: LogBatch<'_>) -> OTelSdkResult {
+        let items = batch.iter().count();
+        let result = self.inner.export(batch).await;
+        self.report_batch(items, &result);
+        result
+    }
+
+    fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
+        self.inner.shutdown_with_timeout(timeout)
+    }
+
+    fn event_enabled(
+        &self,
+        level: opentelemetry::logs::Severity,
+        target: &str,
+        name: Option<&str>,
+    ) -> bool {
+        self.inner.event_enabled(level, target, name)
+    }
+
+    fn set_resource(&mut self, resource: &Resource) {
+        self.inner.set_resource(resource);
+    }
+}
+
+/// Counts what waits in an SDK queue, which drops silently when it is full.
+#[derive(Debug)]
+struct Backlog {
+    signal: &'static str,
+    waiting: AtomicUsize,
+    dropped: AtomicU64,
+    dropping: AtomicBool,
+}
+
+impl Backlog {
+    fn new(signal: &'static str) -> Self {
+        Self {
+            signal,
+            waiting: AtomicUsize::new(0),
+            dropped: AtomicU64::new(0),
+            dropping: AtomicBool::new(false),
+        }
+    }
+
+    /// Takes a place in the queue, or counts a drop and logs the first one.
+    fn admit(&self) -> bool {
+        if self.waiting.fetch_add(1, Ordering::Relaxed) < QUEUE_SIZE {
+            return true;
+        }
+        self.waiting.fetch_sub(1, Ordering::Relaxed);
+        self.dropped.fetch_add(1, Ordering::Relaxed);
+        // The flag is set first: this warning is itself a log record to queue.
+        if !self.dropping.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                signal = self.signal,
+                "OpenTelemetry export cannot keep up, data is being dropped"
+            );
+        }
+        false
+    }
+
+    /// Frees the places of a batch. Only a successful export that leaves the
+    /// queue at least half empty ends a period of drops: during an outage the
+    /// failed batches empty it too.
+    fn exported(&self, items: usize, ok: bool) {
+        let before = self.waiting.fetch_sub(items, Ordering::Relaxed);
+        if ok && before - items <= QUEUE_SIZE / 2 && self.dropping.swap(false, Ordering::Relaxed) {
+            // Not inside the macro, which skips its fields when INFO is off.
+            let dropped = self.dropped.swap(0, Ordering::Relaxed);
+            tracing::info!(
+                signal = self.signal, dropped,
+                "OpenTelemetry export is keeping up again"
+            );
+        }
+    }
+}
+
+/// A batch processor that never receives more than its queue can hold.
+#[derive(Debug)]
+struct Bounded<P> {
+    inner: P,
+    backlog: Arc<Backlog>,
+}
+
+impl<P: SpanProcessor> SpanProcessor for Bounded<P> {
+    fn on_start(&self, span: &mut Span, cx: &opentelemetry::Context) {
+        self.inner.on_start(span, cx);
+    }
+
+    fn on_end(&self, span: SpanData) {
+        if self.backlog.admit() {
+            self.inner.on_end(span);
+        }
+    }
+
+    fn force_flush(&self) -> OTelSdkResult {
+        self.inner.force_flush()
+    }
+
+    fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
+        self.inner.shutdown_with_timeout(timeout)
+    }
+
+    fn set_resource(&mut self, resource: &Resource) {
+        self.inner.set_resource(resource);
+    }
+}
+
+impl<P: LogProcessor> LogProcessor for Bounded<P> {
+    fn emit(&self, record: &mut SdkLogRecord, scope: &InstrumentationScope) {
+        if self.backlog.admit() {
+            self.inner.emit(record, scope);
+        }
+    }
+
+    fn force_flush(&self) -> OTelSdkResult {
+        self.inner.force_flush()
+    }
+
+    fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
+        self.inner.shutdown_with_timeout(timeout)
+    }
+
+    fn event_enabled(
+        &self,
+        level: opentelemetry::logs::Severity,
+        target: &str,
+        name: Option<&str>,
+    ) -> bool {
+        self.inner.event_enabled(level, target, name)
+    }
+
+    fn set_resource(&mut self, resource: &Resource) {
+        self.inner.set_resource(resource);
+    }
+}
+
+/// The libraries the exporters run on. Their events are not exported: each
+/// export would produce new ones.
+const EXPORTER_CRATES: &[&str] =
+    &["opentelemetry", "tonic", "tower", "h2", "hyper", "hyper_util", "reqwest", "rustls"];
+
+/// The log layer that feeds the exporter. The log starts before the exporter
+/// can: the node id it reports is in the database. Events logged until
+/// [`LogExport::connect`] go to the console only.
+#[derive(Clone, Default)]
+pub struct LogExport {
+    bridge: Arc<OnceLock<OpenTelemetryTracingBridge<SdkLoggerProvider, SdkLogger>>>,
+}
+
+impl LogExport {
+    fn connect(&self, provider: &SdkLoggerProvider) {
+        let _ = self.bridge.set(OpenTelemetryTracingBridge::new(provider));
+    }
+}
+
+impl<S> Layer<S> for LogExport
+where
+    S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+{
+    fn on_event(&self, event: &tracing::Event<'_>, ctx: LayerContext<'_, S>) {
+        let source = event.metadata().target().split("::").next().unwrap_or_default();
+        if EXPORTER_CRATES.contains(&source) || source.starts_with("opentelemetry") {
+            return;
+        }
+        if let Some(bridge) = self.bridge.get() {
+            bridge.on_event(event, ctx);
+        }
     }
 }
 
@@ -507,14 +738,14 @@ mod tests {
     #[test]
     fn nothing_starts_unless_a_signal_is_enabled() {
         let registry = Arc::new(MetricsRegistry::new());
-        assert!(Telemetry::start(None, None, registry.clone()).unwrap().is_none());
+        assert!(Telemetry::start(None, None, registry.clone(), None).unwrap().is_none());
         let config: OtlpConfig = toml::from_str("endpoint = \"http://127.0.0.1:1\"").unwrap();
-        assert!(Telemetry::start(Some(&config), None, registry).unwrap().is_none());
+        assert!(Telemetry::start(Some(&config), None, registry, None).unwrap().is_none());
     }
 
     #[test]
     fn a_failure_is_reported_once_until_it_recovers() {
-        let reporting = Reporting::new("metrics", ());
+        let reporting = Reporting::new("metrics", (), None);
         let failure = || Err(OTelSdkError::InternalFailure("down".into()));
         assert!(!reporting.failing.load(Ordering::Relaxed));
         reporting.report(&failure());
@@ -522,6 +753,62 @@ mod tests {
         reporting.report(&failure());
         reporting.report(&Ok(()));
         assert!(!reporting.failing.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_full_queue_drops_and_reports_only_transitions() {
+        let backlog = Backlog::new("traces");
+        for _ in 0..QUEUE_SIZE {
+            assert!(backlog.admit());
+        }
+        assert!(!backlog.dropping.load(Ordering::Relaxed));
+        assert!(!backlog.admit() && !backlog.admit());
+        assert_eq!(backlog.dropped.load(Ordering::Relaxed), 2);
+        assert_eq!(backlog.waiting.load(Ordering::Relaxed), QUEUE_SIZE);
+
+        // A failed batch makes room but the outage is not over.
+        backlog.exported(QUEUE_SIZE / 2, false);
+        assert!(backlog.admit());
+        assert!(backlog.dropping.load(Ordering::Relaxed));
+        backlog.exported(1, true);
+        assert!(!backlog.dropping.load(Ordering::Relaxed));
+        assert_eq!(backlog.dropped.load(Ordering::Relaxed), 0);
+    }
+
+    #[tokio::test]
+    async fn log_records_carry_the_trace_and_follow_the_log_filter() {
+        use opentelemetry::trace::{FutureExt, TraceContextExt, Tracer};
+        use opentelemetry_sdk::logs::InMemoryLogExporter;
+        use tracing_subscriber::layer::SubscriberExt;
+
+        let exporter = InMemoryLogExporter::default();
+        let provider = SdkLoggerProvider::builder().with_simple_exporter(exporter.clone()).build();
+        let export = LogExport::default();
+        let subscriber = tracing_subscriber::registry()
+            .with(tracing_subscriber::EnvFilter::new("info"))
+            .with(export.clone());
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        tracing::info!("before the exporter is connected");
+        export.connect(&provider);
+        tracing::debug!("below the log level");
+        tracing::warn!(target: "hyper_util::client", "exporter noise");
+        tracing::info!("outside a request");
+        let tracer = SdkTracerProvider::builder().build().tracer("test");
+        let request = opentelemetry::Context::new().with_span(tracer.start("request"));
+        async { tracing::error!(bucket = "photos", "inside a request") }
+            .with_context(request.clone())
+            .await;
+
+        let logs = exporter.get_emitted_logs().unwrap();
+        let bodies: Vec<_> = logs.iter().map(|l| format!("{:?}", l.record.body())).collect();
+        assert_eq!(logs.len(), 2, "{bodies:?}");
+        assert!(bodies[0].contains("outside") && bodies[1].contains("inside"), "{bodies:?}");
+        assert!(logs[0].record.trace_context().is_none());
+        assert_eq!(
+            logs[1].record.trace_context().unwrap().trace_id,
+            request.span().span_context().trace_id()
+        );
     }
 
     /// Both transports start with no collector there, and the shutdown gives up
@@ -533,13 +820,17 @@ mod tests {
         let endpoint = format!("http://{}", listener.local_addr().unwrap());
         let stop = |protocol: &'static str| {
             let config: OtlpConfig = toml::from_str(&format!(
-                "endpoint = \"{endpoint}\"\nprotocol = \"{protocol}\"\nmetrics = true\ntraces = true"
+                "endpoint = \"{endpoint}\"\nprotocol = \"{protocol}\"\nmetrics = true\ntraces = true\nlogs = true"
             ))
             .unwrap();
             async move {
                 let registry = Arc::new(MetricsRegistry::new());
                 let telemetry =
-                    Telemetry::start(Some(&config), Some("node-1"), registry).unwrap().unwrap();
+                    Telemetry::start(
+                        Some(&config), Some("node-1"), registry, Some(LogExport::default()),
+                    )
+                    .unwrap()
+                    .unwrap();
                 let tracer = telemetry.request_tracing().unwrap().tracer.clone();
                 opentelemetry::trace::Tracer::in_span(&tracer, "pending", |_| {});
                 let start = std::time::Instant::now();

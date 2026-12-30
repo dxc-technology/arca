@@ -597,13 +597,18 @@ pub struct OtlpConfig {
     /// Export a trace for each request.
     #[serde(default)]
     pub traces: bool,
-    /// Share of the traces to record, from 0 to 1. Decided from the trace id,
-    /// so every node of a cluster decides alike and a client cannot force it.
+    /// Share of the requests to trace, from 0 to 1. The node that receives the
+    /// request decides, whatever the client's `traceparent` says, and its peers
+    /// follow.
     #[serde(default = "default_trace_sample_ratio")]
     pub trace_sample_ratio: f64,
     /// Record object keys in the traces.
     #[serde(default)]
     pub trace_object_keys: bool,
+    /// Export the server log, filtered by the log level. Audit records are
+    /// not part of it.
+    #[serde(default)]
+    pub logs: bool,
     /// Export the metrics of `/admin/metrics`.
     #[serde(default)]
     pub metrics: bool,
@@ -1358,7 +1363,7 @@ data_dir = "/data"
     #[test]
     fn otlp_defaults() {
         let otlp = monitoring("[otlp]\nendpoint = \"http://collector:4317\"").unwrap().otlp.unwrap();
-        assert!(!otlp.metrics && !otlp.traces && !otlp.trace_object_keys);
+        assert!(!otlp.metrics && !otlp.traces && !otlp.logs && !otlp.trace_object_keys);
         assert_eq!(otlp.trace_sample_ratio, 1.0);
         assert_eq!(otlp.protocol, OtlpProtocol::Grpc);
         assert_eq!(otlp.service_name, "arca");
