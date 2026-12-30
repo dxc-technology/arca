@@ -15,23 +15,26 @@ use anyhow::{Context, Result};
 use arca_proto::metrics::{MetricsRegistry, BUCKET_BOUNDS_MS};
 use arca_proto::middleware::telemetry::LatencyObserver;
 use opentelemetry::metrics::{Meter, MeterProvider};
+use opentelemetry::trace::TracerProvider;
 use opentelemetry::KeyValue;
-use opentelemetry_otlp::{MetricExporter, WithExportConfig, WithHttpConfig, WithTonicConfig};
+use opentelemetry_otlp::{MetricExporter, SpanExporter, WithExportConfig, WithHttpConfig, WithTonicConfig};
 use opentelemetry_sdk::error::OTelSdkResult;
 use opentelemetry_sdk::metrics::data::ResourceMetrics;
 use opentelemetry_sdk::metrics::exporter::PushMetricExporter;
 use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider, Temporality};
+use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider, SpanData};
 use opentelemetry_sdk::Resource;
 
 use crate::config::{OtlpConfig, OtlpProtocol};
+use crate::trace_request::RequestTracing;
 
 /// How long the shutdown waits for the last export.
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The running exporters.
 pub struct Telemetry {
-    meter_provider: SdkMeterProvider,
-    latency_observer: LatencyObserver,
+    metrics: Option<(SdkMeterProvider, LatencyObserver)>,
+    traces: Option<(SdkTracerProvider, Arc<RequestTracing>)>,
 }
 
 impl Telemetry {
@@ -43,29 +46,60 @@ impl Telemetry {
         instance_id: Option<&str>,
         registry: Arc<MetricsRegistry>,
     ) -> Result<Option<Self>> {
-        let Some(config) = config.filter(|c| c.metrics) else {
+        let Some(config) = config.filter(|c| c.metrics || c.traces) else {
             return Ok(None);
         };
-        let exporter = Reporting::new("metrics", metric_exporter(config)?);
-        let reader = PeriodicReader::builder(exporter)
-            .with_interval(Duration::from_secs(config.metrics_interval_seconds))
-            .build();
-        let meter_provider = SdkMeterProvider::builder()
-            .with_resource(resource(config, instance_id))
-            .with_reader(reader)
-            .build();
-        let latency_observer = register_metrics(&meter_provider.meter("arca"), registry);
+        let resource = resource(config, instance_id);
+
+        let metrics = if config.metrics {
+            let exporter = Reporting::new("metrics", metric_exporter(config)?);
+            let reader = PeriodicReader::builder(exporter)
+                .with_interval(Duration::from_secs(config.metrics_interval_seconds))
+                .build();
+            let provider = SdkMeterProvider::builder()
+                .with_resource(resource.clone())
+                .with_reader(reader)
+                .build();
+            let observer = register_metrics(&provider.meter("arca"), registry);
+            Some((provider, observer))
+        } else {
+            None
+        };
+
+        let traces = if config.traces {
+            // Spans wait in a bounded queue and are dropped when it is full.
+            let provider = SdkTracerProvider::builder()
+                .with_resource(resource)
+                .with_sampler(Sampler::TraceIdRatioBased(config.trace_sample_ratio))
+                .with_batch_exporter(Reporting::new("traces", span_exporter(config)?))
+                .build();
+            let tracing = Arc::new(RequestTracing {
+                tracer: provider.tracer("arca"),
+                object_keys: config.trace_object_keys,
+            });
+            Some((provider, tracing))
+        } else {
+            None
+        };
+
         tracing::info!(
             endpoint = %config.endpoint,
             protocol = ?config.protocol,
             metrics = config.metrics,
+            traces = config.traces,
             "OpenTelemetry export enabled"
         );
-        Ok(Some(Self { meter_provider, latency_observer }))
+        Ok(Some(Self { metrics, traces }))
     }
 
-    pub fn latency_observer(&self) -> LatencyObserver {
-        self.latency_observer.clone()
+    /// Where the router reports latencies, when metrics are exported.
+    pub fn latency_observer(&self) -> Option<LatencyObserver> {
+        self.metrics.as_ref().map(|(_, observer)| observer.clone())
+    }
+
+    /// The request tracing to mount, when traces are exported.
+    pub fn request_tracing(&self) -> Option<Arc<RequestTracing>> {
+        self.traces.as_ref().map(|(_, tracing)| tracing.clone())
     }
 
     /// Exports what is pending and stops. Runs on a plain thread that is
@@ -76,7 +110,12 @@ impl Telemetry {
         let (done, finished) = tokio::sync::oneshot::channel();
         std::thread::spawn(move || {
             // A failed export was already reported by `Reporting`.
-            let _ = self.meter_provider.shutdown();
+            if let Some((provider, _)) = self.traces {
+                let _ = provider.shutdown();
+            }
+            if let Some((provider, _)) = self.metrics {
+                let _ = provider.shutdown();
+            }
             let _ = done.send(());
         });
         if tokio::time::timeout(SHUTDOWN_TIMEOUT, finished).await.is_err() {
@@ -105,28 +144,41 @@ fn read_ca(config: &OtlpConfig) -> Result<Option<Vec<u8>>> {
         .transpose()
 }
 
-fn metric_exporter(config: &OtlpConfig) -> Result<MetricExporter> {
-    let exporter = match config.protocol {
-        OtlpProtocol::Grpc => {
-            let mut builder = MetricExporter::builder()
-                .with_tonic()
-                .with_endpoint(config.endpoint.clone())
-                .with_metadata(tonic::metadata::MetadataMap::from_headers(
-                    config.headers.to_header_map()?,
-                ));
-            if config.endpoint.starts_with("https://") {
-                builder = builder.with_tls_config(grpc_tls(config)?);
+/// Builds the exporter of one signal. The builders share their methods but no
+/// public trait covers them all, hence the macro.
+macro_rules! build_exporter {
+    ($exporter:ident, $config:expr, $path:literal) => {{
+        let config: &OtlpConfig = $config;
+        match config.protocol {
+            OtlpProtocol::Grpc => {
+                let mut builder = $exporter::builder()
+                    .with_tonic()
+                    .with_endpoint(config.endpoint.clone())
+                    .with_metadata(tonic::metadata::MetadataMap::from_headers(
+                        config.headers.to_header_map()?,
+                    ));
+                if config.endpoint.starts_with("https://") {
+                    builder = builder.with_tls_config(grpc_tls(config)?);
+                }
+                builder.build()
             }
-            builder.build()
+            OtlpProtocol::Http => $exporter::builder()
+                .with_http()
+                .with_http_client(http_client(config)?)
+                .with_endpoint(format!("{}{}", config.endpoint.trim_end_matches('/'), $path))
+                .with_headers(config.headers.0.clone().into_iter().collect::<HashMap<_, _>>())
+                .build(),
         }
-        OtlpProtocol::Http => MetricExporter::builder()
-            .with_http()
-            .with_http_client(http_client(config)?)
-            .with_endpoint(format!("{}/v1/metrics", config.endpoint.trim_end_matches('/')))
-            .with_headers(config.headers.0.clone().into_iter().collect::<HashMap<_, _>>())
-            .build(),
-    };
-    exporter.context("[monitoring.otlp] building the metrics exporter")
+        .context(concat!("[monitoring.otlp] building the exporter for ", $path))
+    }};
+}
+
+fn metric_exporter(config: &OtlpConfig) -> Result<MetricExporter> {
+    build_exporter!(MetricExporter, config, "/v1/metrics")
+}
+
+fn span_exporter(config: &OtlpConfig) -> Result<SpanExporter> {
+    build_exporter!(SpanExporter, config, "/v1/traces")
 }
 
 fn grpc_tls(config: &OtlpConfig) -> Result<tonic::transport::ClientTlsConfig> {
@@ -274,6 +326,7 @@ fn register_compression_metrics(
 
 /// Logs when an exporter starts failing and when it recovers, not every
 /// attempt: a collector can stay down for days.
+#[derive(Debug)]
 struct Reporting<E> {
     signal: &'static str,
     inner: E,
@@ -317,6 +370,28 @@ impl<E: PushMetricExporter> PushMetricExporter for Reporting<E> {
 
     fn temporality(&self) -> Temporality {
         self.inner.temporality()
+    }
+}
+
+impl<E: opentelemetry_sdk::trace::SpanExporter> opentelemetry_sdk::trace::SpanExporter
+    for Reporting<E>
+{
+    async fn export(&self, batch: Vec<SpanData>) -> OTelSdkResult {
+        let result = self.inner.export(batch).await;
+        self.report(&result);
+        result
+    }
+
+    fn shutdown_with_timeout(&self, timeout: Duration) -> OTelSdkResult {
+        self.inner.shutdown_with_timeout(timeout)
+    }
+
+    fn force_flush(&self) -> OTelSdkResult {
+        self.inner.force_flush()
+    }
+
+    fn set_resource(&mut self, resource: &Resource) {
+        self.inner.set_resource(resource);
     }
 }
 
@@ -458,13 +533,15 @@ mod tests {
         let endpoint = format!("http://{}", listener.local_addr().unwrap());
         let stop = |protocol: &'static str| {
             let config: OtlpConfig = toml::from_str(&format!(
-                "endpoint = \"{endpoint}\"\nprotocol = \"{protocol}\"\nmetrics = true"
+                "endpoint = \"{endpoint}\"\nprotocol = \"{protocol}\"\nmetrics = true\ntraces = true"
             ))
             .unwrap();
             async move {
                 let registry = Arc::new(MetricsRegistry::new());
                 let telemetry =
                     Telemetry::start(Some(&config), Some("node-1"), registry).unwrap().unwrap();
+                let tracer = telemetry.request_tracing().unwrap().tracer.clone();
+                opentelemetry::trace::Tracer::in_span(&tracer, "pending", |_| {});
                 let start = std::time::Instant::now();
                 telemetry.shutdown().await;
                 assert!(

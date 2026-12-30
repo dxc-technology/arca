@@ -288,6 +288,7 @@ dependencies = [
  "mimalloc",
  "mongodb",
  "opentelemetry",
+ "opentelemetry-http",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
  "prost",

@@ -13,6 +13,14 @@
 //! The `send_*` / `fetch_blob` methods are consumed by the write-path
 //! decorators (`ClusterBlobStore` / `ClusterMetadataStore`).
 
+use opentelemetry::propagation::TextMapPropagator;
+use opentelemetry::trace::{SpanKind, Status, TraceContextExt};
+use opentelemetry::KeyValue;
+use opentelemetry_http::HeaderInjector;
+use opentelemetry_sdk::propagation::TraceContextPropagator;
+use opentelemetry_sdk::trace::SdkTracer;
+
+use crate::traced_store::child_span;
 use std::time::Duration;
 
 use arca_auth::{sign_outbound_request, SignOutboundInput};
@@ -112,6 +120,8 @@ pub struct ClusterClient {
     node_id: String,
     /// Shared cluster secret (the secret half of the cluster credential).
     secret: String,
+    /// Set when `[monitoring.otlp]` enables traces.
+    tracer: Option<SdkTracer>,
 }
 
 impl ClusterClient {
@@ -141,7 +151,14 @@ impl ClusterClient {
             http,
             node_id: node_id.into(),
             secret: secret.into(),
+            tracer: None,
         })
+    }
+
+    /// Traces the calls made on behalf of a traced request.
+    pub fn with_tracer(mut self, tracer: Option<SdkTracer>) -> Self {
+        self.tracer = tracer;
+        self
     }
 
     /// Replicates a fully-formed object row verbatim to a peer
@@ -324,12 +341,13 @@ impl ClusterClient {
         let mut hmap = HeaderMap::new();
         push_signed_headers(&mut hmap, &headers, &auth);
 
-        let resp = self
+        let request = self
             .http
             .put(&url)
             .headers(hmap)
-            .body(Body::wrap_stream(body))
-            .send()
+            .body(Body::wrap_stream(body));
+        let resp = self
+            .send("cluster.send_blob", request)
             .await
             .map_err(|e| ClusterError::Network(e.to_string()))?;
         Self::check(resp).await
@@ -354,11 +372,12 @@ impl ClusterClient {
         let mut hmap = HeaderMap::new();
         push_signed_headers(&mut hmap, &headers, &auth);
 
-        let resp = self
+        let request = self
             .http
             .get(&url)
-            .headers(hmap)
-            .send()
+            .headers(hmap);
+        let resp = self
+            .send("cluster.fetch_blob", request)
             .await
             .map_err(|e| ClusterError::Network(e.to_string()))?;
         let status = resp.status().as_u16();
@@ -422,11 +441,8 @@ impl ClusterClient {
         let mut hmap = HeaderMap::new();
         push_signed_headers(&mut hmap, &headers, &auth);
 
-        self.http
-            .post(&url)
-            .headers(hmap)
-            .body(Body::from(body))
-            .send()
+        let request = self.http.post(&url).headers(hmap).body(Body::from(body));
+        self.send("cluster.post", request)
             .await
             .map_err(|e| ClusterError::Network(e.to_string()))
     }
@@ -474,11 +490,12 @@ impl ClusterClient {
         let mut hmap = HeaderMap::new();
         push_signed_headers(&mut hmap, &headers, &auth);
 
-        let resp = self
+        let request = self
             .http
             .get(&url)
-            .headers(hmap)
-            .send()
+            .headers(hmap);
+        let resp = self
+            .send("cluster.get", request)
             .await
             .map_err(|e| ClusterError::Network(e.to_string()))?;
         let status = resp.status().as_u16();
@@ -490,6 +507,35 @@ impl ClusterClient {
             .await
             .map(|b| b.to_vec())
             .map_err(|e| ClusterError::Network(e.to_string()))
+    }
+
+    /// Sends a request, in a client span when it serves a traced request. The
+    /// `traceparent` header is not signed: a peer that does not know it, or an
+    /// earlier version, ignores it.
+    async fn send(
+        &self,
+        name: &'static str,
+        request: reqwest::RequestBuilder,
+    ) -> reqwest::Result<reqwest::Response> {
+        let Some(tracer) = &self.tracer else {
+            return request.send().await;
+        };
+        let Some(cx) = child_span(tracer, name, SpanKind::Client) else {
+            return request.send().await;
+        };
+        let mut headers = HeaderMap::new();
+        TraceContextPropagator::new().inject_context(&cx, &mut HeaderInjector(&mut headers));
+        let result = request.headers(headers).send().await;
+        let span = cx.span();
+        match &result {
+            Ok(response) => span.set_attribute(KeyValue::new(
+                "http.response.status_code",
+                i64::from(response.status().as_u16()),
+            )),
+            Err(_) => span.set_status(Status::error("failed")),
+        }
+        span.end();
+        result
     }
 
     /// Computes the SigV4 `Authorization` header for the cluster credential.
@@ -720,5 +766,71 @@ mod tests {
             request_datetime: &datetime,
         };
         assert!(arca_auth::verify_request(&bad).is_err());
+    }
+
+    /// Answers one request with 200 and returns its head.
+    async fn capture_request(listener: tokio::net::TcpListener) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut head = Vec::new();
+        while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+            let mut chunk = [0; 1024];
+            let n = socket.read(&mut chunk).await.unwrap();
+            head.extend_from_slice(&chunk[..n]);
+        }
+        socket.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await.unwrap();
+        String::from_utf8_lossy(&head).to_lowercase()
+    }
+
+    #[tokio::test]
+    async fn traceparent_is_sent_only_for_a_traced_request() {
+        use opentelemetry::trace::{FutureExt, Tracer, TracerProvider};
+        use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
+
+        let exporter = InMemorySpanExporter::default();
+        let provider =
+            SdkTracerProvider::builder().with_simple_exporter(exporter.clone()).build();
+        let tracer = provider.tracer("test");
+        let request = opentelemetry::Context::new().with_span(tracer.start("request"));
+
+        for (tracer, context, traced) in [
+            (Some(tracer.clone()), request.clone(), true),
+            // A background worker, and traces turned off.
+            (Some(tracer.clone()), opentelemetry::Context::new(), false),
+            (None, request.clone(), false),
+        ] {
+            let client = ClusterClient::new("node-a", "s3cr3t", Duration::from_secs(5), None)
+                .unwrap()
+                .with_tracer(tracer);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint = format!("http://{}", listener.local_addr().unwrap());
+            let (head, answer) = tokio::join!(
+                capture_request(listener),
+                FutureExt::with_context(
+                    client.get_recv(&endpoint, "/cluster/v1/control-snapshot"),
+                    context,
+                ),
+            );
+            answer.unwrap();
+            if !traced {
+                assert!(!head.contains("traceparent"), "{head}");
+                continue;
+            }
+            // The peer's span hangs from the client span, not from the request.
+            let spans = exporter.get_finished_spans().unwrap();
+            let [span] = &spans[..] else { panic!("{spans:?}") };
+            assert_eq!(span.name, "cluster.get");
+            assert_eq!(span.parent_span_id, request.span().span_context().span_id());
+            let expected = format!(
+                "traceparent: 00-{}-{}-01",
+                span.span_context.trace_id(),
+                span.span_context.span_id()
+            );
+            assert!(head.contains(&expected), "{expected} not in {head}");
+            // Unsigned, so an earlier version accepts the request.
+            let signed = head.lines().find(|l| l.contains("signedheaders")).unwrap();
+            assert!(!signed.contains("traceparent"));
+        }
+        assert_eq!(exporter.get_finished_spans().unwrap().len(), 1);
     }
 }

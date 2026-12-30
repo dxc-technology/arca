@@ -594,6 +594,16 @@ pub struct OtlpConfig {
     /// Transport: `grpc` or `http` (protobuf).
     #[serde(default)]
     pub protocol: OtlpProtocol,
+    /// Export a trace for each request.
+    #[serde(default)]
+    pub traces: bool,
+    /// Share of the traces to record, from 0 to 1. Decided from the trace id,
+    /// so every node of a cluster decides alike and a client cannot force it.
+    #[serde(default = "default_trace_sample_ratio")]
+    pub trace_sample_ratio: f64,
+    /// Record object keys in the traces.
+    #[serde(default)]
+    pub trace_object_keys: bool,
     /// Export the metrics of `/admin/metrics`.
     #[serde(default)]
     pub metrics: bool,
@@ -658,6 +668,9 @@ impl OtlpConfig {
         }
         if self.metrics_interval_seconds == 0 {
             bail!("[monitoring.otlp] metrics_interval_seconds must be at least 1");
+        }
+        if !(0.0..=1.0).contains(&self.trace_sample_ratio) {
+            bail!("[monitoring.otlp] trace_sample_ratio must be between 0 and 1");
         }
         if self.ca_file.is_some() && url.scheme() != "https" {
             bail!("[monitoring.otlp] ca_file requires an https:// endpoint");
@@ -1217,6 +1230,10 @@ fn default_metrics_interval() -> u64 {
     60
 }
 
+fn default_trace_sample_ratio() -> f64 {
+    1.0
+}
+
 fn default_otlp_service_name() -> String {
     "arca".to_string()
 }
@@ -1341,7 +1358,8 @@ data_dir = "/data"
     #[test]
     fn otlp_defaults() {
         let otlp = monitoring("[otlp]\nendpoint = \"http://collector:4317\"").unwrap().otlp.unwrap();
-        assert!(!otlp.metrics);
+        assert!(!otlp.metrics && !otlp.traces && !otlp.trace_object_keys);
+        assert_eq!(otlp.trace_sample_ratio, 1.0);
         assert_eq!(otlp.protocol, OtlpProtocol::Grpc);
         assert_eq!(otlp.service_name, "arca");
         assert_eq!(otlp.metrics_interval_seconds, 60);
@@ -1358,6 +1376,8 @@ data_dir = "/data"
             ("endpoint = \"http://c:4317\"\nmetrics_interval_seconds = 0", "at least 1"),
             ("endpoint = \"http://c:4317\"\nca_file = \"/ca.pem\"", "requires an https"),
             ("endpoint = \"http://c:4317\"\nmetric = true", "unknown field"),
+            ("endpoint = \"http://c:4317\"\ntrace_sample_ratio = 1.5", "between 0 and 1"),
+            ("endpoint = \"http://c:4317\"\ntrace_sample_ratio = nan", "between 0 and 1"),
             ("endpoint = \"http://c:4317\"\nheaders = { \"a b\" = \"x\" }", "invalid header name"),
             ("endpoint = \"http://c:4317\"\nmetrics = true\n[metrics]\nenabled = false", "requires [monitoring.metrics]"),
         ] {

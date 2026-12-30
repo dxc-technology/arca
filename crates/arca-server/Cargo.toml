@@ -59,6 +59,7 @@ tonic = { workspace = true }
 tonic-prost = { workspace = true }
 prost = { workspace = true }
 opentelemetry = { workspace = true }
+opentelemetry-http = { workspace = true }
 opentelemetry_sdk = { workspace = true }
 opentelemetry-otlp = { workspace = true }
 bytes = { workspace = true }
@@ -72,7 +73,7 @@ thiserror = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
-# In-memory metric exporter.
+# In-memory exporters.
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
 tempfile = { workspace = true }
 # Paused clock for the worker interval tests.

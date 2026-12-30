@@ -23,6 +23,8 @@ mod rewrite_marker;
 mod serve;
 mod sigv4_http;
 mod telemetry;
+mod trace_request;
+mod traced_store;
 mod tls;
 mod tls_generate;
 mod vault;
@@ -357,6 +359,7 @@ async fn async_main(cli: Cli) -> Result<()> {
                 cluster_node_id.as_deref(),
                 metrics_registry.clone(),
             )?;
+            let request_tracing = telemetry.as_ref().and_then(|t| t.request_tracing());
 
             // Resolve limits config (with defaults when section is absent).
             let limits = config
@@ -466,7 +469,8 @@ async fn async_main(cli: Cli) -> Result<()> {
                     request_timeout,
                     cluster_tls_material.as_ref(),
                 )
-                .map_err(|e| anyhow::anyhow!("failed to build cluster client: {e}"))?;
+                .map_err(|e| anyhow::anyhow!("failed to build cluster client: {e}"))?
+                .with_tracer(request_tracing.as_ref().map(|t| t.tracer.clone()));
                 let raw: Arc<dyn arca_core::store::RawBlobOps> = fs_arc.clone();
 
                 let cluster_blob: Arc<dyn arca_core::store::BlobStore> =
@@ -581,6 +585,30 @@ async fn async_main(cli: Cli) -> Result<()> {
                 (cluster_blob, cluster_plain, cluster_meta)
             } else {
                 (blob, plain_blob, metadata)
+            };
+
+            // Outermost, so a span covers the whole call (cache, encryption,
+            // compression, cluster fan-out). Not mounted without traces.
+            let (blob, plain_blob, ssec_blob, metadata) = match &request_tracing {
+                Some(tracing) => {
+                    let trace_blob = |store| {
+                        Arc::new(traced_store::TracedBlobStore::new(store, tracing.tracer.clone()))
+                            as Arc<dyn arca_core::store::BlobStore>
+                    };
+                    (
+                        trace_blob(blob),
+                        plain_blob.map(trace_blob),
+                        Arc::new(traced_store::TracedSsecBlobOps::new(
+                            ssec_blob,
+                            tracing.tracer.clone(),
+                        )) as Arc<dyn arca_core::store::SsecBlobOps>,
+                        Arc::new(traced_store::TracedMetadataStore::new(
+                            metadata,
+                            tracing.tracer.clone(),
+                        )) as Arc<dyn arca_core::store::MetadataStore>,
+                    )
+                }
+                None => (blob, plain_blob, ssec_blob, metadata),
             };
 
             let mut state = AppStateInner {
@@ -853,8 +881,17 @@ async fn async_main(cli: Cli) -> Result<()> {
 
             let router = arca_proto::build_router_with_telemetry(
                 state,
-                telemetry.as_ref().map(|t| t.latency_observer()),
+                telemetry.as_ref().and_then(|t| t.latency_observer()),
             );
+
+            // Inside NormalizeLayer: spans need the routed path.
+            let router = match request_tracing {
+                Some(tracing) => router.layer(axum::middleware::from_fn_with_state(
+                    tracing,
+                    trace_request::trace_middleware,
+                )),
+                None => router,
+            };
 
             // NormalizeLayer must wrap the Router from outside so it runs
             // *before* Axum routing — saves the original URI in extensions for
