@@ -169,6 +169,7 @@ pub async fn audit_middleware<const TRACED: bool>(
     } else {
         None
     };
+    let request_id = request.extensions().get::<super::request_id::RequestId>().copied();
     let source_ip = source_ip(&request);
     let user_agent = request
         .headers()
@@ -222,13 +223,6 @@ pub async fn audit_middleware<const TRACED: bool>(
             parse_bucket_key(&path)
         };
 
-        let request_id = response
-            .headers()
-            .get("x-amz-request-id")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_string();
-
         // Resolve user_id from access key in a background task, then send to audit channel.
         let credentials = state.credentials.clone();
         let state2 = state.clone();
@@ -245,7 +239,7 @@ pub async fn audit_middleware<const TRACED: bool>(
             state2.send_audit(AuditEntry {
                 id: 0,
                 timestamp: chrono::Utc::now(),
-                request_id,
+                request_id: request_id.map(|id| id.0.to_string()).unwrap_or_default(),
                 operation: operation.to_string(),
                 bucket,
                 key,

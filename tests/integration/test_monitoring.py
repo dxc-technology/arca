@@ -9,6 +9,7 @@ import requests
 from botocore.auth import S3SigV4Auth
 from botocore.awsrequest import AWSRequest
 from botocore.credentials import Credentials
+from botocore.exceptions import ClientError
 
 
 @pytest.fixture
@@ -128,6 +129,19 @@ class TestAuditLog:
         assert "http_method" in entry
         assert "http_status" in entry
         assert "duration_ms" in entry
+
+    def test_audit_request_id_is_the_one_the_client_received(self, endpoint, creds, s3_client):
+        """The audit entry carries the x-amz-request-id of the response, errors included."""
+        ok = s3_client.list_buckets()["ResponseMetadata"]["HTTPHeaders"]["x-amz-request-id"]
+        with pytest.raises(ClientError) as refused:
+            s3_client.get_object(Bucket="no-such-bucket-request-id", Key="k")
+        failed = refused.value.response["ResponseMetadata"]["HTTPHeaders"]["x-amz-request-id"]
+        time.sleep(1)
+
+        resp = signed_request("GET", f"{endpoint}/admin/audit?limit=1000", creds)
+        operations = {e["request_id"]: e["operation"] for e in resp.json()["entries"]}
+        assert operations.get(ok) == "ListBuckets"
+        assert operations.get(failed) == "GetObject"
 
     def test_audit_filter_by_operation(self, endpoint, creds, s3_client):
         """Audit log can be filtered by operation name."""

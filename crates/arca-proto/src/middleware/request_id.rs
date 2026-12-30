@@ -17,8 +17,15 @@ use http::HeaderName;
 
 use crate::xml::error_response::ErrorRequestId;
 
-pub async fn request_id_middleware(request: axum::extract::Request, next: Next) -> Response {
-    let request_id = uuid::Uuid::new_v4().to_string();
+/// The id of the request, in its extensions. The layers inside this one cannot
+/// read it from the response: the header is added on the way out.
+#[derive(Clone, Copy)]
+pub struct RequestId(pub uuid::Uuid);
+
+pub async fn request_id_middleware(mut request: axum::extract::Request, next: Next) -> Response {
+    let id = uuid::Uuid::new_v4();
+    request.extensions_mut().insert(RequestId(id));
+    let request_id = id.to_string();
     let id2 = BASE64.encode(request_id.as_bytes());
 
     let mut response = next.run(request).await;
@@ -76,6 +83,25 @@ mod tests {
 
     async fn dummy_handler() -> &'static str {
         "ok"
+    }
+
+    #[tokio::test]
+    async fn inner_layers_see_the_id_the_client_receives() {
+        let app = Router::new()
+            .route(
+                "/",
+                get(|request: axum::extract::Request| async move {
+                    request.extensions().get::<RequestId>().unwrap().0.to_string()
+                }),
+            )
+            .layer(axum::middleware::from_fn(request_id_middleware));
+
+        use tower::ServiceExt as _;
+        let request = http::Request::get("/").body(Body::empty()).unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        let header = response.headers()["x-amz-request-id"].clone();
+        let seen = axum::body::to_bytes(response.into_body(), 100).await.unwrap();
+        assert_eq!(seen, header.as_bytes());
     }
 
     #[tokio::test]

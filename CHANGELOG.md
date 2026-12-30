@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **OpenTelemetry logs (OTLP).** With `logs = true`, the server log is also sent to the collector, at the current log level and with the trace id of the request. Audit records are not exported.
 - **Trace id in the audit log.** The entry of a traced request carries its trace id, in the Admin API and in the console, where it links to an external viewer when `trace_url_template` is set.
 
+### Fixed
+
+- **The request id was always empty in the audit log.** It now matches the `x-amz-request-id` the client received, so an error a client reports can be found in the log. Existing entries stay without one.
+
 ### Security
 
 - **The debug log no longer shows the signature of presigned URLs.** At log level `debug`, the logged request URI included `X-Amz-Signature`, `X-Amz-Credential` and `X-Amz-Security-Token`: whoever read the log could use the URL until it expired. They now read `REDACTED`.
