@@ -32,7 +32,7 @@ impl TeamStore for PgStore {
         .bind(team.created_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| ArcaError::Internal(format!("put_team: {e}")))?;
+        .map_err(|e| super::unique_or_internal("put_team", e))?;
 
         Ok(())
     }
@@ -88,7 +88,7 @@ impl TeamStore for PgStore {
                     .bind(team_id)
                     .fetch_optional(&self.pool)
                     .await
-                    .map_err(|e| ArcaError::Internal(format!("update_team: {e}")))?;
+                    .map_err(|e| super::unique_or_internal("update_team", e))?;
             return Ok(row.is_some());
         }
 
@@ -112,7 +112,7 @@ impl TeamStore for PgStore {
         let result = query
             .execute(&self.pool)
             .await
-            .map_err(|e| ArcaError::Internal(format!("update_team: {e}")))?;
+            .map_err(|e| super::unique_or_internal("update_team", e))?;
 
         Ok(result.rows_affected() > 0)
     }

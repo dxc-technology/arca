@@ -294,11 +294,10 @@ test_otlp_mode_is_isolated() {
     assert_contains "$(compose_calls | grep ' down ')" "-v" &&
     assert_eq "1" "$(compose_calls | grep -c ' down ')"
 }
-test_postgres_mode_runs_conditional_write_suite() {
+test_postgres_mode_runs_the_whole_integration_suite() {
     script_setup
     run_mode postgres &&
-    assert_contains "$(compose_calls | grep ' run ')" \
-        "integration/test_postgres.py integration/test_conditional_writes.py"
+    assert_contains "$(compose_calls | grep ' run ')" "ARCA_POSTGRES_BACKEND=1 test integration/ "
 }
 test_migrate_db_mode_is_isolated()           { isolated_mode_test migrate-db migrate-db; }
 test_migrate_topology_mode_is_isolated()     { isolated_mode_test migrate-topology migrate-topology; }

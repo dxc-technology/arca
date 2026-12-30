@@ -190,7 +190,13 @@ pub async fn update_grant(
             parsed_doc.as_ref(),
         )
         .await
-        .map_err(AdminError::from_store)?;
+        .map_err(|e| {
+            if e.to_string().contains("UNIQUE") {
+                AdminError::conflict("Grant name already exists")
+            } else {
+                AdminError::from_store(e)
+            }
+        })?;
 
     Ok(StatusCode::NO_CONTENT)
 }

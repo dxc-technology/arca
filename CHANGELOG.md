@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The request id was always empty in the audit log.** It now matches the `x-amz-request-id` the client received, so an error a client reports can be found in the log. Existing entries stay without one.
+- **`/admin/metrics` and `/admin/stats` did not work on PostgreSQL.** The connection was closed without a response, and the periodic metrics snapshot failed too.
+- **A name already in use answered 500 instead of 409.** On PostgreSQL when creating or renaming a user, team or grant, or adding a credential with a taken access key; on SQLite when renaming a grant.
 
 ### Security
 

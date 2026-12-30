@@ -1052,7 +1052,7 @@ impl MetadataStore for PgStore {
             "SELECT \
                 (SELECT COUNT(*) FROM buckets), \
                 (SELECT COUNT(*) FROM objects WHERE is_latest = TRUE AND is_delete_marker = FALSE), \
-                (SELECT COALESCE(SUM(size), 0) FROM objects WHERE is_latest = TRUE AND is_delete_marker = FALSE)",
+                (SELECT COALESCE(SUM(size), 0)::BIGINT FROM objects WHERE is_latest = TRUE AND is_delete_marker = FALSE)",
         )
         .fetch_one(&self.pool)
         .await

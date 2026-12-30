@@ -193,6 +193,15 @@ impl PgStore {
     }
 }
 
+/// The error of a statement that can hit a unique constraint. It is worded as
+/// SQLite words it, which is how the admin handlers recognise a name already
+/// taken; PostgreSQL's own message depends on the server's language.
+fn unique_or_internal(context: &str, e: sqlx_core::Error) -> ArcaError {
+    let unique = e.as_database_error().is_some_and(|db| db.is_unique_violation());
+    let detail = if unique { "UNIQUE constraint failed: " } else { "" };
+    ArcaError::Internal(format!("{context}: {detail}{e}"))
+}
+
 /// Ensures the `_migrations` tracking table exists.
 async fn ensure_migrations_table(pool: &sqlx_postgres::PgPool) -> Result<(), ArcaError> {
     sqlx_core::query::query(

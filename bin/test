@@ -713,27 +713,11 @@ run_postgres() {
     $COMPOSE up -d arca
     # Step 4: Wait for server to be ready
     wait_for_arca "$COMPOSE"
-    # Step 5: Run PostgreSQL-specific tests, plus the conditional-write suite
-    # (guards the CAS ordering in pg/metadata.rs), the versioning suite
-    # (guards the version-id-marker pagination in pg/metadata.rs) and the
-    # abort-vs-complete race (guards the upload row lock in pg/metadata.rs)
-    # and the owner recorded on rows (guards the delete-marker and bucket
-    # owner SQL and the multipart initiator column in pg/metadata.rs)
-    # and the multipart checksum (guards the objects.parts column and the
-    # multipart_uploads.checksum_type column in pg/metadata.rs) and the
-    # tagging suite (guards the tag-count subquery of GET/HEAD in
-    # pg/metadata.rs) and the RBAC side-door suite (guards the grant rewrite
-    # of PostgreSQL migration 0019) and the bucket suite (guards the cascade
-    # of DeleteBucket in pg/metadata.rs) and the audit log (its writer only
-    # logs a failed insert, guards pg/audit.rs)
+    # Step 5: Run the whole integration suite: every store method has its own
+    # SQL in pg/, and a wrong one only shows against a real server.
     $COMPOSE run --rm \
         -e ARCA_POSTGRES_BACKEND=1 \
-        test integration/test_postgres.py integration/test_conditional_writes.py \
-        integration/test_versioning.py integration/test_multipart_abort_race.py \
-        integration/test_object_owner.py integration/test_multipart_checksums.py \
-        integration/test_tagging.py integration/test_rbac_bypass.py \
-        integration/test_buckets.py \
-        integration/test_monitoring.py::TestAuditLog "$@"
+        test integration/ "$@"
     local rc=$?
 
     # Step 6: the seq reconciliation runs when the store opens, so it needs a

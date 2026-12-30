@@ -6213,6 +6213,8 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>The request id was always empty in the audit log.</strong> It now matches the <code>x-amz-request-id</code> the client received, so an error a client reports can be found in the log. Existing entries stay without one.</li>
+<li><strong><code>/admin/metrics</code> and <code>/admin/stats</code> did not work on PostgreSQL.</strong> The connection was closed without a response, and the periodic metrics snapshot failed too.</li>
+<li><strong>A name already in use answered 500 instead of 409.</strong> On PostgreSQL when creating or renaming a user, team or grant, or adding a credential with a taken access key; on SQLite when renaming a grant.</li>
 </ul>
 <h3 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h3>
 <ul>

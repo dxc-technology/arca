@@ -24,7 +24,7 @@ impl CredentialStore for PgStore {
         .bind(credential.created_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| ArcaError::Internal(format!("put_credential: {e}")))?;
+        .map_err(|e| super::unique_or_internal("put_credential", e))?;
 
         Ok(())
     }

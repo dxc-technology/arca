@@ -44,7 +44,7 @@ impl GrantStore for PgStore {
         .bind(grant.updated_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| ArcaError::Internal(format!("put_grant: {e}")))?;
+        .map_err(|e| super::unique_or_internal("put_grant", e))?;
 
         Ok(())
     }
@@ -137,7 +137,7 @@ impl GrantStore for PgStore {
         let result = query
             .execute(&self.pool)
             .await
-            .map_err(|e| ArcaError::Internal(format!("update_grant: {e}")))?;
+            .map_err(|e| super::unique_or_internal("update_grant", e))?;
 
         Ok(result.rows_affected() > 0)
     }

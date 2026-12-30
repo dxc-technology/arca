@@ -34,7 +34,7 @@ impl UserStore for PgStore {
         .bind(user.created_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| ArcaError::Internal(format!("put_user: {e}")))?;
+        .map_err(|e| super::unique_or_internal("put_user", e))?;
 
         Ok(())
     }
@@ -103,7 +103,7 @@ impl UserStore for PgStore {
                     .bind(user_id)
                     .fetch_optional(&self.pool)
                     .await
-                    .map_err(|e| ArcaError::Internal(format!("update_user: {e}")))?;
+                    .map_err(|e| super::unique_or_internal("update_user", e))?;
             return Ok(row.is_some());
         }
 
@@ -127,7 +127,7 @@ impl UserStore for PgStore {
         let result = query
             .execute(&self.pool)
             .await
-            .map_err(|e| ArcaError::Internal(format!("update_user: {e}")))?;
+            .map_err(|e| super::unique_or_internal("update_user", e))?;
 
         Ok(result.rows_affected() > 0)
     }

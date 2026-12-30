@@ -1412,3 +1412,59 @@ class TestAccessControlE2E:
             signed_request(
                 "DELETE", f"{endpoint}/admin/grants/{grant_id}", creds
             )
+
+
+# =============================================================================
+# Names already taken
+# =============================================================================
+
+
+class TestDuplicateNames:
+    """A name (or access key) already in use is a 409 on every metadata backend."""
+
+    DOCUMENT = {
+        "Version": "2012-10-17",
+        "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["*"]}],
+    }
+
+    @pytest.mark.parametrize(
+        "path, name_field, id_field, extra",
+        [
+            ("users", "username", "user_id", {}),
+            ("teams", "name", "team_id", {}),
+            ("grants", "name", "grant_id", {"document": DOCUMENT}),
+        ],
+    )
+    def test_rename_to_a_taken_name(self, endpoint, creds, path, name_field, id_field, extra):
+        names = [f"taken-{uuid.uuid4().hex[:8]}" for _ in range(2)]
+        ids = []
+        try:
+            for name in names:
+                resp = signed_request(
+                    "POST", f"{endpoint}/admin/{path}", creds, data={name_field: name, **extra}
+                )
+                assert resp.status_code == 201
+                ids.append(resp.json()[id_field])
+            resp = signed_request(
+                "PUT", f"{endpoint}/admin/{path}/{ids[1]}", creds, data={name_field: names[0]}
+            )
+            assert resp.status_code == 409, resp.text
+        finally:
+            for item in ids:
+                signed_request("DELETE", f"{endpoint}/admin/{path}/{item}", creds)
+
+    def test_credential_with_a_taken_access_key(self, endpoint, creds):
+        resp = signed_request(
+            "POST", f"{endpoint}/admin/users", creds, data={"username": f"dup-{uuid.uuid4().hex[:8]}"}
+        )
+        assert resp.status_code == 201
+        user_id = resp.json()["user_id"]
+        url = f"{endpoint}/admin/users/{user_id}/credentials"
+        key = f"AKIADUP{uuid.uuid4().hex[:13].upper()}"
+        data = {"description": "dup", "access_key_id": key, "secret_access_key": uuid.uuid4().hex}
+        try:
+            assert signed_request("POST", url, creds, data=data).status_code == 201
+            assert signed_request("POST", url, creds, data=data).status_code == 409
+        finally:
+            signed_request("DELETE", f"{endpoint}/admin/credentials/{key}", creds)
+            signed_request("DELETE", f"{endpoint}/admin/users/{user_id}", creds)
