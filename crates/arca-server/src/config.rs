@@ -566,6 +566,104 @@ pub struct MonitoringConfig {
     pub audit: Option<AuditConfig>,
     /// Metrics snapshot configuration.
     pub metrics: Option<MetricsConfig>,
+    /// OpenTelemetry export.
+    pub otlp: Option<OtlpConfig>,
+}
+
+impl MonitoringConfig {
+    /// Validates the monitoring configuration.
+    pub fn validate(&self) -> Result<()> {
+        let Some(otlp) = &self.otlp else {
+            return Ok(());
+        };
+        otlp.validate()?;
+        if otlp.metrics && self.metrics.as_ref().is_some_and(|m| !m.enabled) {
+            bail!("[monitoring.otlp] metrics = true requires [monitoring.metrics] enabled = true");
+        }
+        Ok(())
+    }
+}
+
+/// OpenTelemetry export over OTLP. Every signal is off by default.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OtlpConfig {
+    /// Base URL of the collector, e.g. `http://collector:4317` (gRPC) or
+    /// `http://collector:4318` (HTTP, `/v1/<signal>` is appended).
+    pub endpoint: String,
+    /// Transport: `grpc` or `http` (protobuf).
+    #[serde(default)]
+    pub protocol: OtlpProtocol,
+    /// Export the metrics of `/admin/metrics`.
+    #[serde(default)]
+    pub metrics: bool,
+    /// How often metrics are exported, in seconds.
+    #[serde(default = "default_metrics_interval")]
+    pub metrics_interval_seconds: u64,
+    /// `service.name` of the exported data.
+    #[serde(default = "default_otlp_service_name")]
+    pub service_name: String,
+    /// Headers sent with every export, e.g. for authentication.
+    #[serde(default)]
+    pub headers: SecretHeaders,
+    /// PEM file of a private CA that signed the collector's certificate,
+    /// trusted on top of the system roots.
+    pub ca_file: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OtlpProtocol {
+    #[default]
+    Grpc,
+    Http,
+}
+
+/// HTTP headers that may carry credentials: `Debug` shows only their names.
+#[derive(Clone, Default, Deserialize)]
+pub struct SecretHeaders(pub std::collections::BTreeMap<String, String>);
+
+impl std::fmt::Debug for SecretHeaders {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_map().entries(self.0.keys().map(|k| (k, "***"))).finish()
+    }
+}
+
+impl SecretHeaders {
+    /// Converts to a header map. Errors name the header, never its value.
+    pub fn to_header_map(&self) -> Result<http::HeaderMap> {
+        let mut map = http::HeaderMap::new();
+        for (name, value) in &self.0 {
+            let header = http::HeaderName::from_bytes(name.as_bytes())
+                .map_err(|_| anyhow::anyhow!("[monitoring.otlp] invalid header name \"{name}\""))?;
+            let mut value = http::HeaderValue::from_str(value).map_err(|_| {
+                anyhow::anyhow!("[monitoring.otlp] invalid value for header \"{name}\"")
+            })?;
+            value.set_sensitive(true);
+            map.insert(header, value);
+        }
+        Ok(map)
+    }
+}
+
+impl OtlpConfig {
+    fn validate(&self) -> Result<()> {
+        let url = reqwest::Url::parse(&self.endpoint)
+            .map_err(|e| anyhow::anyhow!("[monitoring.otlp] invalid endpoint: {e}"))?;
+        if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
+            bail!("[monitoring.otlp] endpoint must be an http:// or https:// URL");
+        }
+        if !url.username().is_empty() || url.password().is_some() {
+            bail!("[monitoring.otlp] endpoint must not contain credentials, use headers");
+        }
+        if self.metrics_interval_seconds == 0 {
+            bail!("[monitoring.otlp] metrics_interval_seconds must be at least 1");
+        }
+        if self.ca_file.is_some() && url.scheme() != "https" {
+            bail!("[monitoring.otlp] ca_file requires an https:// endpoint");
+        }
+        self.headers.to_header_map().map(|_| ())
+    }
 }
 
 /// Audit log configuration.
@@ -1119,6 +1217,10 @@ fn default_metrics_interval() -> u64 {
     60
 }
 
+fn default_otlp_service_name() -> String {
+    "arca".to_string()
+}
+
 /// Applies environment variable overrides to the loaded configuration.
 ///
 /// Supported variables:
@@ -1166,6 +1268,9 @@ pub fn load_config(path: &Path) -> Result<Config> {
     }
     if let Some(lifecycle) = &config.lifecycle {
         lifecycle.validate()?;
+    }
+    if let Some(monitoring) = &config.monitoring {
+        monitoring.validate()?;
     }
     if let Some(cluster) = &config.cluster {
         if cluster.enabled {
@@ -1225,6 +1330,56 @@ data_dir = "/data"
         assert_eq!(config.server.bind, "0.0.0.0");
         assert_eq!(config.server.port, 9000);
         assert_eq!(config.storage.data_dir, "/data");
+    }
+
+    fn monitoring(toml_str: &str) -> Result<MonitoringConfig> {
+        let config: MonitoringConfig = toml::from_str(toml_str)?;
+        config.validate()?;
+        Ok(config)
+    }
+
+    #[test]
+    fn otlp_defaults() {
+        let otlp = monitoring("[otlp]\nendpoint = \"http://collector:4317\"").unwrap().otlp.unwrap();
+        assert!(!otlp.metrics);
+        assert_eq!(otlp.protocol, OtlpProtocol::Grpc);
+        assert_eq!(otlp.service_name, "arca");
+        assert_eq!(otlp.metrics_interval_seconds, 60);
+    }
+
+    #[test]
+    fn otlp_rejects_invalid_settings() {
+        for (settings, expected) in [
+            ("metrics = true", "endpoint"),
+            ("endpoint = \"collector:4317\"", "endpoint must be"),
+            ("endpoint = \"nonsense\"", "invalid endpoint"),
+            ("endpoint = \"http://user:pw@collector:4317\"", "must not contain credentials"),
+            ("endpoint = \"http://c:4317\"\nprotocol = \"udp\"", "udp"),
+            ("endpoint = \"http://c:4317\"\nmetrics_interval_seconds = 0", "at least 1"),
+            ("endpoint = \"http://c:4317\"\nca_file = \"/ca.pem\"", "requires an https"),
+            ("endpoint = \"http://c:4317\"\nmetric = true", "unknown field"),
+            ("endpoint = \"http://c:4317\"\nheaders = { \"a b\" = \"x\" }", "invalid header name"),
+            ("endpoint = \"http://c:4317\"\nmetrics = true\n[metrics]\nenabled = false", "requires [monitoring.metrics]"),
+        ] {
+            let error = format!("{:#}", monitoring(&format!("[otlp]\n{settings}")).unwrap_err());
+            assert!(error.contains(expected), "{settings}: {error}");
+        }
+    }
+
+    #[test]
+    fn otlp_header_values_are_never_shown() {
+        let config = monitoring(
+            "[otlp]\nendpoint = \"http://c:4317\"\nheaders = { authorization = \"hidden-value\" }",
+        )
+        .unwrap();
+        let shown = format!("{config:?}");
+        assert!(shown.contains("authorization") && !shown.contains("hidden-value"), "{shown}");
+
+        let error = monitoring(
+            "[otlp]\nendpoint = \"http://c:4317\"\nheaders = { authorization = \"hidden\\nvalue\" }",
+        )
+        .unwrap_err();
+        assert!(!format!("{error:#}").contains("hidden"), "{error:#}");
     }
 
     #[test]

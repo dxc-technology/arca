@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **OpenTelemetry metrics export (OTLP).** `[monitoring.otlp]` sends the metrics of `/admin/metrics`, under the same names, to an OpenTelemetry collector over gRPC or HTTP, with optional TLS and authentication headers. Off by default: when it is not configured, nothing is added to the request path. A collector that is slow or down never delays a request.
+
 ## [0.38.0] — 2026-12-29
 
 ### Added

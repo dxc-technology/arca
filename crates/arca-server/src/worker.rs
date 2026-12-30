@@ -109,6 +109,10 @@ pub fn spawn_metrics_worker(state: &AppState, interval_seconds: u64) -> Option<B
                     }
                 };
 
+                if let Some(ref registry) = registry {
+                    registry.set_store_stats(stats.clone());
+                }
+
                 let active_connections = registry
                     .as_ref()
                     .map(|r| r.active_connections.load(std::sync::atomic::Ordering::Relaxed))

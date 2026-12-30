@@ -40,7 +40,7 @@ rcgen = { workspace = true }
 x509-parser = { workspace = true }
 time = { workspace = true }
 base64 = { workspace = true }
-reqwest = { workspace = true }
+reqwest = { workspace = true, features = ["blocking"] }
 uuid = { workspace = true }
 libc = { workspace = true }
 mimalloc = { workspace = true }
@@ -58,6 +58,9 @@ lettre = { workspace = true }
 tonic = { workspace = true }
 tonic-prost = { workspace = true }
 prost = { workspace = true }
+opentelemetry = { workspace = true }
+opentelemetry_sdk = { workspace = true }
+opentelemetry-otlp = { workspace = true }
 bytes = { workspace = true }
 tokio-stream = { workspace = true }
 tokio-util = { workspace = true }
@@ -69,6 +72,8 @@ thiserror = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
+# In-memory metric exporter.
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 tempfile = { workspace = true }
 # Paused clock for the worker interval tests.
 tokio = { workspace = true, features = ["test-util"] }

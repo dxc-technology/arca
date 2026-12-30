@@ -1578,6 +1578,7 @@ Used by:
 Used by:
 
 - nkeys 0.4.5
+- opentelemetry-proto 0.33.1
 
 ```
                                  Apache License
@@ -2007,6 +2008,10 @@ Used by:
 - aws-lc-sys 0.45.0
 - mongodb-internal-macros 3.7.0
 - mongodb 3.7.0
+- opentelemetry-http 0.33.1
+- opentelemetry-otlp 0.33.1
+- opentelemetry 0.33.1
+- opentelemetry_sdk 0.33.1
 - rumqttc 0.25.1
 - ryu 1.0.23
 - sync_wrapper 1.0.2
@@ -4683,6 +4688,7 @@ Used by:
 
 - futures-channel 0.3.32
 - futures-core 0.3.32
+- futures-executor 0.3.32
 - futures-io 0.3.32
 - futures-macro 0.3.32
 - futures-sink 0.3.32
@@ -7481,6 +7487,7 @@ SOFTWARE.
 Used by:
 
 - tonic-build 0.14.6
+- tonic-types 0.14.6
 - tonic 0.14.6
 
 ```

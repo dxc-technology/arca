@@ -22,6 +22,7 @@ mod replicator;
 mod rewrite_marker;
 mod serve;
 mod sigv4_http;
+mod telemetry;
 mod tls;
 mod tls_generate;
 mod vault;
@@ -349,6 +350,13 @@ async fn async_main(cli: Cli) -> Result<()> {
                 metrics_registry.set_compression(m.clone());
             }
             let metrics_registry = Arc::new(metrics_registry);
+            // `None` unless [monitoring.otlp] enables a signal: nothing is
+            // mounted on the request path then.
+            let telemetry = telemetry::Telemetry::start(
+                config.monitoring.as_ref().and_then(|m| m.otlp.as_ref()),
+                cluster_node_id.as_deref(),
+                metrics_registry.clone(),
+            )?;
 
             // Resolve limits config (with defaults when section is absent).
             let limits = config
@@ -843,7 +851,10 @@ async fn async_main(cli: Cli) -> Result<()> {
             let addr = format!("{}:{}", config.server.bind, config.server.port);
             tracing::info!("Starting Arca on {addr}");
 
-            let router = arca_proto::build_router(state);
+            let router = arca_proto::build_router_with_telemetry(
+                state,
+                telemetry.as_ref().map(|t| t.latency_observer()),
+            );
 
             // NormalizeLayer must wrap the Router from outside so it runs
             // *before* Axum routing — saves the original URI in extensions for
@@ -946,6 +957,9 @@ async fn async_main(cli: Cli) -> Result<()> {
                 }
             }
 
+            if let Some(telemetry) = telemetry {
+                telemetry.shutdown().await;
+            }
             tracing::info!("Arca stopped");
         }
 

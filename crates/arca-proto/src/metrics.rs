@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use arca_core::store::CompressionMetrics;
+use arca_core::StorageStats;
 
 /// Thread-safe metrics registry.
 #[derive(Debug)]
@@ -27,10 +28,12 @@ pub struct MetricsRegistry {
     pub blobs_reclaimed: AtomicU64,
     /// Optional compression metrics (owned by `CompressingBlobStore`).
     pub compression: Option<Arc<CompressionMetrics>>,
+    /// Totals read by the last run of the metrics snapshot worker.
+    store_stats: RwLock<Option<StorageStats>>,
 }
 
 /// Predefined histogram bucket boundaries in milliseconds.
-const BUCKET_BOUNDS_MS: &[u64] = &[1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
+pub const BUCKET_BOUNDS_MS: &[u64] = &[1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
 
 /// Per-operation latency histogram with fixed buckets.
 #[derive(Debug)]
@@ -76,6 +79,7 @@ impl MetricsRegistry {
             blob_delete_failures: AtomicU64::new(0),
             blobs_reclaimed: AtomicU64::new(0),
             compression: None,
+            store_stats: RwLock::new(None),
         }
     }
 
@@ -93,6 +97,25 @@ impl MetricsRegistry {
     /// per-algorithm byte counters and skip reasons.
     pub fn set_compression(&mut self, metrics: Arc<CompressionMetrics>) {
         self.compression = Some(metrics);
+    }
+
+    /// Publish the totals the metrics snapshot worker has just read.
+    pub fn set_store_stats(&self, stats: StorageStats) {
+        *self.store_stats.write().unwrap() = Some(stats);
+    }
+
+    /// The last published totals, `None` before the first snapshot.
+    pub fn store_stats(&self) -> Option<StorageStats> {
+        self.store_stats.read().unwrap().clone()
+    }
+
+    /// Requests counted so far, as (operation, status class, count).
+    pub fn request_counts(&self) -> Vec<(String, String, u64)> {
+        let counters = self.counters.read().unwrap();
+        counters
+            .iter()
+            .map(|((op, status), n)| (op.clone(), status.clone(), n.load(Ordering::Relaxed)))
+            .collect()
     }
 
     /// Record a completed request.

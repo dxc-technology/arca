@@ -127,6 +127,12 @@ tonic-prost = "0.14"
 prost = "0.14"
 tonic-prost-build = "0.14"
 
+# OpenTelemetry export (OTLP). The SDK runs its exporters on threads of its own,
+# outside the tokio runtime, so OTLP over HTTP needs the blocking reqwest client.
+opentelemetry = { version = "0.33", default-features = false, features = ["metrics"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["metrics"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["metrics", "grpc-tonic", "tls-ring", "tls-roots", "http-proto", "reqwest-blocking-client"] }
+
 # TLS
 rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }

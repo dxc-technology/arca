@@ -33,6 +33,15 @@ use crate::state::AppState;
 /// and virtual-hosted-style addressing).
 /// Auth reads the original URI from request extensions (set by NormalizeLayer).
 pub fn build_router(state: AppState) -> Router {
+    build_router_with_telemetry(state, None)
+}
+
+/// [`build_router`], plus the latency middleware when an observer is given.
+/// Without one the two routers are identical.
+pub fn build_router_with_telemetry(
+    state: AppState,
+    latency_observer: Option<middleware::telemetry::LatencyObserver>,
+) -> Router {
     // --- S3 router ---
     let mut s3_app = Router::new()
         // Service-level: ListBuckets
@@ -360,7 +369,7 @@ pub fn build_router(state: AppState) -> Router {
     //   FailureLog → RequestId → Validate → IP RateLimit → Audit → Trace → CORS → then the
     //   per-router layers (S3: MaintenanceDrain → Auth → Credential RateLimit
     //   → [VirtualHost]; admin and cluster: their own auth) → Handlers
-    Router::new()
+    let app = Router::new()
         .nest("/admin", admin)
         .nest("/cluster", cluster_router)
         .merge(s3_app)
@@ -375,7 +384,16 @@ pub fn build_router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::audit::audit_middleware,
-        ))
+        ));
+    // Next to Audit, which feeds the internal metrics: both see the same requests.
+    let app = match latency_observer {
+        Some(observer) => app.layer(axum::middleware::from_fn_with_state(
+            observer,
+            middleware::telemetry::latency_middleware,
+        )),
+        None => app,
+    };
+    app
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::rate_limit::ip_rate_limit_middleware,
