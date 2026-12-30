@@ -633,6 +633,11 @@ async fn async_main(cli: Cli) -> Result<()> {
                 grants,
                 server_config,
                 config_region: config.server.region.clone(),
+                trace_url_template: config
+                    .monitoring
+                    .as_ref()
+                    .and_then(|m| m.otlp.as_ref())
+                    .and_then(|otlp| otlp.trace_url_template.clone()),
                 started_at: std::time::Instant::now(),
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 tls_enabled,
@@ -894,6 +899,7 @@ async fn async_main(cli: Cli) -> Result<()> {
                 state,
                 arca_proto::RouterTelemetry {
                     latency_observer: telemetry.as_ref().and_then(|t| t.latency_observer()),
+                    trace_ids: request_tracing.is_some(),
                     cluster_layer: request_tracing.clone().map(|tracing| {
                         Box::new(move |routes: axum::Router<arca_proto::AppState>| {
                             routes.layer(axum::middleware::from_fn_with_state(

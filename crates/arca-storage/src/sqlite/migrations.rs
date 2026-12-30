@@ -631,6 +631,12 @@ const MIGRATIONS: &[Migration] = &[
         // of the tags across nodes, as lock_updated_at does for the lock state.
         sql: "ALTER TABLE objects ADD COLUMN tags_updated_at TEXT;",
     },
+    Migration {
+        version: 32,
+        description: "Add trace_id to audit_log (OpenTelemetry)",
+        // NULL when the request was not traced.
+        sql: "ALTER TABLE audit_log ADD COLUMN trace_id TEXT;",
+    },
 ];
 
 /// Ensures the `_migrations` tracking table exists.
@@ -738,7 +744,7 @@ mod tests {
         run_migrations(&conn).unwrap();
 
         let version = current_version(&conn).unwrap();
-        assert_eq!(version, 31);
+        assert_eq!(version, 32);
 
         // Verify credentials table exists
         let count: u32 = conn
@@ -788,12 +794,12 @@ mod tests {
         run_migrations(&conn).unwrap();
 
         let version = current_version(&conn).unwrap();
-        assert_eq!(version, 31);
+        assert_eq!(version, 32);
 
         let count: u32 = conn
             .query_row("SELECT COUNT(*) FROM _migrations", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(count, 31);
+        assert_eq!(count, 32);
     }
 
     /// v30 removes what buckets deleted by earlier versions left behind.

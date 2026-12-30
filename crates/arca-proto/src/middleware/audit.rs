@@ -143,7 +143,10 @@ fn source_ip(request: &axum::extract::Request) -> Option<String> {
 /// Audit middleware. Runs outermost (before auth) to capture all requests.
 /// Extracts the access key from the Authorization header before auth runs,
 /// then looks up the user asynchronously in the spawned audit task.
-pub async fn audit_middleware(
+///
+/// `TRACED` is chosen when the router is built: only the traced variant looks
+/// for a trace id.
+pub async fn audit_middleware<const TRACED: bool>(
     State(state): State<AppState>,
     request: axum::extract::Request,
     next: Next,
@@ -161,6 +164,11 @@ pub async fn audit_middleware(
     // Extract access key from Authorization header BEFORE auth consumes the request
     let access_key_id = if is_options { None } else { extract_access_key(&request) };
 
+    let trace_id = if TRACED {
+        request.extensions().get::<super::telemetry::TraceId>().map(|id| id.0.clone())
+    } else {
+        None
+    };
     let source_ip = source_ip(&request);
     let user_agent = request
         .headers()
@@ -252,6 +260,7 @@ pub async fn audit_middleware(
                 bytes_received: content_length,
                 duration_ms,
                 user_agent,
+                trace_id,
             });
         });
     }

@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=settings-source-1';
-import { nodeSelectorMixin } from '../node-selector.js?v=settings-source-1';
+import { api } from '../api.js?v=audit-trace-1';
+import { nodeSelectorMixin } from '../node-selector.js?v=audit-trace-1';
 
 // ==================== REPLICATION — SHARED ====================
 

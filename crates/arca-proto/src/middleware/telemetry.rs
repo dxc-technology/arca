@@ -13,6 +13,10 @@ use axum::response::Response;
 
 use super::audit::classify_operation;
 
+/// The trace id of a recorded request, set in its extensions for the audit log.
+#[derive(Clone)]
+pub struct TraceId(pub String);
+
 /// Receives the operation and the latency in milliseconds of every request.
 pub type LatencyObserver = Arc<dyn Fn(&'static str, u64) + Send + Sync>;
 

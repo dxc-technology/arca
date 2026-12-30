@@ -73,12 +73,16 @@ pub(crate) async fn audit_page(
         .await
         .map_err(AdminError::from_store)?;
 
-    Ok(serde_json::json!({
+    let mut page = serde_json::json!({
         "entries": entries,
         "total": total,
         "offset": filter.offset,
         "limit": filter.limit,
-    }))
+    });
+    if let Some(template) = &state.trace_url_template {
+        page["trace_url_template"] = template.as_str().into();
+    }
+    Ok(page)
 }
 
 /// GET /admin/audit — list audit log entries with optional filters.

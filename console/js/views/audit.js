@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=settings-source-1';
-import { nodeSelectorMixin } from '../node-selector.js?v=settings-source-1';
+import { api } from '../api.js?v=audit-trace-1';
+import { nodeSelectorMixin } from '../node-selector.js?v=audit-trace-1';
 
 // Operations grouped by category
 const OP_CATEGORIES = {
@@ -42,6 +42,7 @@ export function auditView() {
     limit: Number(sessionStorage.getItem('audit_page_size')) || 50,
     autoRefresh: null,
     selectedEntry: null,
+    traceUrlTemplate: null,
     showClearModal: false,
     clearConfirmText: '',
     clearing: false,
@@ -243,6 +244,7 @@ export function auditView() {
         const data = await api.adminGet('/audit?' + params.toString() + this.nodeQuery());
         this._rawEntries = data.entries || [];
         this._rawTotal = data.total || 0;
+        this.traceUrlTemplate = data.trace_url_template || null;
         this.captureNodeMeta(data);
       } catch (e) {
         console.error('Failed to load audit log:', e);
@@ -278,6 +280,12 @@ export function auditView() {
     lastPage() { this.page = this.totalPages - 1; },
 
     selectEntry(entry) { this.selectedEntry = this.selectedEntry?.id === entry.id ? null : entry; },
+
+    // Link to the external trace viewer, or null when none is configured
+    traceUrl(entry) {
+      if (!entry?.trace_id || !this.traceUrlTemplate) return null;
+      return this.traceUrlTemplate.replaceAll('{trace_id}', encodeURIComponent(entry.trace_id));
+    },
 
     async clearAllAudit() {
       this.clearing = true;

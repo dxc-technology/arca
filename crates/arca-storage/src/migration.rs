@@ -293,6 +293,7 @@ pub const TABLES: &[TableDesc] = &[
             col("bytes_received", Int),
             col("duration_ms", Int),
             col("user_agent", Text),
+            col("trace_id", Text),
         ],
     },
     TableDesc {

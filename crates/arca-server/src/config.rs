@@ -605,6 +605,9 @@ pub struct OtlpConfig {
     /// Record object keys in the traces.
     #[serde(default)]
     pub trace_object_keys: bool,
+    /// URL of a trace in an external viewer, for the console, e.g.
+    /// `https://jaeger.example.com/trace/{trace_id}`.
+    pub trace_url_template: Option<String>,
     /// Export the server log, filtered by the log level. Audit records are
     /// not part of it.
     #[serde(default)]
@@ -676,6 +679,17 @@ impl OtlpConfig {
         }
         if !(0.0..=1.0).contains(&self.trace_sample_ratio) {
             bail!("[monitoring.otlp] trace_sample_ratio must be between 0 and 1");
+        }
+        if let Some(template) = &self.trace_url_template {
+            let url = reqwest::Url::parse(&template.replace("{trace_id}", "0"))
+                .map_err(|e| anyhow::anyhow!("[monitoring.otlp] invalid trace_url_template: {e}"))?;
+            // The console renders it as a link: no other scheme.
+            if !matches!(url.scheme(), "http" | "https") || !template.contains("{trace_id}") {
+                bail!(
+                    "[monitoring.otlp] trace_url_template must be an http:// or https:// URL \
+                     that contains {{trace_id}}"
+                );
+            }
         }
         if self.ca_file.is_some() && url.scheme() != "https" {
             bail!("[monitoring.otlp] ca_file requires an https:// endpoint");
@@ -1382,6 +1396,8 @@ data_dir = "/data"
             ("endpoint = \"http://c:4317\"\nca_file = \"/ca.pem\"", "requires an https"),
             ("endpoint = \"http://c:4317\"\nmetric = true", "unknown field"),
             ("endpoint = \"http://c:4317\"\ntrace_sample_ratio = 1.5", "between 0 and 1"),
+            ("endpoint = \"http://c:4317\"\ntrace_url_template = \"javascript:alert({trace_id})\"", "must be an http"),
+            ("endpoint = \"http://c:4317\"\ntrace_url_template = \"https://jaeger/trace\"", "contains {trace_id}"),
             ("endpoint = \"http://c:4317\"\ntrace_sample_ratio = nan", "between 0 and 1"),
             ("endpoint = \"http://c:4317\"\nheaders = { \"a b\" = \"x\" }", "invalid header name"),
             ("endpoint = \"http://c:4317\"\nmetrics = true\n[metrics]\nenabled = false", "requires [monitoring.metrics]"),

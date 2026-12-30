@@ -82,6 +82,8 @@ pub struct AppStateInner {
     pub server_config: Arc<dyn ServerConfigStore>,
     /// S3 region from config file (when set, locked and read-only from console).
     pub config_region: Option<String>,
+    /// URL of a trace in an external viewer, with a `{trace_id}` placeholder.
+    pub trace_url_template: Option<String>,
     pub started_at: std::time::Instant,
     pub version: String,
     pub tls_enabled: bool,
@@ -562,6 +564,7 @@ mod audit_writer_tests {
                 bytes_received: 0,
                 duration_ms: 0,
                 user_agent: None,
+                trace_id: None,
             },
         }
     }

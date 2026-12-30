@@ -71,6 +71,7 @@ fn row_to_audit_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<AuditEntry> {
         bytes_received: row.get::<_, i64>("bytes_received")? as u64,
         duration_ms: row.get::<_, i64>("duration_ms")? as u64,
         user_agent: row.get("user_agent")?,
+        trace_id: row.get("trace_id")?,
     })
 }
 
@@ -84,8 +85,8 @@ impl AuditStore for SqliteStore {
                     "INSERT INTO audit_log (timestamp, request_id, operation, bucket, key,
                         version_id, user_id, access_key_id, source_ip, http_method,
                         http_status, error_code, bytes_sent, bytes_received, duration_ms,
-                        user_agent)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                        user_agent, trace_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
                     params![
                         entry.timestamp.to_rfc3339(),
                         entry.request_id,
@@ -103,6 +104,7 @@ impl AuditStore for SqliteStore {
                         entry.bytes_received as i64,
                         entry.duration_ms as i64,
                         entry.user_agent,
+                        entry.trace_id,
                     ],
                 )?;
                 Ok(())
@@ -121,8 +123,8 @@ impl AuditStore for SqliteStore {
                         "INSERT INTO audit_log (timestamp, request_id, operation, bucket, key,
                             version_id, user_id, access_key_id, source_ip, http_method,
                             http_status, error_code, bytes_sent, bytes_received, duration_ms,
-                            user_agent)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
+                            user_agent, trace_id)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"
                     )?;
                     for entry in &entries {
                         stmt.execute(params![
@@ -142,6 +144,7 @@ impl AuditStore for SqliteStore {
                             entry.bytes_received as i64,
                             entry.duration_ms as i64,
                             entry.user_agent,
+                            entry.trace_id,
                         ])?;
                     }
                 }
@@ -241,6 +244,7 @@ mod tests {
             bytes_received: 0,
             duration_ms: 5,
             user_agent: Some("boto3/1.26".to_string()),
+            trace_id: None,
         }
     }
 
@@ -326,5 +330,22 @@ mod tests {
         // Total count
         let count = store.count_audit_entries(&AuditFilter::default()).await.unwrap();
         assert_eq!(count, 10);
+    }
+
+    #[tokio::test]
+    async fn trace_id_round_trips() {
+        let store = SqliteStore::open_in_memory().await.unwrap();
+        let mut traced = sample_entry("GetObject", Some("b"));
+        traced.trace_id = Some("0af7651916cd43dd8448eb211c80319c".to_string());
+        store.insert_audit_entry(&traced).await.unwrap();
+        let batch = [traced.clone(), sample_entry("PutObject", Some("b"))];
+        store.insert_audit_entries_batch(&batch).await.unwrap();
+
+        let entries = store.list_audit_entries(&AuditFilter::default()).await.unwrap();
+        for entry in &entries {
+            let expected = traced.trace_id.as_ref().filter(|_| entry.operation == "GetObject");
+            assert_eq!(entry.trace_id.as_ref(), expected);
+        }
+        assert_eq!(entries.len(), 3);
     }
 }

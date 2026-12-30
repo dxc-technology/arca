@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use arca_proto::middleware::audit::classify_operation;
+use arca_proto::middleware::telemetry::TraceId;
 use arca_proto::s3_operation::split_routed_path;
 use axum::extract::{MatchedPath, Request, State};
 use axum::middleware::Next;
@@ -70,7 +71,7 @@ async fn run_in_span(
     name: Cow<'static, str>,
     mut attributes: Vec<KeyValue>,
     parent: Context,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
     attributes.push(KeyValue::new("http.request.method", request.method().to_string()));
@@ -80,6 +81,10 @@ async fn run_in_span(
         .with_attributes(attributes)
         .start_with_context(tracer, &parent);
     let cx = parent.with_span(span);
+    let trace = cx.span().span_context().clone();
+    if trace.is_sampled() {
+        request.extensions_mut().insert(TraceId(trace.trace_id().to_string()));
+    }
 
     let response = next.run(request).with_context(cx.clone()).await;
 
@@ -244,6 +249,30 @@ mod tests {
             recorded += spans("/photos/k", Some(&chosen), false, 0.1, 200).await.len();
         }
         assert!((30..200).contains(&recorded), "{recorded} of 1000 at ratio 0.1");
+    }
+
+    #[tokio::test]
+    async fn only_a_recorded_request_carries_its_trace_id() {
+        for (ratio, expected) in [(1.0, TRACE), (0.0, "none")] {
+            let provider = SdkTracerProvider::builder().with_sampler(sampler(ratio)).build();
+            let state = Arc::new(RequestTracing {
+                tracer: provider.tracer("test"),
+                object_keys: false,
+                sample_ratio: ratio,
+            });
+            let app = Router::new()
+                .fallback(|request: Request| async move {
+                    let id = request.extensions().get::<TraceId>();
+                    id.map_or("none".to_string(), |id| id.0.clone())
+                })
+                .layer(axum::middleware::from_fn_with_state(state, trace_middleware));
+            let request = http::Request::get("/photos/k")
+                .header("traceparent", format!("00-{TRACE}-{PARENT}-01"))
+                .body(Body::empty())
+                .unwrap();
+            let body = app.oneshot(request).await.unwrap().into_body();
+            assert_eq!(axum::body::to_bytes(body, 100).await.unwrap(), expected);
+        }
     }
 
     #[tokio::test]

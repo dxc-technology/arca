@@ -1,4 +1,4 @@
-import { api } from '../api.js?v=settings-source-1';
+import { api } from '../api.js?v=audit-trace-1';
 
 export function usersView() {
   return {

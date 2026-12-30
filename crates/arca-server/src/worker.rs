@@ -867,6 +867,7 @@ async fn write_lifecycle_audit(
             bytes_received: 0,
             duration_ms: 0,
             user_agent: Some("arca-lifecycle-worker".to_string()),
+            trace_id: None,
         };
         if let Err(e) = store.insert_audit_entry(&entry).await {
             tracing::warn!(error = %e, "lifecycle: failed to write audit entry");

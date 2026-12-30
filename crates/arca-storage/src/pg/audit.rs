@@ -27,6 +27,7 @@ fn row_to_audit_entry(row: &sqlx_postgres::PgRow) -> AuditEntry {
         bytes_received: row.get::<i64, _>("bytes_received") as u64,
         duration_ms: row.get::<i64, _>("duration_ms") as u64,
         user_agent: row.get("user_agent"),
+        trace_id: row.get("trace_id"),
     }
 }
 
@@ -37,8 +38,8 @@ impl AuditStore for PgStore {
             "INSERT INTO audit_log (timestamp, request_id, operation, bucket, key,
                 version_id, user_id, access_key_id, source_ip, http_method,
                 http_status, error_code, bytes_sent, bytes_received, duration_ms,
-                user_agent)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                user_agent, trace_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
         )
         .bind(entry.timestamp)
         .bind(&entry.request_id)
@@ -56,6 +57,7 @@ impl AuditStore for PgStore {
         .bind(entry.bytes_received as i64)
         .bind(entry.duration_ms as i64)
         .bind(&entry.user_agent)
+        .bind(&entry.trace_id)
         .execute(&self.pool)
         .await
         .map_err(|e| ArcaError::Internal(format!("insert_audit_entry: {e}")))?;
@@ -72,8 +74,8 @@ impl AuditStore for PgStore {
                 "INSERT INTO audit_log (timestamp, request_id, operation, bucket, key,
                     version_id, user_id, access_key_id, source_ip, http_method,
                     http_status, error_code, bytes_sent, bytes_received, duration_ms,
-                    user_agent)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                    user_agent, trace_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
             )
             .bind(entry.timestamp)
             .bind(&entry.request_id)
@@ -91,6 +93,7 @@ impl AuditStore for PgStore {
             .bind(entry.bytes_received as i64)
             .bind(entry.duration_ms as i64)
             .bind(&entry.user_agent)
+            .bind(&entry.trace_id)
             .execute(&mut *tx)
             .await
             .map_err(|e| ArcaError::Internal(format!("insert_audit_entries_batch: {e}")))?;

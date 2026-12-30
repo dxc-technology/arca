@@ -70,7 +70,7 @@
        The ?v=... query param is fingerprinted per console version so browser
        caches never pin stale code across console upgrades. Keep this in sync
        with window.ARCA_CONSOLE_VERSION above. -->
-  <script type="module" src="/js/app.js?v=settings-source-1"></script>
+  <script type="module" src="/js/app.js?v=audit-trace-1"></script>
 
   <!-- Alpine.js -->
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -4213,6 +4213,12 @@
                     <div>
                       <div class="text-xs text-vault-muted mb-1">Request ID</div>
                       <div class="text-sm font-mono break-all text-vault-muted" x-text="selectedEntry.request_id"></div>
+                    </div>
+                    <div x-show="selectedEntry.trace_id">
+                      <div class="text-xs text-vault-muted mb-1">Trace ID</div>
+                      <a x-show="traceUrl(selectedEntry)" :href="traceUrl(selectedEntry)" target="_blank" rel="noopener noreferrer"
+                        class="text-sm font-mono break-all text-vault-accent hover:underline" title="Open trace in new tab" x-text="selectedEntry.trace_id"></a>
+                      <div x-show="!traceUrl(selectedEntry)" class="text-sm font-mono break-all text-vault-muted" x-text="selectedEntry.trace_id"></div>
                     </div>
                   </div>
                 </template>

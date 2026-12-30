@@ -8,8 +8,7 @@ use http::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, ETAG};
 use http::{HeaderName, Method};
 use tower_http::cors::{AllowHeaders, CorsLayer};
 use tower_http::classify::ServerErrorsFailureClass;
-use tower_http::trace::{DefaultMakeSpan, OnFailure, OnRequest, OnResponse, TraceLayer};
-use tracing::Level;
+use tower_http::trace::{OnFailure, OnRequest, OnResponse, TraceLayer};
 
 use crate::handlers::{admin, admin_export, admin_grants, admin_import, admin_monitoring, admin_notifications, admin_presigned_urls, admin_replication, admin_settings, admin_teams, admin_users, archive, bucket, cluster, maintenance, object};
 use crate::middleware;
@@ -44,6 +43,8 @@ pub struct RouterTelemetry {
     /// Added to the authenticated cluster routes, inside their authentication:
     /// it only sees requests signed by a peer.
     pub cluster_layer: Option<Box<dyn FnOnce(Router<AppState>) -> Router<AppState>>>,
+    /// Requests may carry a `TraceId` extension: record it in the audit log.
+    pub trace_ids: bool,
 }
 
 /// [`build_router`], plus the given telemetry layers.
@@ -390,15 +391,22 @@ pub fn build_router_with_telemetry(
         .layer(cors)
         .layer(
             TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::new().level(Level::DEBUG))
+                .make_span_with(request_span)
                 .on_request(RequestLogger)
                 .on_response(ResponseLogger)
                 .on_failure(BodyFailureLogger),
-        )
-        .layer(axum::middleware::from_fn_with_state(
+        );
+    let app = if telemetry.trace_ids {
+        app.layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            middleware::audit::audit_middleware,
-        ));
+            middleware::audit::audit_middleware::<true>,
+        ))
+    } else {
+        app.layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            middleware::audit::audit_middleware::<false>,
+        ))
+    };
     // Next to Audit, which feeds the internal metrics: both see the same requests.
     let app = match telemetry.latency_observer {
         Some(observer) => app.layer(axum::middleware::from_fn_with_state(
@@ -427,6 +435,41 @@ pub fn build_router_with_telemetry(
         .with_state(state)
 }
 
+/// A request URI as the log may show it: the query parameters that authenticate
+/// a presigned URL are hidden, since they grant access until it expires.
+struct LoggedUri<'a>(&'a http::Uri);
+
+impl std::fmt::Display for LoggedUri<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        const SECRET: &[&str] =
+            &["x-amz-signature", "x-amz-credential", "x-amz-security-token", "signature"];
+        f.write_str(self.0.path())?;
+        let mut separator = '?';
+        for pair in self.0.query().into_iter().flat_map(|q| q.split('&')) {
+            let name = pair.split('=').next().unwrap_or_default();
+            // A name can be percent-encoded, and the signature check decodes it.
+            let decoded = urlencoding::decode(name).unwrap_or_default();
+            if SECRET.iter().any(|s| decoded.eq_ignore_ascii_case(s)) {
+                write!(f, "{separator}{name}=REDACTED")?;
+            } else {
+                write!(f, "{separator}{pair}")?;
+            }
+            separator = '&';
+        }
+        Ok(())
+    }
+}
+
+/// The span of tower-http's default, with [`LoggedUri`].
+fn request_span<B>(request: &http::Request<B>) -> tracing::Span {
+    tracing::debug_span!(
+        "request",
+        method = %request.method(),
+        uri = %LoggedUri(request.uri()),
+        version = ?request.version(),
+    )
+}
+
 #[derive(Clone)]
 struct RequestLogger;
 
@@ -434,7 +477,7 @@ impl<B> OnRequest<B> for RequestLogger {
     fn on_request(&mut self, request: &http::Request<B>, _span: &tracing::Span) {
         tracing::debug!(
             method = %request.method(),
-            uri = %request.uri(),
+            uri = %LoggedUri(request.uri()),
             "request",
         );
     }
@@ -475,5 +518,24 @@ impl<B> OnResponse<B> for ResponseLogger {
             latency_ms = latency.as_millis(),
             "response",
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_logged_uri_hides_what_authenticates_a_presigned_url() {
+        let uri: http::Uri = "/b/k?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=canary1\
+            &x-amz-signature=canary2&X%2DAmz-Security-Token=canary3&prefix=a/b&acl"
+            .parse()
+            .unwrap();
+        assert_eq!(
+            LoggedUri(&uri).to_string(),
+            "/b/k?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=REDACTED\
+             &x-amz-signature=REDACTED&X%2DAmz-Security-Token=REDACTED&prefix=a/b&acl"
+        );
+        assert_eq!(LoggedUri(&"/b/k".parse().unwrap()).to_string(), "/b/k");
     }
 }
