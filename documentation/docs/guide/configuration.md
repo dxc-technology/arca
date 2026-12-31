@@ -341,19 +341,15 @@ A credential has no privileges of its own: it inherits them from the user it bel
 !!! warning "Lockout Prevention"
     The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. **`arca credential remove` does not check**: run `arca credential list` first and make sure another active root credential remains.
 
-On first startup, if no credentials exist, Arca generates a random root access key pair and prints it to stdout, which usually ends up in a log. In production, [replace it](../operations/deployment.md#root-credential) after the first login:
+On first startup, if no credentials exist, Arca generates a random root access key pair and saves it in `{data_dir}/root-credential`, readable only by the user Arca runs as. The secret key is never logged. [`arca credential initial`](cli.md#arca-credential-initial) shows the pair once and deletes the file:
 
 ```
-========================================
-  Root credential created automatically
-========================================
-  Access Key: GHUZM9QTHSJKE3N6P50O
-  Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
-========================================
-  WARNING: This will only be shown once.
-  Store these credentials securely.
-========================================
+Access Key: GHUZM9QTHSJKE3N6P50O
+Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
 ```
+
+!!! warning "The database holds the secret keys in clear"
+    The S3 signature (SigV4) needs the original secret key on the server, so a hash like the one of a password is not possible, and Arca does not encrypt the keys in the database: [encryption](encryption.md) covers the objects only. Whoever can read `arca.db`, the PostgreSQL database or their backups can use every credential. Restrict that access as you would for the root credential.
 
 ## Environment Variables
 

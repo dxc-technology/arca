@@ -17,6 +17,7 @@ set -euo pipefail
 #   bin/arca start -d --postgres      Start with PostgreSQL metadata backend
 #   bin/arca start -d --otlp          Start with OpenTelemetry export, a Collector and Jaeger
 #   bin/arca start -d --config <path> Start with a custom config file
+#   bin/arca credential               Show the generated root credential, once
 #   bin/arca stop                     Stop the server (and all associated services)
 #   bin/arca status                   Show container status
 #   bin/arca logs                     Show logs
@@ -29,10 +30,11 @@ usage() {
     echo "Usage: bin/arca <command> [options]"
     echo ""
     echo "Commands:"
-    echo "  start   Start the Arca server"
-    echo "  stop    Stop the Arca server (and all associated services)"
-    echo "  status  Show container status"
-    echo "  logs    Show server logs"
+    echo "  start       Start the Arca server"
+    echo "  credential  Show the root credential generated on the first start, once"
+    echo "  stop        Stop the Arca server (and all associated services)"
+    echo "  status      Show container status"
+    echo "  logs        Show server logs"
     echo ""
     echo "Run 'bin/arca <command> --help' for command-specific options."
     exit "${1:-0}"
@@ -64,8 +66,8 @@ usage_start() {
     echo "  --config <path> Use a custom config file (overrides fragments)"
     echo ""
     echo "Ports are published on 127.0.0.1 only: set ARCA_BIND_ADDRESS=0.0.0.0 (shell or"
-    echo "docker/.env) to open them to the network. The first start prints a random root"
-    echo "credential to the log: bin/arca logs | grep -A1 \"Access Key\""
+    echo "docker/.env) to open them to the network. The first start generates a random"
+    echo "root credential: bin/arca credential shows it, once."
     exit "${1:-0}"
 }
 
@@ -245,6 +247,14 @@ cmd_stop() {
     clean_env
 }
 
+cmd_credential() {
+    load_env
+    local COMPOSE
+    COMPOSE="$(compose_cmd)"
+    # Releases before 0.39.0 have no such command: they print it to the log.
+    $COMPOSE exec -T arca /usr/local/bin/arca credential initial
+}
+
 cmd_status() {
     load_env
     local COMPOSE
@@ -282,6 +292,7 @@ shift
 
 case "$command" in
     start)     cmd_start "$@" ;;
+    credential) cmd_credential ;;
     stop)      cmd_stop ;;
     status)    cmd_status ;;
     logs)      cmd_logs "$@" ;;

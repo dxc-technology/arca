@@ -330,6 +330,13 @@ test_arca_start_sets_no_root_credential() {
     assert_eq "" "$(tr -d '\n' < "$DOCKER_LOG.root")"
 }
 
+test_arca_credential_asks_the_server_for_its_initial_credential() {
+    setup
+    IMAGES_PRESENT=1 bin/arca start -d >/dev/null 2>&1 || return 1
+    bin/arca credential || return 1
+    assert_contains "$(compose_calls | tail -1)" "exec -T arca /usr/local/bin/arca credential initial"
+}
+
 test_cluster_refuses_build_with_release() {
     setup
     if bin/cluster up -d --build --release latest >/dev/null 2>&1; then

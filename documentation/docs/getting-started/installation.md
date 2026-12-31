@@ -85,7 +85,7 @@ network interface. For a server, use the [production Compose file](../operations
 docker run -d --name arca -p 127.0.0.1:9000:9000 -v arca-data:/data \
     --ulimit nofile=65536:65536 \
     ghcr.io/dxc-technology/arca:latest
-docker logs arca | grep -A1 "Access Key"
+docker exec arca arca credential initial   # shows the root credential, once
 ```
 
 `--ulimit` raises the open-files limit, which Docker often leaves at 1024:
@@ -194,13 +194,13 @@ bin/arca start -d --build
 !!! tip
     Drop the `-d` flag to run in the foreground and see logs in real time. Press ++ctrl+c++ to stop the server.
 
-Check that it's running:
+Arca generates a random root credential on first startup. Show it, once:
 
 ```bash
-bin/arca logs | grep -A1 "Access Key"
+bin/arca credential
 ```
 
-Arca generates a random root credential on first startup and prints it to the logs. Set the credentials and verify with your S3 client of choice:
+Set the credentials and verify with your S3 client of choice:
 
 === "aws-cli"
 
@@ -270,13 +270,13 @@ It also creates the `arca` system user. It **does not start** Arca: review
 
 ```bash
 sudo systemctl enable --now arca
-sudo journalctl -u arca          # the root credentials are printed on the first start
+sudo arca credential initial     # shows the generated root credential, once
 ```
 
 The packages are meant for servers: go through the
 [security checklist](../operations/deployment.md#security-checklist) before opening Arca to its
-clients. The root credential stays readable in the journal, so
-[replace it](../operations/deployment.md#root-credential) after the first login.
+clients, and keep the [root credential](../operations/deployment.md#root-credential) in a secret
+manager.
 
 **Upgrades** install the newer package the same way. The package never restarts the server,
 which keeps running the previous version until you restart it: in a

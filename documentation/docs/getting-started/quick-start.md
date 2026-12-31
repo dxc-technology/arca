@@ -26,7 +26,7 @@ Get Arca running on your machine and perform your first S3 operations.
     ```bash
     docker run -d --name arca -p 127.0.0.1:9000:9000 -v arca-data:/data \
         ghcr.io/dxc-technology/arca:latest
-    docker logs arca | grep -A1 "Access Key"
+    docker exec arca arca credential initial
     ```
 
     The image is public and multi-arch. See [Installation](installation.md#pre-built-images) for the available tags.
@@ -48,25 +48,18 @@ Get Arca running on your machine and perform your first S3 operations.
 !!! note "Reaching Arca from another machine"
     Without the address, `-p 9000:9000` makes Docker publish the port on every network interface, often past the host's firewall. The `bin/` scripts publish on `127.0.0.1` too. To let other machines in during a trial on a network you trust, set `ARCA_BIND_ADDRESS=0.0.0.0` in the shell or in `docker/.env`, which opens Arca and the console, and start Arca with `--tls`.
 
-On first startup, Arca generates a random root credential and prints it to the logs:
+On first startup, Arca generates a random root credential. Show it:
 
 ```bash
-bin/arca logs | grep -A1 "Access Key"
+bin/arca credential
 ```
 
 ```
-========================================
-  Root credential created automatically
-========================================
-  Access Key: GHUZM9QTHSJKE3N6P50O
-  Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
-========================================
-  WARNING: This will only be shown once.
-  Store these credentials securely.
-========================================
+Access Key: GHUZM9QTHSJKE3N6P50O
+Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
 ```
 
-A data volume that already has credentials keeps them, and nothing is printed.
+Save it: the command works **once**, then the file that holds the secret key is deleted. A data volume that already has credentials keeps them, and there is nothing to show.
 
 Configure your S3 client:
 

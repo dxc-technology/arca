@@ -17,7 +17,8 @@
 # Logs:
 #   journalctl -u arca -f
 #
-# First-run credentials are printed to the journal on first startup.
+# The first start generates the root credential. Show it, once, with:
+#   sudo arca credential initial
 
 [Unit]
 Description=Arca S3-compatible object storage server

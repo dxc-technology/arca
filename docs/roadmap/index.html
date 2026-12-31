@@ -3376,6 +3376,7 @@ with unique IDs (<code>TD-XXX</code>) referenced in source code comments.</p>
 <li>~~<strong><code>lifecycle_evaluation_interval</code> setting has no effect</strong> (TD-061)~~: <strong>Resolved</strong> — the lifecycle worker follows the setting without a restart, and <code>[lifecycle] interval_seconds</code> locks it.</li>
 <li>~~<strong>Console log level setting is inconsistent</strong> (TD-062)~~: <strong>Resolved</strong> — an invalid level is refused before it is stored, a reset returns to the startup filter (<code>ARCA_LOG</code> included), and a change applies on every node of a cluster.</li>
 <li><strong>Admin API reference incomplete</strong> (TD-063): export/import, replication credentials and tests, connector tests and the presigned-URL list are not in the reference.</li>
+<li><strong>Secret keys stored in clear in the metadata database</strong> (TD-064): SigV4 needs the original key, so they can be encrypted with a key kept elsewhere, not hashed.</li>
 </ul>
 
 

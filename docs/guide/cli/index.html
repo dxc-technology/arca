@@ -863,6 +863,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#arca-credential-initial" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        arca credential initial
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#arca-credential-list" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1711,6 +1722,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#arca-credential-initial" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        arca credential initial
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#arca-credential-list" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2098,14 +2120,20 @@ on any other user are authorized through that user's
 <a href="../access-control/">grants</a>.</p>
 <p>The generated access key and secret key are printed to stdout. The secret key is shown only once — store it securely.</p>
 <p><code>--user</code> takes the user <strong>ID</strong> (printed by <code>arca user create</code> and <code>arca user list</code>), not the username. Without it the credential belongs to root and has full access: give applications a user of their own.</p>
+<h3 id="arca-credential-initial"><code>arca credential initial</code><a class="headerlink" href="#arca-credential-initial" title="Permanent link">&para;</a></h3>
+<p>Show the root credential generated on the first start, then delete the file that holds it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>arca<span class="w"> </span>credential<span class="w"> </span>initial<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+</code></pre></div>
+<p>On the first start with an empty database, and without <code>ARCA_ROOT_ACCESS_KEY</code> and <code>ARCA_ROOT_SECRET_KEY</code>, the server generates a root credential and saves it in <code>{data_dir}/root-credential</code>, readable only by the user Arca runs as. The log shows the access key and the path, never the secret key. This command prints both keys and deletes the file, so it works <strong>once</strong>; the credential itself keeps working. Run it on the machine that has the data directory, as the user Arca runs as or as root.</p>
+<p>If the file is gone and the secret key is lost, create another credential with <a href="#arca-credential-add"><code>arca credential add</code></a>. If you replace the credential without ever reading the file, the server deletes it on the next start.</p>
 <h3 id="arca-credential-list"><code>arca credential list</code><a class="headerlink" href="#arca-credential-list" title="Permanent link">&para;</a></h3>
 <p>List all credentials.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>arca<span class="w"> </span>credential<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>arca<span class="w"> </span>credential<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
 <p>Shows access key ID, status (active/inactive), owning user, creation date and description for each credential.</p>
 <h3 id="arca-credential-remove"><code>arca credential remove</code><a class="headerlink" href="#arca-credential-remove" title="Permanent link">&para;</a></h3>
 <p>Delete a credential by its access key ID.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>arca<span class="w"> </span>credential<span class="w"> </span>remove<span class="w"> </span>&lt;ACCESS_KEY_ID&gt;<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>arca<span class="w"> </span>credential<span class="w"> </span>remove<span class="w"> </span>&lt;ACCESS_KEY_ID&gt;<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Lockout Prevention</p>
@@ -2115,7 +2143,7 @@ on any other user are authorized through that user's
 <p>Manage users stored in the SQLite database. This is an offline command that accesses the database directly (the server does not need to be running).</p>
 <h3 id="arca-user-create"><code>arca user create</code><a class="headerlink" href="#arca-user-create" title="Permanent link">&para;</a></h3>
 <p>Create a new user.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>&lt;USERNAME&gt;<span class="w"> </span><span class="o">[</span>--description<span class="w"> </span>&lt;TEXT&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>&lt;USERNAME&gt;<span class="w"> </span><span class="o">[</span>--description<span class="w"> </span>&lt;TEXT&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2138,26 +2166,26 @@ on any other user are authorized through that user's
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Create a user</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>alice
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Create a user with a description</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>alice<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Alice from engineering&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Create a user</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>alice
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1"># Create a user with a description</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>alice<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Alice from engineering&quot;</span>
 </code></pre></div>
 <h3 id="arca-user-list"><code>arca user list</code><a class="headerlink" href="#arca-user-list" title="Permanent link">&para;</a></h3>
 <p>List all users.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>arca<span class="w"> </span>user<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>arca<span class="w"> </span>user<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
 <h3 id="arca-user-delete"><code>arca user delete</code><a class="headerlink" href="#arca-user-delete" title="Permanent link">&para;</a></h3>
 <p>Delete a user by its user ID.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>arca<span class="w"> </span>user<span class="w"> </span>delete<span class="w"> </span>&lt;USER_ID&gt;<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>arca<span class="w"> </span>user<span class="w"> </span>delete<span class="w"> </span>&lt;USER_ID&gt;<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Delete a user by ID</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>arca<span class="w"> </span>user<span class="w"> </span>delete<span class="w"> </span>550e8400-e29b-41d4-a716-446655440000
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Delete a user by ID</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>arca<span class="w"> </span>user<span class="w"> </span>delete<span class="w"> </span>550e8400-e29b-41d4-a716-446655440000
 </code></pre></div>
 <h2 id="arca-tls-generate"><code>arca tls generate</code><a class="headerlink" href="#arca-tls-generate" title="Permanent link">&para;</a></h2>
 <p>Generate a self-signed CA and server certificate for development and testing.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate<span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--sans<span class="w"> </span>&lt;NAMES&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--days<span class="w"> </span>&lt;N&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate<span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--sans<span class="w"> </span>&lt;NAMES&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--days<span class="w"> </span>&lt;N&gt;<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2212,17 +2240,17 @@ on any other user are authorized through that user's
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Generate certs for local development</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="c1"># Generate certs with custom SANs and validity</span>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate<span class="w"> </span>--output-dir<span class="w"> </span>/etc/arca/certs<span class="w"> </span>--sans<span class="w"> </span><span class="s2">&quot;myhost.example.com,localhost,127.0.0.1,::1&quot;</span><span class="w"> </span>--days<span class="w"> </span><span class="m">730</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Generate certs for local development</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Generate certs with custom SANs and validity</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate<span class="w"> </span>--output-dir<span class="w"> </span>/etc/arca/certs<span class="w"> </span>--sans<span class="w"> </span><span class="s2">&quot;myhost.example.com,localhost,127.0.0.1,::1&quot;</span><span class="w"> </span>--days<span class="w"> </span><span class="m">730</span>
 </code></pre></div>
 <p>After generating, add the TLS section to your config file:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">[server.tls]</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">cert_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/etc/arca/certs&quot;</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">cert_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;arca-server.crt&quot;</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">key_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;arca-server.key&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">[server.tls]</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">cert_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/etc/arca/certs&quot;</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">cert_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;arca-server.crt&quot;</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">key_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;arca-server.key&quot;</span>
 </code></pre></div>
 <p>Distribute <code>arca-ca.crt</code> to clients that need to trust the self-signed certificate.</p>
 <div class="admonition warning">
@@ -2233,8 +2261,8 @@ on any other user are authorized through that user's
 <p>Keep a local CA and a server certificate valid, (re)generating only what is
 needed. Unlike <code>arca tls generate</code>, it is idempotent and safe to run on every
 start.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>ensure<span class="w"> </span>--output-dir<span class="w"> </span>&lt;PATH&gt;<span class="w"> </span>--ca-dir<span class="w"> </span>&lt;PATH&gt;<span class="w"> </span><span class="o">[</span>--sans<span class="w"> </span>&lt;NAMES&gt;<span class="o">]</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span><span class="o">[</span>--days<span class="w"> </span>&lt;N&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--ca-days<span class="w"> </span>&lt;N&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--renew-within-days<span class="w"> </span>&lt;N&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>ensure<span class="w"> </span>--output-dir<span class="w"> </span>&lt;PATH&gt;<span class="w"> </span>--ca-dir<span class="w"> </span>&lt;PATH&gt;<span class="w"> </span><span class="o">[</span>--sans<span class="w"> </span>&lt;NAMES&gt;<span class="o">]</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">    </span><span class="o">[</span>--days<span class="w"> </span>&lt;N&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--ca-days<span class="w"> </span>&lt;N&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--renew-within-days<span class="w"> </span>&lt;N&gt;<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2337,12 +2365,12 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>ensure<span class="w"> </span>--output-dir<span class="w"> </span>/certs/local<span class="w"> </span>--ca-dir<span class="w"> </span>/certs/local-ca<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">    </span>--sans<span class="w"> </span><span class="s2">&quot;localhost,127.0.0.1,::1,arca&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>ensure<span class="w"> </span>--output-dir<span class="w"> </span>/certs/local<span class="w"> </span>--ca-dir<span class="w"> </span>/certs/local-ca<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">    </span>--sans<span class="w"> </span><span class="s2">&quot;localhost,127.0.0.1,::1,arca&quot;</span>
 </code></pre></div>
 <h2 id="arca-tls-generate-cluster"><code>arca tls generate-cluster</code><a class="headerlink" href="#arca-tls-generate-cluster" title="Permanent link">&para;</a></h2>
 <p>Generate a cluster CA and one certificate per node for the verified mutual TLS between cluster nodes (<code>[cluster.tls]</code>). See the <a href="../ha/#inter-node-transport-security-tls-mutual-tls">High Availability guide</a> for when it is required.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate-cluster<span class="w"> </span>--node<span class="w"> </span>&lt;SPEC&gt;<span class="w"> </span><span class="o">[</span>--node<span class="w"> </span>&lt;SPEC&gt;<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--days<span class="w"> </span>&lt;N&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate-cluster<span class="w"> </span>--node<span class="w"> </span>&lt;SPEC&gt;<span class="w"> </span><span class="o">[</span>--node<span class="w"> </span>&lt;SPEC&gt;<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--days<span class="w"> </span>&lt;N&gt;<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2402,26 +2430,26 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 </tbody>
 </table>
 <p>Each node uses its own certificate and key both as its listener certificate (<code>[server.tls]</code>) and as its inter-node client identity (<code>[cluster.tls]</code>); the command prints the matching configuration snippet. S3 clients must then trust the cluster CA too, or you keep a separate public certificate in <code>[server.tls]</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate-cluster<span class="w"> </span>--output-dir<span class="w"> </span>/etc/arca/certs/cluster<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="w">    </span>--node<span class="w"> </span>node-a<span class="o">=</span>node-a.example.com,10.0.0.1<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="w">    </span>--node<span class="w"> </span>node-b<span class="o">=</span>node-b.example.com,10.0.0.2<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">    </span>--node<span class="w"> </span>node-c<span class="o">=</span>node-c.example.com,10.0.0.3
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>arca<span class="w"> </span>tls<span class="w"> </span>generate-cluster<span class="w"> </span>--output-dir<span class="w"> </span>/etc/arca/certs/cluster<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">    </span>--node<span class="w"> </span>node-a<span class="o">=</span>node-a.example.com,10.0.0.1<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">    </span>--node<span class="w"> </span>node-b<span class="o">=</span>node-b.example.com,10.0.0.2<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">    </span>--node<span class="w"> </span>node-c<span class="o">=</span>node-c.example.com,10.0.0.3
 </code></pre></div>
 <h2 id="arca-encryption-generate-key"><code>arca encryption generate-key</code><a class="headerlink" href="#arca-encryption-generate-key" title="Permanent link">&para;</a></h2>
 <p>Generate a random 256-bit master key for server-side encryption.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>arca<span class="w"> </span>encryption<span class="w"> </span>generate-key
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>arca<span class="w"> </span>encryption<span class="w"> </span>generate-key
 </code></pre></div>
 <p>Outputs a base64-encoded 32-byte key to stdout. Use this value for the <code>master_key</code> field in the <code>[encryption]</code> config section.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># Generate a key and add it to config</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="nv">KEY</span><span class="o">=</span><span class="k">$(</span>arca<span class="w"> </span>encryption<span class="w"> </span>generate-key<span class="k">)</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;[encryption]&quot;</span>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;enabled = true&quot;</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;master_key = \&quot;</span><span class="nv">$KEY</span><span class="s2">\&quot;&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1"># Generate a key and add it to config</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nv">KEY</span><span class="o">=</span><span class="k">$(</span>arca<span class="w"> </span>encryption<span class="w"> </span>generate-key<span class="k">)</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;[encryption]&quot;</span>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;enabled = true&quot;</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;master_key = \&quot;</span><span class="nv">$KEY</span><span class="s2">\&quot;&quot;</span>
 </code></pre></div>
 <p>See the <a href="../encryption/">Encryption guide</a> for setup instructions.</p>
 <h2 id="arca-recover"><code>arca recover</code><a class="headerlink" href="#arca-recover" title="Permanent link">&para;</a></h2>
 <p>Rebuild the metadata database from <code>.meta</code> sidecar files. Use this for disaster recovery, with the server stopped, when the database is lost or corrupted. See <a href="../../operations/recovery/">Disaster Recovery</a> for a detailed guide.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>arca<span class="w"> </span>recover<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--skip-verify<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>arca<span class="w"> </span>recover<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--skip-verify<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2455,19 +2483,19 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 <p class="admonition-title">Warning</p>
 <p>Retention, legal hold, object tags and delete markers are not in the sidecars: without a readable old database they are lost. Read <a href="../../operations/recovery/#what-is-restored-and-what-is-lost">Disaster Recovery</a> before running it, and check the listed objects before running <code>arca gc</code>, which deletes their files.</p>
 </div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># Preview what would be recovered</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>arca<span class="w"> </span>recover<span class="w"> </span>--dry-run
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="c1"># Full recovery (with checksum verification)</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>arca<span class="w"> </span>recover
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="c1"># Fast recovery (skip checksum verification)</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>arca<span class="w"> </span>recover<span class="w"> </span>--skip-verify
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># Preview what would be recovered</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>arca<span class="w"> </span>recover<span class="w"> </span>--dry-run
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="c1"># Full recovery (with checksum verification)</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>arca<span class="w"> </span>recover
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="c1"># Fast recovery (skip checksum verification)</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>arca<span class="w"> </span>recover<span class="w"> </span>--skip-verify
 </code></pre></div>
 <h2 id="arca-fsck"><code>arca fsck</code><a class="headerlink" href="#arca-fsck" title="Permanent link">&para;</a></h2>
 <p>Check database and filesystem consistency, and optionally repair what it finds. See <a href="../../operations/recovery/#arca-fsck">Disaster Recovery</a> for a detailed guide.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>arca<span class="w"> </span>fsck<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--verify-checksums<span class="o">]</span><span class="w"> </span><span class="o">[</span>--grace-seconds<span class="w"> </span>&lt;SECONDS&gt;<span class="o">]</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">          </span><span class="o">[</span>--repair<span class="w"> </span><span class="o">[</span>--yes<span class="o">]</span><span class="w"> </span><span class="o">[</span>--delete<span class="o">]</span><span class="w"> </span><span class="o">[</span>--abort-uploads-older-than<span class="w"> </span>&lt;DAYS&gt;<span class="o">]]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>arca<span class="w"> </span>fsck<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--verify-checksums<span class="o">]</span><span class="w"> </span><span class="o">[</span>--grace-seconds<span class="w"> </span>&lt;SECONDS&gt;<span class="o">]</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="w">          </span><span class="o">[</span>--repair<span class="w"> </span><span class="o">[</span>--yes<span class="o">]</span><span class="w"> </span><span class="o">[</span>--delete<span class="o">]</span><span class="w"> </span><span class="o">[</span>--abort-uploads-older-than<span class="w"> </span>&lt;DAYS&gt;<span class="o">]]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2635,22 +2663,22 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 </tbody>
 </table>
 <p>Unfinished uploads alone do not make the exit code 1: they are valid state.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># Quick consistency check</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>arca<span class="w"> </span>fsck
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Full check including blob checksums (slow for large datasets)</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--verify-checksums
-<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
-<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># Repair, asking before each fix</span>
-<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--repair
-<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>
-<a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="c1"># Repair everything with the server stopped, aborting uploads older than a week</span>
-<a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--repair<span class="w"> </span>--yes<span class="w"> </span>--grace-seconds<span class="w"> </span><span class="m">0</span><span class="w"> </span>--abort-uploads-older-than<span class="w"> </span><span class="m">7</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># Quick consistency check</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>arca<span class="w"> </span>fsck
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="c1"># Full check including blob checksums (slow for large datasets)</span>
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--verify-checksums
+<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>
+<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="c1"># Repair, asking before each fix</span>
+<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--repair
+<a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>
+<a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="c1"># Repair everything with the server stopped, aborting uploads older than a week</span>
+<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>arca<span class="w"> </span>fsck<span class="w"> </span>--repair<span class="w"> </span>--yes<span class="w"> </span>--grace-seconds<span class="w"> </span><span class="m">0</span><span class="w"> </span>--abort-uploads-older-than<span class="w"> </span><span class="m">7</span>
 </code></pre></div>
 <h2 id="arca-gc"><code>arca gc</code><a class="headerlink" href="#arca-gc" title="Permanent link">&para;</a></h2>
 <p>Reclaim orphaned blob files — on-disk blobs referenced by no live object row, in-progress multipart part, or non-orphan composite sidecar — and the stale temp files of interrupted writes. Orphans accumulate from interrupted uploads, overwrites, crashes between the metadata and blob delete, and blob-delete failures (which are logged but do not fail the request, because the object's metadata is already gone). Where <code>arca fsck</code> only <em>reports</em> orphans (<code>ORPHANED_BLOB</code>), <code>arca gc</code> <em>removes</em> them, using the same composite-aware, fail-safe selection as the cluster anti-entropy worker.</p>
 <p>On a <strong>single-node</strong> deployment there is no anti-entropy worker, so <code>arca gc</code> (typically from cron) is the reclamation path. Alternatively, enable the opt-in background worker with <code>[storage] blob_gc_enabled = true</code> (see <a href="../configuration/#storage">Configuration</a>) to reclaim on a schedule without an external cron job; on very large stores cron-ing this command is preferable so the scan runs outside the serving process. On a cluster the anti-entropy worker already reclaims orphans automatically.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>arca<span class="w"> </span>gc<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--reclaim<span class="o">]</span><span class="w"> </span><span class="o">[</span>--grace-seconds<span class="w"> </span>&lt;SECONDS&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--verbose<span class="o">]</span><span class="w"> </span><span class="o">[</span>--delete-foreign-files<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>arca<span class="w"> </span>gc<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--reclaim<span class="o">]</span><span class="w"> </span><span class="o">[</span>--grace-seconds<span class="w"> </span>&lt;SECONDS&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--verbose<span class="o">]</span><span class="w"> </span><span class="o">[</span>--delete-foreign-files<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2687,20 +2715,20 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 <p>The summary gives the space involved: what a dry run would free, or what <code>--reclaim</code> freed (an orphan counts with its sidecar, which is deleted with it). The output also reports the unfinished multipart uploads and the bytes they hold. Their parts are not orphans: they stay until the upload is aborted (<code>arca fsck --repair --abort-uploads-older-than &lt;days&gt;</code>, <code>AbortMultipartUpload</code>, or an <code>AbortIncompleteMultipartUpload</code> lifecycle rule).</p>
 <p>Fail-safe: if any enumeration (referenced ids, sidecars, on-disk blobs, temp files) fails, the command aborts and deletes nothing.</p>
 <p>It works with both metadata backends (SQLite and PostgreSQL).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># Preview what would be reclaimed (safe; nothing is deleted)</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>arca<span class="w"> </span>gc
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="c1"># List each orphan, then delete them</span>
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>arca<span class="w"> </span>gc<span class="w"> </span>--reclaim<span class="w"> </span>--verbose
-<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>
-<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="c1"># Immediate full reclaim with the server stopped</span>
-<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a>arca<span class="w"> </span>gc<span class="w"> </span>--reclaim<span class="w"> </span>--grace-seconds<span class="w"> </span><span class="m">0</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># Preview what would be reclaimed (safe; nothing is deleted)</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>arca<span class="w"> </span>gc
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="c1"># List each orphan, then delete them</span>
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>arca<span class="w"> </span>gc<span class="w"> </span>--reclaim<span class="w"> </span>--verbose
+<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a>
+<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="c1"># Immediate full reclaim with the server stopped</span>
+<a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a>arca<span class="w"> </span>gc<span class="w"> </span>--reclaim<span class="w"> </span>--grace-seconds<span class="w"> </span><span class="m">0</span>
 </code></pre></div>
 <p>The <code>arca_blob_delete_failures_total</code> Prometheus metric reports how often a blob delete failed during object deletion (each one leaves an orphan for <code>arca gc</code>), so you can tell whether reclamation needs to run.</p>
 <h2 id="arca-compress-existing"><code>arca compress-existing</code><a class="headerlink" href="#arca-compress-existing" title="Permanent link">&para;</a></h2>
 <p>Walks the blobs directory and compresses any blob that does not already carry compression metadata, honoring the live-write MIME and size filters. Crash-safe and durable per blob (see <a href="#durability-of-the-offline-rewrite-tools">Durability of the offline rewrite tools</a>) and resumable: re-running skips already-compressed blobs. Encrypted blobs (SSE-S3, SSE-KMS, SSE-C) and composite (multipart) blobs are skipped with a <code>SKIP</code> message and counted in <code>skipped=</code>; the run continues. See the <a href="../compression/#offline-retrofit">Compression guide</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>arca compress-existing [--config-path &lt;PATH&gt;] [--dry-run]
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>                       [--bucket &lt;NAME&gt;] [--algorithm &lt;NAME&gt;]
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>arca compress-existing [--config-path &lt;PATH&gt;] [--dry-run]
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>                       [--bucket &lt;NAME&gt;] [--algorithm &lt;NAME&gt;]
 </code></pre></div>
 <table>
 <thead>
@@ -2724,27 +2752,27 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="c1"># Preview</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>arca<span class="w"> </span>compress-existing<span class="w"> </span>--dry-run
-<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>
-<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="c1"># Apply compression to everything</span>
-<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a>arca<span class="w"> </span>compress-existing
-<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a>
-<a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="c1"># One bucket, force Brotli</span>
-<a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a>arca<span class="w"> </span>compress-existing<span class="w"> </span>--bucket<span class="w"> </span>my-bucket<span class="w"> </span>--algorithm<span class="w"> </span>brotli
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="c1"># Preview</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>arca<span class="w"> </span>compress-existing<span class="w"> </span>--dry-run
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>
+<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="c1"># Apply compression to everything</span>
+<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>arca<span class="w"> </span>compress-existing
+<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>
+<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="c1"># One bucket, force Brotli</span>
+<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a>arca<span class="w"> </span>compress-existing<span class="w"> </span>--bucket<span class="w"> </span>my-bucket<span class="w"> </span>--algorithm<span class="w"> </span>brotli
 </code></pre></div>
 <h2 id="arca-decompress-existing"><code>arca decompress-existing</code><a class="headerlink" href="#arca-decompress-existing" title="Permanent link">&para;</a></h2>
 <p>Inverse of <code>compress-existing</code> — reads each sidecar, and for compressed blobs, rewrites the plaintext to disk and removes the compression metadata. Same durability and resume properties. Composite blobs and encrypted blobs (which hold compressed data under the encryption layer) are skipped with a <code>SKIP</code> message; the run continues.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>arca decompress-existing [--config-path &lt;PATH&gt;] [--dry-run] [--bucket &lt;NAME&gt;]
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>arca decompress-existing [--config-path &lt;PATH&gt;] [--dry-run] [--bucket &lt;NAME&gt;]
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>arca<span class="w"> </span>decompress-existing<span class="w"> </span>--dry-run
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>arca<span class="w"> </span>decompress-existing<span class="w"> </span>--bucket<span class="w"> </span>my-bucket
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>arca<span class="w"> </span>decompress-existing<span class="w"> </span>--dry-run
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>arca<span class="w"> </span>decompress-existing<span class="w"> </span>--bucket<span class="w"> </span>my-bucket
 </code></pre></div>
 <p><strong>Exit code.</strong> <code>compress-existing</code> and <code>decompress-existing</code> abort with a non-zero exit on the first object that fails (the marker is kept); they exit <code>0</code> only after a clean run or a <code>--dry-run</code>.</p>
 <h2 id="arca-encrypt-existing-arca-decrypt-existing"><code>arca encrypt-existing</code> / <code>arca decrypt-existing</code><a class="headerlink" href="#arca-encrypt-existing-arca-decrypt-existing" title="Permanent link">&para;</a></h2>
 <p>Offline counterparts of the <code>encrypt</code> / <code>decrypt</code> maintenance jobs, run with the server <strong>stopped</strong>. <code>encrypt-existing</code> encrypts plaintext blobs to SSE-S3; <code>decrypt-existing</code> decrypts SSE-S3 blobs back to plaintext. Each blob is rewritten in place (durable, crash-safe, see <a href="#durability-of-the-offline-rewrite-tools">Durability of the offline rewrite tools</a>), and its <code>.meta</code> sidecar and database row are updated. Re-running is safe: blobs already in the target state are skipped. See the <a href="../maintenance/#offline-cli">Migration &amp; Maintenance guide</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>arca<span class="w"> </span>encrypt-existing<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--bucket<span class="w"> </span>&lt;NAME&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--prefix<span class="w"> </span>&lt;PREFIX&gt;<span class="o">]</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>arca<span class="w"> </span>decrypt-existing<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--bucket<span class="w"> </span>&lt;NAME&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--prefix<span class="w"> </span>&lt;PREFIX&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>arca<span class="w"> </span>encrypt-existing<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--bucket<span class="w"> </span>&lt;NAME&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--prefix<span class="w"> </span>&lt;PREFIX&gt;<span class="o">]</span>
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>arca<span class="w"> </span>decrypt-existing<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--dry-run<span class="o">]</span><span class="w"> </span><span class="o">[</span>--bucket<span class="w"> </span>&lt;NAME&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--prefix<span class="w"> </span>&lt;PREFIX&gt;<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2823,7 +2851,7 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 <p>To resolve it, run the command named in the error, with the same <code>--config-path</code>, and wait for <code>Done.</code> without errors. <strong>Never delete the marker by hand.</strong> Doing so would let the server start on blobs and sidecars that may not match, and a pending <code>*.meta.pending.tmp</code> journal of <code>encrypt-existing</code> holds the only copy of the new wrapped key, which only the re-run commits.</p>
 <h2 id="arca-migrate-db"><code>arca migrate-db</code><a class="headerlink" href="#arca-migrate-db" title="Permanent link">&para;</a></h2>
 <p>Copy <strong>all</strong> metadata from the configured backend into the other one (SQLite to PostgreSQL or the reverse), in place and offline. Blob files are not touched. After a successful run, switch <code>metadata_backend</code> in the config (adding <code>[storage.postgres]</code> when moving to PostgreSQL) and restart. See the <a href="../maintenance/#metadata-migration-migrate-db">Migration &amp; Maintenance guide</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>arca<span class="w"> </span>migrate-db<span class="w"> </span>--to<span class="w"> </span>&lt;BACKEND&gt;<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>arca<span class="w"> </span>migrate-db<span class="w"> </span>--to<span class="w"> </span>&lt;BACKEND&gt;<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2847,13 +2875,13 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>arca<span class="w"> </span>migrate-db<span class="w"> </span>--to<span class="w"> </span>postgres
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>arca<span class="w"> </span>migrate-db<span class="w"> </span>--to<span class="w"> </span>sqlite<span class="w"> </span>--force
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>arca<span class="w"> </span>migrate-db<span class="w"> </span>--to<span class="w"> </span>postgres
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>arca<span class="w"> </span>migrate-db<span class="w"> </span>--to<span class="w"> </span>sqlite<span class="w"> </span>--force
 </code></pre></div>
 <h2 id="arca-migrate-topology"><code>arca migrate-topology</code><a class="headerlink" href="#arca-migrate-topology" title="Permanent link">&para;</a></h2>
 <p>Guided, offline transition between a standalone node and an HA cluster. The cluster is fully replicated, so nothing is redistributed: the command generates the <code>[cluster]</code> configuration stanza, runs a few small database operations and prints the next steps. Run it with the server stopped. Exactly one of <code>--to-cluster</code> and <code>--to-single</code> is required. See the <a href="../maintenance/#topology-migration-migrate-topology">Migration &amp; Maintenance guide</a> and the <a href="../ha/#guided-topology-transition-arca-migrate-topology">High Availability guide</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>arca<span class="w"> </span>migrate-topology<span class="w"> </span>--to-cluster<span class="w"> </span><span class="o">[</span>--output<span class="w"> </span>&lt;FILE&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>arca<span class="w"> </span>migrate-topology<span class="w"> </span>--to-single<span class="w"> </span>--force<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>arca<span class="w"> </span>migrate-topology<span class="w"> </span>--to-cluster<span class="w"> </span><span class="o">[</span>--output<span class="w"> </span>&lt;FILE&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>arca<span class="w"> </span>migrate-topology<span class="w"> </span>--to-single<span class="w"> </span>--force<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2888,7 +2916,7 @@ trusting every renewed server certificate for the CA's whole lifetime.</p>
 <p>Check that every peer is in sync (<code>first_pass_done</code> on every peer in <a href="../../reference/admin-api/#cluster-topology"><code>GET /admin/cluster</code></a>) before running <code>--to-single --force</code>.</p>
 <h2 id="arca-cluster-status"><code>arca cluster status</code><a class="headerlink" href="#arca-cluster-status" title="Permanent link">&para;</a></h2>
 <p>Print this node's identity and its static cluster configuration.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>arca<span class="w"> </span>cluster<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>arca<span class="w"> </span>cluster<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
 </code></pre></div>
 <p>It prints the <code>node_id</code>, the <code>cluster_id</code>, the consistency mode (with the write majority in <code>quorum</code> mode) and the discovery method (with the seeds for <code>static</code> discovery), all read from the configuration and the local database. When the node has no <code>node_id</code> yet, one is generated and stored, exactly as on the first server start. Without <code>[cluster] enabled = true</code> it only reports that clustering is not enabled.</p>
 <p>It does <strong>not</strong> show live state: peer liveness, authentication, sync progress and quorum status come from the running server's <a href="../../reference/admin-api/#cluster-topology"><code>GET /admin/cluster</code></a> endpoint (and the console topology card).</p>

@@ -395,14 +395,14 @@ ls -la /var/lib/arca
 
 ### Credentials lost after restart
 
-**Symptom**: After restarting Arca, the root credentials shown in logs are different.
+**Symptom**: After restarting Arca, the credentials no longer work and the log announces a new root credential.
 
 **Cause**: Root credentials are generated on first startup and stored in the SQLite database. If the data directory was not persisted (e.g., Docker volume was removed, or `data_dir` pointed to a temporary location), the database was lost.
 
 **Solution**: Ensure `data_dir` points to persistent storage and verify the SQLite database file exists:
 
 ```bash
-ls -la /var/lib/arca/metadata.db
+ls -la /var/lib/arca/arca.db
 ```
 
 ## Kubernetes-Specific

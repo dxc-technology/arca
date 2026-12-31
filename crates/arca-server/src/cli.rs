@@ -393,6 +393,9 @@ pub enum CredentialAction {
         user: String,
     },
 
+    /// Show the root credential generated on the first start, once, and delete its file
+    Initial,
+
     /// List all credentials
     List,
 

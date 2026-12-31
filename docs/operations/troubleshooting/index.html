@@ -2483,10 +2483,10 @@ limit works around it; later releases open one part at a time.</p>
 <a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca
 </code></pre></div>
 <h3 id="credentials-lost-after-restart">Credentials lost after restart<a class="headerlink" href="#credentials-lost-after-restart" title="Permanent link">&para;</a></h3>
-<p><strong>Symptom</strong>: After restarting Arca, the root credentials shown in logs are different.</p>
+<p><strong>Symptom</strong>: After restarting Arca, the credentials no longer work and the log announces a new root credential.</p>
 <p><strong>Cause</strong>: Root credentials are generated on first startup and stored in the SQLite database. If the data directory was not persisted (e.g., Docker volume was removed, or <code>data_dir</code> pointed to a temporary location), the database was lost.</p>
 <p><strong>Solution</strong>: Ensure <code>data_dir</code> points to persistent storage and verify the SQLite database file exists:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca/metadata.db
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/arca/arca.db
 </code></pre></div>
 <h2 id="kubernetes-specific">Kubernetes-Specific<a class="headerlink" href="#kubernetes-specific" title="Permanent link">&para;</a></h2>
 <h3 id="pod-stuck-in-crashloopbackoff">Pod stuck in CrashLoopBackOff<a class="headerlink" href="#pod-stuck-in-crashloopbackoff" title="Permanent link">&para;</a></h3>

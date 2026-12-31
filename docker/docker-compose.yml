@@ -19,7 +19,7 @@ services:
     environment:
       - ARCA_LOG=${ARCA_LOG:-info}
       # Passed on only if set (shell or docker/.env): without them the first
-      # start generates a random root credential and prints it to the log.
+      # start generates a random root credential (bin/arca credential).
       - ARCA_ROOT_ACCESS_KEY
       - ARCA_ROOT_SECRET_KEY
     # Default container nofile is often 1024, which caps concurrent

@@ -8,8 +8,8 @@ Go through it before opening Arca to its clients:
 
 - [ ] **HTTPS** on every path that leaves the host, from [Arca itself](#native-tls) or from a [reverse proxy](#reverse-proxy). SigV4 signs the requests but does not encrypt them: over HTTP the objects travel in clear
 - [ ] **Network access** open only to the clients that need it, see [Network Access](#network-access)
-- [ ] **Root credential** [replaced](#root-credential) after the first start and kept in a secret manager, used only for administration
-- [ ] **Logs of the first start** handled as a secret if they are [collected centrally](#logs-of-the-first-start)
+- [ ] **Root credential** [read at the first start](#secret-keys-on-the-server), kept in a [secret manager](#root-credential) and used only for administration
+- [ ] **Metadata database and its backups** readable only by who may have the root credential: they [hold the secret keys](#secret-keys-on-the-server)
 - [ ] **One non-root user per application**, with [only the grants it needs](#application-credentials)
 - [ ] **Exact version** of the images (`X.Y.Z`), the same for server and console, upgraded on purpose after reading the [changelog](../changelog.md)
 - [ ] **Encryption at rest**, if the disks can leave your control: see [Encryption](../guide/encryption.md)
@@ -75,10 +75,10 @@ services:
 
 ```bash
 docker compose up -d
-docker compose logs arca | grep -A1 "Access Key"
+docker compose exec arca arca credential initial
 ```
 
-Arca generated a random root credential, shown only here. Save it, check that you can log in, then [replace it](#root-credential): this one stays readable in the log.
+Arca generated a random root credential, and this command shows it **once**: save it in your secret manager and check that you can log in.
 
 !!! warning
     Do **not** set `ARCA_ROOT_ACCESS_KEY` / `ARCA_ROOT_SECRET_KEY` on a single server: they would stay in the Compose file and in `docker inspect`. They are meant for tests, and for the nodes of a new [cluster](../guide/ha.md), which should all start with the same root credential, passed from a secret store and replaced afterwards.
@@ -141,7 +141,7 @@ for TLS on that hop too, and for what proxy mode does and does not protect.
 
 The root credential gives full access to every bucket and to the Admin API. Keep it in a secret manager (Vault, OpenBao, the one of your cloud provider), not in files, shell history or chat, and use it only for administration.
 
-Replace it after the first start, then periodically, and at once if it may have leaked. Both credentials work until the old one is deleted, so there is no interruption:
+Replace it periodically, and at once if it may have leaked. Both credentials work until the old one is deleted, so there is no interruption:
 
 1. **Create** a new root credential. In the console, log in as root and open **Credentials**, then **+ Create Credential**. Or from the command line:
     ```bash
@@ -161,15 +161,11 @@ The old credential stops working at once when deleted from the console or the Ad
 !!! warning
     `arca credential remove` deletes the last root credential too, without asking: do step 3 first. The console and the Admin API refuse. In a [cluster](../guide/ha.md), always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.
 
-### Logs of the First Start
+### Secret Keys on the Server
 
-On the first start the secret key of the root credential is printed to the standard output, and from there it reaches the Docker log or the systemd journal. If those logs are collected centrally (Loki, Elasticsearch, CloudWatch, a syslog server, ...), a copy of the key goes there too, readable by whoever reads the logs, for as long as they are kept.
-
-- **Replace the root credential right after the first login.** Once it is deleted, the copies in the logs are useless. This is the step that matters.
-- Better still, turn on log collection for Arca after the first start, when there is nothing left to print.
-- Keep the access to the logs of the first start as restricted as the access to the credential itself, until you have replaced it.
-
-Later starts print no credential, and the [OpenTelemetry log export](monitoring.md) never includes it.
+- **The first start** saves the generated secret key in `root-credential`, in the data directory, readable only by the user Arca runs as. `arca credential initial` shows it and deletes the file: run it right after the first start. The key is never written to the log.
+- **Before 0.39.0** the key was printed to the log instead. If your server was first started with an earlier release and its root credential was never replaced, [replace it](#root-credential) now: a copy may still be in the Docker log, in the journal, or wherever they are collected.
+- **The metadata database** holds every secret key in clear, because the S3 signature needs the original. Protect `arca.db`, or the PostgreSQL database, and their backups as you protect the root credential.
 
 ### Application Credentials
 
@@ -248,13 +244,14 @@ systemctl daemon-reload
 systemctl enable --now arca
 ```
 
-Check startup and first-run credentials:
+Check the startup, then show the generated root credential, which works once:
 
 ```bash
-journalctl -u arca -f
+journalctl -u arca
+sudo arca credential initial
 ```
 
-The root credential stays readable in the journal: [replace it](#root-credential) after the first login, then [enable TLS](#5-tls-with-systemd) before opening the port to clients.
+Save it in your secret manager, then [enable TLS](#5-tls-with-systemd) before opening the port to clients.
 
 !!! tip
     The systemd unit includes security hardening (sandboxed filesystem, no new privileges, private /tmp). It also sets `TimeoutStopSec=45`, above the longest [graceful shutdown](#graceful-shutdown) with the default drain (30 + 10 seconds).

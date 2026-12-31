@@ -858,3 +858,4 @@ Remaining items:
 - ~~**`lifecycle_evaluation_interval` setting has no effect** (TD-061)~~: **Resolved** — the lifecycle worker follows the setting without a restart, and `[lifecycle] interval_seconds` locks it.
 - ~~**Console log level setting is inconsistent** (TD-062)~~: **Resolved** — an invalid level is refused before it is stored, a reset returns to the startup filter (`ARCA_LOG` included), and a change applies on every node of a cluster.
 - **Admin API reference incomplete** (TD-063): export/import, replication credentials and tests, connector tests and the presigned-URL list are not in the reference.
+- **Secret keys stored in clear in the metadata database** (TD-064): SigV4 needs the original key, so they can be encrypted with a key kept elsewhere, not hashed.

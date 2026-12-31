@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The documentation keeps local evaluation and production apart** ([#1](https://github.com/dxc-technology/arca/issues/1)). README, Quick Start and Installation say which case each command is for, and publish ports on `127.0.0.1`. Production Deployment opens with a security checklist, uses HTTPS and exact image versions in its examples, and explains how to replace the root credential, what to do about the logs of the first start and how to limit network access. The Kubernetes cluster manifest names an exact release too.
+- **The generated root credential is no longer printed to the log.** On the first start the server saves it in `root-credential`, in the data directory, readable only by the user Arca runs as; the log shows the access key and the path. The new `arca credential initial` (`bin/arca credential` with the scripts) shows it once and deletes the file. **Scripts that read the secret key from the log must use the new command.** Nothing changes for existing data, or if you set `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY`. If your server was first started with an earlier release, its log may still hold the key: replace the root credential if you never did.
+- **The documentation keeps local evaluation and production apart** ([#1](https://github.com/dxc-technology/arca/issues/1)). README, Quick Start and Installation say which case each command is for, and publish ports on `127.0.0.1`. Production Deployment opens with a security checklist, uses HTTPS and exact image versions in its examples, and explains how to replace the root credential, where the secret keys are kept and how to limit network access. The Kubernetes cluster manifest names an exact release too.
 
 ### Fixed
 
@@ -29,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- **`bin/arca start` and `bin/cluster up` no longer use a root credential published in this repository.** The compose files gave every new server the same, public one. Now `bin/arca` lets the server generate a random credential, printed on the first start, and `bin/cluster` writes one to `.arca-cluster-env`. Existing data keeps its credentials: **if you started a server with these scripts, replace its root credential** (see [Root Credential](https://dxc-technology.github.io/arca/operations/deployment/#root-credential)). The published images, the packages and plain `docker run` were not affected.
+- **`bin/arca start` and `bin/cluster up` no longer use a root credential published in this repository.** The compose files gave every new server the same, public one. Now `bin/arca` lets the server generate a random credential, shown once by `bin/arca credential`, and `bin/cluster` writes one to `.arca-cluster-env`. Existing data keeps its credentials: **if you started a server with these scripts, replace its root credential** (see [Root Credential](https://dxc-technology.github.io/arca/operations/deployment/#root-credential)). The published images, the packages and plain `docker run` were not affected.
 - **The `bin/` scripts publish their ports on `127.0.0.1` only.** They used to listen on every network interface. Set `ARCA_BIND_ADDRESS=0.0.0.0` in the shell or in `docker/.env` to open Arca and the console again; PostgreSQL, OpenBAO and the other auxiliary services stay local. The `*_HOST_PORT` variables now take a port number only.
 - **The debug log no longer shows the signature of presigned URLs.** At log level `debug`, the logged request URI included `X-Amz-Signature`, `X-Amz-Credential` and `X-Amz-Security-Token`: whoever read the log could use the URL until it expired. They now read `REDACTED`.
 

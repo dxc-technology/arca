@@ -1294,10 +1294,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#logs-of-the-first-start" class="md-nav__link">
+  <a href="#secret-keys-on-the-server" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Logs of the First Start
+        Secret Keys on the Server
       
     </span>
   </a>
@@ -1850,10 +1850,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#logs-of-the-first-start" class="md-nav__link">
+  <a href="#secret-keys-on-the-server" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Logs of the First Start
+        Secret Keys on the Server
       
     </span>
   </a>
@@ -2186,8 +2186,8 @@
 <ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>HTTPS</strong> on every path that leaves the host, from <a href="#native-tls">Arca itself</a> or from a <a href="#reverse-proxy">reverse proxy</a>. SigV4 signs the requests but does not encrypt them: over HTTP the objects travel in clear</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Network access</strong> open only to the clients that need it, see <a href="#network-access">Network Access</a></li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Root credential</strong> <a href="#root-credential">replaced</a> after the first start and kept in a secret manager, used only for administration</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Logs of the first start</strong> handled as a secret if they are <a href="#logs-of-the-first-start">collected centrally</a></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Root credential</strong> <a href="#secret-keys-on-the-server">read at the first start</a>, kept in a <a href="#root-credential">secret manager</a> and used only for administration</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Metadata database and its backups</strong> readable only by who may have the root credential: they <a href="#secret-keys-on-the-server">hold the secret keys</a></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>One non-root user per application</strong>, with <a href="#application-credentials">only the grants it needs</a></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Exact version</strong> of the images (<code>X.Y.Z</code>), the same for server and console, upgraded on purpose after reading the <a href="../../changelog/">changelog</a></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Encryption at rest</strong>, if the disks can leave your control: see <a href="../../guide/encryption/">Encryption</a></li>
@@ -2239,9 +2239,9 @@
 </div>
 <h3 id="3-first-startup">3. First Startup<a class="headerlink" href="#3-first-startup" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>arca<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>arca<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial
 </code></pre></div>
-<p>Arca generated a random root credential, shown only here. Save it, check that you can log in, then <a href="#root-credential">replace it</a>: this one stays readable in the log.</p>
+<p>Arca generated a random root credential, and this command shows it <strong>once</strong>: save it in your secret manager and check that you can log in.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Do <strong>not</strong> set <code>ARCA_ROOT_ACCESS_KEY</code> / <code>ARCA_ROOT_SECRET_KEY</code> on a single server: they would stay in the Compose file and in <code>docker inspect</code>. They are meant for tests, and for the nodes of a new <a href="../../guide/ha/">cluster</a>, which should all start with the same root credential, passed from a secret store and replaced afterwards.</p>
@@ -2293,7 +2293,7 @@ for TLS on that hop too, and for what proxy mode does and does not protect.</p>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
 <h3 id="root-credential">Root Credential<a class="headerlink" href="#root-credential" title="Permanent link">&para;</a></h3>
 <p>The root credential gives full access to every bucket and to the Admin API. Keep it in a secret manager (Vault, OpenBao, the one of your cloud provider), not in files, shell history or chat, and use it only for administration.</p>
-<p>Replace it after the first start, then periodically, and at once if it may have leaked. Both credentials work until the old one is deleted, so there is no interruption:</p>
+<p>Replace it periodically, and at once if it may have leaked. Both credentials work until the old one is deleted, so there is no interruption:</p>
 <ol>
 <li><strong>Create</strong> a new root credential. In the console, log in as root and open <strong>Credentials</strong>, then <strong>+ Create Credential</strong>. Or from the command line:
     <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>arca<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;root 2027-01&quot;</span>
@@ -2311,14 +2311,12 @@ for TLS on that hop too, and for what proxy mode does and does not protect.</p>
 <p class="admonition-title">Warning</p>
 <p><code>arca credential remove</code> deletes the last root credential too, without asking: do step 3 first. The console and the Admin API refuse. In a <a href="../../guide/ha/">cluster</a>, always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.</p>
 </div>
-<h3 id="logs-of-the-first-start">Logs of the First Start<a class="headerlink" href="#logs-of-the-first-start" title="Permanent link">&para;</a></h3>
-<p>On the first start the secret key of the root credential is printed to the standard output, and from there it reaches the Docker log or the systemd journal. If those logs are collected centrally (Loki, Elasticsearch, CloudWatch, a syslog server, ...), a copy of the key goes there too, readable by whoever reads the logs, for as long as they are kept.</p>
+<h3 id="secret-keys-on-the-server">Secret Keys on the Server<a class="headerlink" href="#secret-keys-on-the-server" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Replace the root credential right after the first login.</strong> Once it is deleted, the copies in the logs are useless. This is the step that matters.</li>
-<li>Better still, turn on log collection for Arca after the first start, when there is nothing left to print.</li>
-<li>Keep the access to the logs of the first start as restricted as the access to the credential itself, until you have replaced it.</li>
+<li><strong>The first start</strong> saves the generated secret key in <code>root-credential</code>, in the data directory, readable only by the user Arca runs as. <code>arca credential initial</code> shows it and deletes the file: run it right after the first start. The key is never written to the log.</li>
+<li><strong>Before 0.39.0</strong> the key was printed to the log instead. If your server was first started with an earlier release and its root credential was never replaced, <a href="#root-credential">replace it</a> now: a copy may still be in the Docker log, in the journal, or wherever they are collected.</li>
+<li><strong>The metadata database</strong> holds every secret key in clear, because the S3 signature needs the original. Protect <code>arca.db</code>, or the PostgreSQL database, and their backups as you protect the root credential.</li>
 </ul>
-<p>Later starts print no credential, and the <a href="../monitoring/">OpenTelemetry log export</a> never includes it.</p>
 <h3 id="application-credentials">Application Credentials<a class="headerlink" href="#application-credentials" title="Permanent link">&para;</a></h3>
 <p>Give each application a user of its own, with only the grants it needs. A credential created without <code>--user</code> belongs to root and has full access.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Prints the user ID</span>
@@ -2368,10 +2366,11 @@ for TLS on that hop too, and for what proxy mode does and does not protect.</p>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>systemctl<span class="w"> </span>daemon-reload
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>arca
 </code></pre></div>
-<p>Check startup and first-run credentials:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>journalctl<span class="w"> </span>-u<span class="w"> </span>arca<span class="w"> </span>-f
+<p>Check the startup, then show the generated root credential, which works once:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>journalctl<span class="w"> </span>-u<span class="w"> </span>arca
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>sudo<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial
 </code></pre></div>
-<p>The root credential stays readable in the journal: <a href="#root-credential">replace it</a> after the first login, then <a href="#5-tls-with-systemd">enable TLS</a> before opening the port to clients.</p>
+<p>Save it in your secret manager, then <a href="#5-tls-with-systemd">enable TLS</a> before opening the port to clients.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>The systemd unit includes security hardening (sandboxed filesystem, no new privileges, private /tmp). It also sets <code>TimeoutStopSec=45</code>, above the longest <a href="#graceful-shutdown">graceful shutdown</a> with the default drain (30 + 10 seconds).</p>

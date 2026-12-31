@@ -1521,7 +1521,7 @@
 <p>Or with plain Docker, without even cloning the repository:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:9000:9000<span class="w"> </span>-v<span class="w"> </span>arca-data:/data<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span>ghcr.io/dxc-technology/arca:latest
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>docker<span class="w"> </span>logs<span class="w"> </span>arca<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>arca<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial
 </code></pre></div>
 <p>The image is public and multi-arch. See <a href="../installation/#pre-built-images">Installation</a> for the available tags.</p>
 </div>
@@ -1543,20 +1543,13 @@ for <code>localhost</code> on the first start, and keeps them valid. See the
 <p class="admonition-title">Reaching Arca from another machine</p>
 <p>Without the address, <code>-p 9000:9000</code> makes Docker publish the port on every network interface, often past the host's firewall. The <code>bin/</code> scripts publish on <code>127.0.0.1</code> too. To let other machines in during a trial on a network you trust, set <code>ARCA_BIND_ADDRESS=0.0.0.0</code> in the shell or in <code>docker/.env</code>, which opens Arca and the console, and start Arca with <code>--tls</code>.</p>
 </div>
-<p>On first startup, Arca generates a random root credential and prints it to the logs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>bin/arca<span class="w"> </span>logs<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<p>On first startup, Arca generates a random root credential. Show it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>bin/arca<span class="w"> </span>credential
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>========================================
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>  Root credential created automatically
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>========================================
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>  Access Key: GHUZM9QTHSJKE3N6P50O
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>  Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>========================================
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>  WARNING: This will only be shown once.
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>  Store these credentials securely.
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>========================================
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>Access Key: GHUZM9QTHSJKE3N6P50O
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
 </code></pre></div>
-<p>A data volume that already has credentials keeps them, and nothing is printed.</p>
+<p>Save it: the command works <strong>once</strong>, then the file that holds the secret key is deleted. A data volume that already has credentials keeps them, and there is nothing to show.</p>
 <p>Configure your S3 client:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">aws-cli</label><label for="__tabbed_2_2">MinIO Client (mc)</label></div>
 <div class="tabbed-content">

@@ -23,8 +23,8 @@ if [ "$action" = install ]; then
     cat <<'EOF'
 Arca is installed but not started. Review /etc/arca/config.toml, then:
     systemctl enable --now arca
-The root credentials are printed to the journal on the first start:
-    journalctl -u arca
+The first start generates the root credential. Show it, once, with:
+    arca credential initial
 EOF
 elif [ -d /run/systemd/system ] && systemctl is-active --quiet arca.service; then
     cat <<'EOF'

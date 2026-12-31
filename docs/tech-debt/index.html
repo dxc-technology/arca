@@ -1648,6 +1648,14 @@ comments. Run <code>grep -r 'TECHDEBT' crates/</code> to find all markers.</p>
 <td>None</td>
 <td><code>crates/arca-proto/src/router.rs</code>, <code>documentation/docs/reference/admin-api.md</code></td>
 </tr>
+<tr>
+<td>TD-064</td>
+<td>Secret keys stored in clear in the metadata database</td>
+<td><code>credentials.secret_access_key</code> is plaintext on SQLite and PostgreSQL. SigV4 verification needs the original key, so a hash is not an option, but whoever reads the database or a backup of it can use every credential. Documented in <code>guide/configuration.md</code> and <code>operations/deployment.md</code>.</td>
+<td>Encrypt the column with a key kept outside the database (the master key of <code>[encryption]</code>, local or KMS, or one of its own). Needs an in-place migration (offline command or at startup), every cluster node with the same key, the anti-entropy snapshot, <code>migrate-db</code>, <code>migrate-topology</code> and export/import, and a clear error when the key is missing.</td>
+<td>None</td>
+<td><code>crates/arca-storage/src/sqlite/credential.rs</code>, <code>crates/arca-storage/src/pg/credential.rs</code>, <code>sqlite/control_snapshot.rs</code></td>
+</tr>
 </tbody>
 </table>
 <hr />

@@ -2958,17 +2958,14 @@
 <p class="admonition-title">Lockout Prevention</p>
 <p>The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. <strong><code>arca credential remove</code> does not check</strong>: run <code>arca credential list</code> first and make sure another active root credential remains.</p>
 </div>
-<p>On first startup, if no credentials exist, Arca generates a random root access key pair and prints it to stdout, which usually ends up in a log. In production, <a href="../../operations/deployment/#root-credential">replace it</a> after the first login:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>========================================
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  Root credential created automatically
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>========================================
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  Access Key: GHUZM9QTHSJKE3N6P50O
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>========================================
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  WARNING: This will only be shown once.
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>  Store these credentials securely.
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>========================================
+<p>On first startup, if no credentials exist, Arca generates a random root access key pair and saves it in <code>{data_dir}/root-credential</code>, readable only by the user Arca runs as. The secret key is never logged. <a href="../cli/#arca-credential-initial"><code>arca credential initial</code></a> shows the pair once and deletes the file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Access Key: GHUZM9QTHSJKE3N6P50O
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>Secret Key: aNdrqpNvsbI9BeU/O+3AA508Xtey4Sp3EILSXRQy
 </code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">The database holds the secret keys in clear</p>
+<p>The S3 signature (SigV4) needs the original secret key on the server, so a hash like the one of a password is not possible, and Arca does not encrypt the keys in the database: <a href="../encryption/">encryption</a> covers the objects only. Whoever can read <code>arca.db</code>, the PostgreSQL database or their backups can use every credential. Restrict that access as you would for the root credential.</p>
+</div>
 <h2 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
 <h3 id="server_1">Server<a class="headerlink" href="#server_1" title="Permanent link">&para;</a></h3>
 <p>Only the variables below are read; there is no generic <code>ARCA_&lt;SECTION&gt;_&lt;KEY&gt;</code> mapping for the other settings. The three overrides are useful for Docker and Kubernetes deployments that share one base config but vary a few settings per instance.</p>

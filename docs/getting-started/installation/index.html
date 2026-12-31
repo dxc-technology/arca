@@ -1829,7 +1829,7 @@ network interface. For a server, use the <a href="../../operations/deployment/#d
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:9000:9000<span class="w"> </span>-v<span class="w"> </span>arca-data:/data<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span>--ulimit<span class="w"> </span><span class="nv">nofile</span><span class="o">=</span><span class="m">65536</span>:65536<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span>ghcr.io/dxc-technology/arca:latest
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>docker<span class="w"> </span>logs<span class="w"> </span>arca<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>arca<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial<span class="w">   </span><span class="c1"># shows the root credential, once</span>
 </code></pre></div>
 <p><code>--ulimit</code> raises the open-files limit, which Docker often leaves at 1024:
 every concurrent request holds file descriptors, so a busy server needs more
@@ -1902,10 +1902,10 @@ a running container was built from.</p>
 <p class="admonition-title">Tip</p>
 <p>Drop the <code>-d</code> flag to run in the foreground and see logs in real time. Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span> to stop the server.</p>
 </div>
-<p>Check that it's running:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>bin/arca<span class="w"> </span>logs<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<p>Arca generates a random root credential on first startup. Show it, once:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>bin/arca<span class="w"> </span>credential
 </code></pre></div>
-<p>Arca generates a random root credential on first startup and prints it to the logs. Set the credentials and verify with your S3 client of choice:</p>
+<p>Set the credentials and verify with your S3 client of choice:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">aws-cli</label><label for="__tabbed_1_2">MinIO Client (mc)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -2007,12 +2007,12 @@ anything is published.</p>
 <code>/etc/arca/config.toml</code> (it listens on <code>0.0.0.0:9000</code> over plain HTTP until
 <a href="../../guide/tls/">TLS</a> is configured), then:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>arca
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>arca<span class="w">          </span><span class="c1"># the root credentials are printed on the first start</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>sudo<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial<span class="w">     </span><span class="c1"># shows the generated root credential, once</span>
 </code></pre></div>
 <p>The packages are meant for servers: go through the
 <a href="../../operations/deployment/#security-checklist">security checklist</a> before opening Arca to its
-clients. The root credential stays readable in the journal, so
-<a href="../../operations/deployment/#root-credential">replace it</a> after the first login.</p>
+clients, and keep the <a href="../../operations/deployment/#root-credential">root credential</a> in a secret
+manager.</p>
 <p><strong>Upgrades</strong> install the newer package the same way. The package never restarts the server,
 which keeps running the previous version until you restart it: in a
 <a href="../../guide/ha/">cluster</a>, restart one node at a time, so an upgrade never takes every node

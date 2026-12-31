@@ -85,12 +85,13 @@ docker run -d --name arca -p 127.0.0.1:9000:9000 -v arca-data:/data ghcr.io/dxc-
 # Or with HTTPS: your cert + key PEM files in ./certs/, or a local CA made for you
 bin/arca start -d --build --tls
 
-# A random root credential is printed on first startup (docker logs arca for plain Docker)
-bin/arca logs | grep -A1 "Access Key"
+# Show the random root credential of the first start, once
+# (plain Docker: docker exec arca arca credential initial)
+bin/arca credential
 
 # Use aws-cli
-export AWS_ACCESS_KEY_ID=<from logs>
-export AWS_SECRET_ACCESS_KEY=<from logs>
+export AWS_ACCESS_KEY_ID=<access key>
+export AWS_SECRET_ACCESS_KEY=<secret key>
 
 aws s3 mb s3://my-bucket --endpoint-url http://localhost:9000
 aws s3 cp myfile.txt s3://my-bucket/ --endpoint-url http://localhost:9000
@@ -129,7 +130,7 @@ aws --endpoint-url http://localhost:9000 s3api head-bucket --bucket admin-info  
 Do not reuse the Quick Start commands on a server. The [Production Deployment](https://dxc-technology.github.io/arca/operations/deployment/) guide covers Docker Compose, the `.deb` and `.rpm` packages, systemd and Kubernetes, and opens with a [security checklist](https://dxc-technology.github.io/arca/operations/deployment/#security-checklist):
 
 - **HTTPS** for every client, from Arca itself or from a reverse proxy
-- **Root credential** replaced right after the first start, since it was printed to the log, and kept in a secret manager
+- **Root credential** moved to a secret manager at the first start, and used only for administration
 - **One non-root user per application**, with only the grants it needs
 - **Network access** limited to the clients that need it
 - **Exact version** (`X.Y.Z`) of the container images, never `latest`
@@ -204,17 +205,17 @@ How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table")
 
 | Suite | Tests | Details |
 |-------|------:|---------|
-| Unit tests (Rust) | 1507 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 238, arca-server 450, arca-storage 476, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
+| Unit tests (Rust) | 1514 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 238, arca-server 457, arca-storage 476, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
 | S3 API integration | 595 | `bin/test integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`: boto3 and MinIO clients, multipart, copy, versioning, tagging, lifecycle, Object Lock, conditional writes, checksums and body integrity, aws-chunked signatures, virtual-hosted style, presigned URLs, compression, console proxy mode |
 | Access control and admin | 166 | `bin/test integration`, `otlp`: RBAC and its side doors, monitoring and audit, export/import, maintenance jobs, OpenTelemetry export |
 | Encryption and TLS | 72 | `bin/test encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`: SSE-S3, SSE-C, SSE-KMS, re-encryption, HTTPS and certificate permissions |
 | Storage backends | 41 | `bin/test postgres`, `migrate-db`, `migrate-topology`, `recover`: PostgreSQL metadata, SQLite to PostgreSQL migration, single node to cluster migration, disaster recovery |
 | Cluster and replication | 81 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
 | Notifications and connectors | 105 | `bin/test notifications`, `connectors`: event delivery and the 12 connectors |
-| Shell libraries and tooling | 336 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
-| **Arca tests** | **2,903** | **All tests written for this project** |
+| Shell libraries and tooling | 337 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
+| **Arca tests** | **2,911** | **All tests written for this project** |
 | [Ceph s3-tests](https://dxc-technology.github.io/arca/s3-compatibility/) | 825 | 383 pass, 351 fail, 91 skip, 0 unexpected failures (RGW-only extensions excluded; 2 pass on AWS behaviour where RGW differs) |
-| **Total** | **3,728** | |
+| **Total** | **3,736** | |
 
 ## License
 

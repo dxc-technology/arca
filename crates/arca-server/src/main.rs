@@ -125,7 +125,11 @@ async fn async_main(cli: Cli) -> Result<()> {
             }
 
             let stores = open_stores(&config, config.storage.fsync).await?;
-            credential::ensure_root_credential(stores.credentials.as_ref()).await?;
+            credential::ensure_root_credential(
+                stores.credentials.as_ref(),
+                std::path::Path::new(&config.storage.data_dir),
+            )
+            .await?;
 
             // Cluster node identity: self-assigned and persisted in server_config
             // so the TOML config stays byte-identical on every node. When the
@@ -1034,9 +1038,18 @@ async fn async_main(cli: Cli) -> Result<()> {
             let _ = init_tracing(&LogFormat::Text, None);
 
             let config = config::load_config(&config_path)?;
+            // Only reads and deletes a file: no need to open the database, and
+            // run as root it must not create files the server cannot write.
+            if let CredentialAction::Initial = action {
+                return credential::show_initial_credential(
+                    std::path::Path::new(&config.storage.data_dir),
+                    &mut std::io::stdout(),
+                );
+            }
             let stores = open_stores(&config, true).await?;
 
             match action {
+                CredentialAction::Initial => unreachable!("handled above"),
                 CredentialAction::Add {
                     description,
                     user,
