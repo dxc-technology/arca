@@ -205,7 +205,7 @@ test_a_run_stays_in_its_own_project_and_leaves_the_developer_stack_alone() {
     assert_eq "" "$stray" "compose calls outside the suite's project" &&
     assert_eq "developer config" "$(cat config/.generated.toml)" &&
     assert_eq "$(cat .arca-env.orig)" "$(cat .arca-env)" &&
-    assert_eq "" "$(compose_calls | grep -v 'port=127.0.0.1:0 ' || true)" \
+    assert_eq "" "$(compose_calls | grep -v 'port=0 ' || true)" \
         "compose calls with a fixed host port"
 }
 

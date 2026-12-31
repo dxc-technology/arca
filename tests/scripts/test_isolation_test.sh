@@ -152,9 +152,33 @@ test_a_test_project_moves_every_host_port_to_an_ephemeral_loopback_one() {
     use_test_project tls
     local f var missing=""
     while IFS= read -r var; do
-        [[ "${!var:-}" == "127.0.0.1:0" ]] || missing+="$var=${!var:-<unset>} "
+        [[ "${!var:-}" == "0" ]] || missing+="$var=${!var:-<unset>} "
     done < <(overlay_files | xargs grep -ho '\${[A-Z0-9_]*_HOST_PORT:-' | tr -d '${:-' | sort -u)
-    assert_eq "" "$missing" "host port variables not remapped by use_test_project"
+    assert_eq "" "$missing" "host port variables not remapped by use_test_project" &&
+    assert_eq "127.0.0.1" "${ARCA_BIND_ADDRESS:-}"
+}
+
+test_every_published_port_is_on_loopback_by_default() {
+    # Arca and the console follow ARCA_BIND_ADDRESS; the services with fixed or
+    # no credentials (OpenBAO, PostgreSQL, Jaeger, ...) never leave loopback.
+    local f bad=""
+    for f in "$REPO"/docker/docker-compose*.yml; do
+        bad+="$(awk -v file="$(basename "$f")" '
+            /^  [a-z][a-z0-9-]*:/ { service = $1; sub(":", "", service); ports = 0; next }
+            /^    ports:/ { ports = 1; next }
+            /^    [a-z]/ { ports = 0 }
+            ports && /^      - / {
+                follows = service ~ /^(arca|console)/ && $2 ~ /^"\$\{ARCA_BIND_ADDRESS:-127\.0\.0\.1\}:/
+                if (!follows && $2 !~ /^"127\.0\.0\.1:/) print file ": " service ": " $0
+            }' "$f")"
+    done
+    assert_eq "" "$bad" "ports published beyond loopback"
+}
+
+test_no_compose_file_carries_a_default_root_credential() {
+    # The OTLP overlay is only ever used by its test mode.
+    assert_eq "" "$(grep -lE 'ROOT_(ACCESS|SECRET)_KEY(=|:-|: )[^$}]' "$REPO"/docker/docker-compose*.yml |
+        grep -v 'otlp-test' || true)"
 }
 
 test_the_developer_stack_keeps_its_host_ports() {
@@ -223,6 +247,7 @@ script_setup() {
     : > "$DOCKER_LOG"
     cat > mockbin/docker <<'EOF'
 #!/usr/bin/env bash
+[[ "$*" == *" run "* ]] && echo "${ARCA_ROOT_ACCESS_KEY:-}:${ARCA_ROOT_SECRET_KEY:-}" >> "$DOCKER_LOG.keys"
 echo "$* | config=${ARCA_GENERATED_CONFIG:-} node1=${ARCA_NODE1_HOST_PORT:-} port=${ARCA_HOST_PORT:-}" >> "$DOCKER_LOG"
 case "$*" in
     *" run "*)              [[ -n "${MOCK_FAIL_RUN:-}" ]] && exit 1 ;;&
@@ -230,6 +255,7 @@ case "$*" in
     *" port "*)             echo 127.0.0.1:49152 ;;
     network*)               exit 0 ;;
     *" ps -q "*)            echo 0123456789ab ;;
+    *" credential add "*)   printf 'Credential created:\n  Access Key: TEMPKEY\n  Secret Key: TEMPSECRET\n' ;;
     *" ps arca")            echo "arca  running" ;;
     inspect*)               echo healthy ;;
     *" recover "*)          echo "already contains data" ;;
@@ -258,7 +284,7 @@ assert_isolated() {     # assert_isolated <project>
     assert_eq "developer config" "$(cat config/.generated.toml)" \
         "config/.generated.toml was overwritten" &&
     assert_eq "$(cat .arca-env.orig)" "$(cat .arca-env)" ".arca-env was rewritten" &&
-    assert_eq "" "$(compose_calls | grep -v 'port=127.0.0.1:0$' || true)" \
+    assert_eq "" "$(compose_calls | grep -v 'port=0$' || true)" \
         "compose calls with a fixed host port"
 }
 
@@ -313,7 +339,7 @@ test_cluster_mode_is_isolated() {
     MOCK_FAIL_BUILD=1 bin/test cluster > run.log 2>&1 || true
     assert_isolated arca-test-cluster &&
     assert_contains "$(compose_calls)" "compose -p arca-test-cluster " &&
-    assert_eq "127.0.0.1:0" "$(compose_calls | sed -n '1s/.* node1=\([^ ]*\) .*/\1/p')" \
+    assert_eq "0" "$(compose_calls | sed -n '1s/.* node1=\([^ ]*\) .*/\1/p')" \
         "the node ports of the cluster project are not remapped"
 }
 
@@ -395,6 +421,16 @@ test_integration_targets_the_running_server_unchanged() {
     assert_not_contains "$(compose_calls)" " down" &&
     assert_eq "developer config" "$(cat config/.generated.toml)" &&
     assert_eq "$(cat .arca-env.orig)" "$(cat .arca-env)"
+}
+
+test_integration_uses_a_credential_of_its_own_and_removes_it() {
+    script_setup
+    run_mode integration integration/ || return 1
+    assert_eq "TEMPKEY:TEMPSECRET" "$(cat "$DOCKER_LOG.keys")" &&
+    assert_contains "$(compose_calls | tail -1)" "credential remove TEMPKEY" || return 1
+    script_setup
+    MOCK_FAIL_RUN=1 bin/test integration integration/ > run.log 2>&1 && return 1
+    assert_contains "$(compose_calls | tail -1)" "credential remove TEMPKEY"
 }
 
 test_integration_enables_the_suites_of_the_recorded_features() {

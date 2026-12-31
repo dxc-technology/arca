@@ -1923,11 +1923,11 @@
 </ul>
 <h3 id="cli">CLI<a class="headerlink" href="#cli" title="Permanent link">&para;</a></h3>
 <p>The CLI operates directly on the database and works even when the server is stopped.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Create a user</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Create a user: the command prints its user ID</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>alice<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Backend developer&quot;</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Create a credential for the user</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--user<span class="w"> </span>alice<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Alice&#39;s CLI key&quot;</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Create a credential for the user, by user ID</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--user<span class="w"> </span>&lt;ALICE_USER_ID&gt;<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Alice&#39;s CLI key&quot;</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># List users and credentials</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>arca<span class="w"> </span>user<span class="w"> </span>list
@@ -1935,7 +1935,7 @@
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>The <code>arca credential add --user</code> flag links the credential to a user. If omitted, it defaults to <code>root</code>.</p>
+<p>The <code>arca credential add --user</code> flag links the credential to a user, given by its ID. If omitted, it defaults to <code>root</code>, and the credential has full access.</p>
 </div>
 <h3 id="admin-api">Admin API<a class="headerlink" href="#admin-api" title="Permanent link">&para;</a></h3>
 <p>The Admin API provides full CRUD for users, teams, grants, and their relationships. All endpoints require SigV4 authentication with an admin credential.</p>
@@ -1950,13 +1950,13 @@
 <p>The web console provides a visual interface for managing users, teams, and grants. Use the sidebar navigation to access each section. The console uses dual-list shuttle components for managing team memberships and grant attachments, allowing drag-and-drop or click-based assignment.</p>
 <h2 id="example-setup">Example Setup<a class="headerlink" href="#example-setup" title="Permanent link">&para;</a></h2>
 <p>Here's a typical setup for a team with different access levels:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># 1. Create users</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># 1. Create users (each command prints the user ID)</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>alice<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Backend developer&quot;</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>arca<span class="w"> </span>user<span class="w"> </span>create<span class="w"> </span>bob<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Data analyst&quot;</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="c1"># 2. Create credentials (privileges come from each user&#39;s grants)</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--user<span class="w"> </span>alice<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Alice CLI&quot;</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--user<span class="w"> </span>bob<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Bob CLI&quot;</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--user<span class="w"> </span>&lt;ALICE_USER_ID&gt;<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Alice CLI&quot;</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--user<span class="w"> </span>&lt;BOB_USER_ID&gt;<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Bob CLI&quot;</span>
 </code></pre></div>
 <p>Then, using the Admin API or web console:</p>
 <ol>

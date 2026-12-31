@@ -1,33 +1,26 @@
 # Production Deployment
 
-## Docker Compose — Development
+This page is for servers that hold real data and serve clients over the network. To try Arca on your own machine, use the [Quick Start](../getting-started/quick-start.md) instead: its commands trade security for speed and must not be copied here. In the same way, `bin/arca`, `bin/console` and `bin/cluster` manage a development and evaluation stack, not a production one.
 
-The default setup is designed for local development:
+## Security Checklist
 
-```bash
-bin/arca start -d --build
-```
+Go through it before opening Arca to its clients:
 
-!!! tip
-    Drop the `-d` flag to run in the foreground and see logs in real time. Press ++ctrl+c++ to stop the server.
+- [ ] **HTTPS** on every path that leaves the host, from [Arca itself](#native-tls) or from a [reverse proxy](#reverse-proxy). SigV4 signs the requests but does not encrypt them: over HTTP the objects travel in clear
+- [ ] **Network access** open only to the clients that need it, see [Network Access](#network-access)
+- [ ] **Root credential** [replaced](#root-credential) after the first start and kept in a secret manager, used only for administration
+- [ ] **Logs of the first start** handled as a secret if they are [collected centrally](#logs-of-the-first-start)
+- [ ] **One non-root user per application**, with [only the grants it needs](#application-credentials)
+- [ ] **Exact version** of the images (`X.Y.Z`), the same for server and console, upgraded on purpose after reading the [changelog](../changelog.md)
+- [ ] **Encryption at rest**, if the disks can leave your control: see [Encryption](../guide/encryption.md)
+- [ ] **Rate limits** set, if Arca is exposed to the internet or shared: see [Rate Limiting](#rate-limiting)
+- [ ] **Backups** of the data directory, tried at least once: see [Disaster Recovery](recovery.md)
 
-The web console is started the same way, after the server (it inherits TLS from it):
-
-```bash
-bin/console start -d --build
-```
-
-This starts Arca with:
-
-- Auto-generated or environment-provided credentials
-- Data stored in a Docker volume (`arca-data`)
-- Port 9000 exposed to localhost
-
-## Docker Compose — Production
-
-For production, customize the configuration and use persistent storage.
+## Docker Compose
 
 ### 1. Create a Config File
+
+Save it as `config/production.toml`:
 
 ```toml
 [server]
@@ -35,52 +28,75 @@ bind = "0.0.0.0"
 port = 9000
 # domain = "s3.example.com"  # uncomment for virtual-hosted-style
 
+[server.tls]
+cert_dir = "/etc/arca/certs"
+
 [storage]
 data_dir = "/data"
 blob_prefix_depth = 2
 ```
 
-Every setting is described in [Configuration](../guide/configuration.md); to keep the metadata in
-PostgreSQL instead of the embedded SQLite database, add a `[storage.postgres]` section (see
-[PostgreSQL Metadata Backend](../guide/postgresql.md)).
+`bind` is the address inside the container: which clients reach Arca depends on the published port, below. Every setting is described in [Configuration](../guide/configuration.md); to keep the metadata in PostgreSQL instead of the embedded SQLite database, add a `[storage.postgres]` section (see [PostgreSQL Metadata Backend](../guide/postgresql.md)).
+
+Put the certificate chain and the private key, as PEM files, in `certs/`. If a reverse proxy terminates TLS instead, leave out `[server.tls]` and publish the port only where the proxy reaches it (`127.0.0.1:9000:9000` when it runs on the same host).
+
+The container runs as `65532:65532`, which must be able to read the key and write the data:
+
+```bash
+mkdir -p /srv/arca/data
+chown 65532:65532 /srv/arca/data
+chgrp 65532 certs/*.pem && chmod 640 certs/*.pem
+```
 
 ### 2. Docker Compose File
 
 ```yaml
 services:
   arca:
-    image: ghcr.io/dxc-technology/arca:latest   # or pin X.Y / X.Y.Z, see "Choosing a tag" in Installation
+    image: ghcr.io/dxc-technology/arca:0.39.0   # an exact release, never latest
     ports:
-      - "9000:9000"
+      - "9000:9000"   # every interface; "10.0.0.5:9000:9000" for one address only
     volumes:
       - /srv/arca/data:/data
       - ./config/production.toml:/etc/arca/config.toml:ro
+      - ./certs:/etc/arca/certs:ro
     environment:
       - ARCA_LOG=info
+    ulimits:
+      nofile: 65536
+    stop_grace_period: 45s
     restart: unless-stopped
 ```
 
-!!! warning
-    Do **not** set `ARCA_ROOT_ACCESS_KEY` / `ARCA_ROOT_SECRET_KEY` in production. Let Arca generate credentials on first startup, then manage them via `arca credential` CLI commands.
+!!! warning "Published ports and the host's firewall"
+    Docker publishes a port with its own firewall rules, so `ufw` or `firewalld` may not filter it. Restrict the clients with the address in `ports:`, with rules in Docker's `DOCKER-USER` chain, or with a firewall outside the host.
 
 ### 3. First Startup
 
 ```bash
 docker compose up -d
-docker compose logs arca | grep "Access Key"
+docker compose logs arca | grep -A1 "Access Key"
 ```
 
-Store the generated credentials securely. They are shown only once.
+Arca generated a random root credential, shown only here. Save it, check that you can log in, then [replace it](#root-credential): this one stays readable in the log.
 
-To run the web console next to it, add a service for the published image (it listens on 8080, not 80; see [Custom Deployment](../guide/console.md#custom-deployment) for the details):
+!!! warning
+    Do **not** set `ARCA_ROOT_ACCESS_KEY` / `ARCA_ROOT_SECRET_KEY` on a single server: they would stay in the Compose file and in `docker inspect`. They are meant for tests, and for the nodes of a new [cluster](../guide/ha.md), which should all start with the same root credential, passed from a secret store and replaced afterwards.
+
+### 4. Web Console
+
+To run the web console next to Arca, add a service for the published image, at the version of the server (see [Custom Deployment](../guide/console.md#custom-deployment) for the details):
 
 ```yaml
   console:
-    image: ghcr.io/dxc-technology/arca-console:latest   # same tag as the server
+    image: ghcr.io/dxc-technology/arca-console:0.39.0   # same version as the server
     ports:
-      - "9080:8080"
+      - "9443:8443"
+    group_add: ["65532"]   # to read the private key
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     environment:
-      - ARCA_ENDPOINT=http://localhost:9000   # the URL the browser uses to reach Arca
+      - ARCA_ENDPOINT=https://s3.example.com:9000   # the URL the browser uses to reach Arca
     restart: unless-stopped
 ```
 
@@ -92,55 +108,99 @@ Arca) and let the console forward the API calls over the compose network:
 ```yaml
 services:
   arca:
-    image: ghcr.io/dxc-technology/arca:latest
+    image: ghcr.io/dxc-technology/arca:0.39.0
     # no ports: only the console reaches Arca
     volumes:
       - /srv/arca/data:/data
-      - ./config/production.toml:/etc/arca/config.toml:ro
+      - ./config/production.toml:/etc/arca/config.toml:ro   # without [server.tls]
+    ulimits:
+      nofile: 65536
+    stop_grace_period: 45s
     restart: unless-stopped
 
   console:
-    image: ghcr.io/dxc-technology/arca-console:latest   # same tag as the server
+    image: ghcr.io/dxc-technology/arca-console:0.39.0   # same version as the server
     depends_on: [arca]
     ports:
-      - "9080:8080"
+      - "9443:8443"
+    group_add: ["65532"]   # to read the private key
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     environment:
       - ARCA_UPSTREAM=http://arca:9000   # Arca as the console container sees it
     restart: unless-stopped
 ```
 
-Terminate public TLS at the console (mount certificates and publish 8443) or at a
-reverse proxy in front of it. See [Proxy Mode](../guide/console.md#proxy-mode) for
-TLS on the console-to-Arca hop and for what proxy mode does and does not protect.
+Here the console terminates HTTPS, and the hop to Arca is plain HTTP on the
+compose network, inside the host. See [Proxy Mode](../guide/console.md#proxy-mode)
+for TLS on that hop too, and for what proxy mode does and does not protect.
 
-### 4. Add Application Credentials
+## Credentials
 
-Create non-admin credentials for application access:
+### Root Credential
+
+The root credential gives full access to every bucket and to the Admin API. Keep it in a secret manager (Vault, OpenBao, the one of your cloud provider), not in files, shell history or chat, and use it only for administration.
+
+Replace it after the first start, then periodically, and at once if it may have leaked. Both credentials work until the old one is deleted, so there is no interruption:
+
+1. **Create** a new root credential. In the console, log in as root and open **Credentials**, then **+ Create Credential**. Or from the command line:
+    ```bash
+    docker compose exec arca arca credential add --description "root 2027-01"
+    ```
+    With the packages, run the command as the service user: `sudo -u arca arca credential add ...`.
+2. **Store** it in the secret manager, and update whatever uses the old one.
+3. **Check** that you can log in with the new one.
+4. **Delete** the old one, from the console or with:
+    ```bash
+    docker compose exec arca arca credential list
+    docker compose exec arca arca credential remove <OLD_ACCESS_KEY_ID>
+    ```
+
+The old credential stops working at once when deleted from the console or the Admin API, within 5 seconds when deleted from the command line.
+
+!!! warning
+    `arca credential remove` deletes the last root credential too, without asking: do step 3 first. The console and the Admin API refuse. In a [cluster](../guide/ha.md), always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.
+
+### Logs of the First Start
+
+On the first start the secret key of the root credential is printed to the standard output, and from there it reaches the Docker log or the systemd journal. If those logs are collected centrally (Loki, Elasticsearch, CloudWatch, a syslog server, ...), a copy of the key goes there too, readable by whoever reads the logs, for as long as they are kept.
+
+- **Replace the root credential right after the first login.** Once it is deleted, the copies in the logs are useless. This is the step that matters.
+- Better still, turn on log collection for Arca after the first start, when there is nothing left to print.
+- Keep the access to the logs of the first start as restricted as the access to the credential itself, until you have replaced it.
+
+Later starts print no credential, and the [OpenTelemetry log export](monitoring.md) never includes it.
+
+### Application Credentials
+
+Give each application a user of its own, with only the grants it needs. A credential created without `--user` belongs to root and has full access.
 
 ```bash
-docker compose exec arca arca credential add --description "web app"
-docker compose exec arca arca credential add --description "backup service"
+# Prints the user ID
+docker compose exec arca arca user create webapp --description "web app"
+
+docker compose exec arca arca credential add --user <USER_ID> --description "web app"
 ```
 
-Reserve admin credentials for the web console and administrative tasks.
+Then attach a grant to the user from the console (**Users** → the user → **Direct Grants**) or with the [Admin API](../reference/admin-api.md): until then the credential can do nothing. See [Access Control](../guide/access-control.md). Replace these credentials with the same steps as the root one.
+
+## Network Access
+
+- Let only the clients that need S3 reach Arca's port, with a firewall, a security group or a Kubernetes `NetworkPolicy`. S3 clients, the Admin API and the health check share the same port
+- If only the web console needs to be reachable from outside, run it in [proxy mode](../guide/console.md#connection-modes) and keep Arca internal
+- Do not expose PostgreSQL, the KMS or an OpenTelemetry Collector: only Arca needs to reach them
+- In a cluster, the nodes also talk to each other on this port: see [High Availability](../guide/ha.md) for mutual TLS between them
+- `/admin/health` answers without authentication, by design
 
 ## Native TLS
 
-Arca supports native HTTPS without a reverse proxy. See the [TLS guide](../guide/tls.md) for full details.
+Arca serves HTTPS without a reverse proxy: a `[server.tls]` section and the PEM files are enough, as in the Compose file above. It works with any certificate authority (Let's Encrypt, an internal CA, ...). The [TLS guide](../guide/tls.md) covers the file permissions, mutual TLS and the options to name the files.
 
-### Quick Setup
-
-Place your certificate and key PEM files in the `certs/` directory, then:
+After renewing a certificate, make Arca load it without downtime:
 
 ```bash
-bin/arca start -d --build --tls
+docker compose kill --signal=HUP arca
 ```
-
-The `--tls` flag adds the TLS compose overlay which bind-mounts `certs/` into the container and enables auto-detection of PEM files. This works with any certificate provider (Let's Encrypt, internal CA, etc.) — just drop the PEM files in the directory.
-
-The web console follows: `bin/console start -d --build` serves HTTPS on port 9443 with the same certificates (it has no `--tls` flag of its own).
-
-Certificate rotation is supported via `docker compose kill --signal=HUP arca` without downtime.
 
 ## Native Binary (systemd)
 
@@ -193,6 +253,8 @@ Check startup and first-run credentials:
 ```bash
 journalctl -u arca -f
 ```
+
+The root credential stays readable in the journal: [replace it](#root-credential) after the first login, then [enable TLS](#5-tls-with-systemd) before opening the port to clients.
 
 !!! tip
     The systemd unit includes security hardening (sandboxed filesystem, no new privileges, private /tmp). It also sets `TimeoutStopSec=45`, above the longest [graceful shutdown](#graceful-shutdown) with the default drain (30 + 10 seconds).
@@ -250,6 +312,10 @@ Arca runs well in Kubernetes as a `Deployment` (stateless, with a PersistentVolu
 - Keep `terminationGracePeriodSeconds` above `drain_timeout_seconds` + 10 (see [Graceful Shutdown](#graceful-shutdown)), or the pod is killed before it finishes shutting down
 - For the [PostgreSQL metadata backend](../guide/postgresql.md), use an external database (CloudNative-PG, a managed service, ...), one database per Arca node. The connection is unencrypted: keep the database on the cluster network, and on a managed service check that TLS is not enforced
 
+- Create the `Secret` with the root credential and the cluster secret from your secret manager rather than from a file, and [replace the root credential](#root-credential) after the first start: once the database holds one, the variables are no longer read
+
+`deploy/kubernetes/arca-cluster.yaml` is a complete example for a [3-node cluster](../guide/ha.md). A single server needs these probes:
+
 ```yaml
 livenessProbe:
   httpGet:
@@ -282,7 +348,7 @@ Customize before applying:
 | Placeholder / Setting | Description |
 |----------------------|-------------|
 | `NAMESPACE` | Target Kubernetes namespace |
-| `image: ghcr.io/dxc-technology/arca-console:latest` | Keep `latest` or choose a tag as for the server (see "Choosing a tag" in Installation), matching your Arca server version, or your own registry |
+| `image: ghcr.io/dxc-technology/arca-console:X.Y.Z` | The version of your Arca server (the manifest names the release it ships with), or your own registry |
 | `ARCA_UPSTREAM` | Arca's in-cluster URL (e.g. `http://arca:9000`), reached by the console pod, never by the browser |
 | `ARCA_UPSTREAM_CA` | With an `https://` upstream: the CA that issued Arca's certificate (mount it, e.g. from a ConfigMap) |
 | `ARCA_REAL_IP_FROM` | The Ingress controller's pod CIDR, so Arca's audit log shows the real client address |
@@ -418,6 +484,8 @@ Arca stores each object as a blob file plus a small `.meta` sidecar (typically <
 
 ## Security Hardening
 
+What follows completes the [security checklist](#security-checklist).
+
 ### Request Validation
 
 Arca validates incoming requests to reject malformed or oversized payloads early in the middleware stack:
@@ -428,19 +496,6 @@ Arca validates incoming requests to reject malformed or oversized payloads early
 - **URI validation** — null bytes in request URIs are rejected
 
 All limits are configurable via `[server.limits]`. See the [configuration reference](../guide/configuration.md#request-limits).
-
-### Credential Management
-
-- **Disable environment overrides** — do not set `ARCA_ROOT_ACCESS_KEY` / `ARCA_ROOT_SECRET_KEY` in production
-- **Use non-admin credentials for applications** — admin credentials should only be used for the web console and administrative tasks
-- **Rotate credentials periodically** — create new credentials and remove old ones via `arca credential`
-
-### Network Isolation
-
-- Run Arca on an internal network, exposed only through a reverse proxy
-- If only the web console needs to be reachable from outside, run it in [proxy mode](../guide/console.md#connection-modes) and keep Arca internal
-- Use firewall rules to restrict access to port 9000
-- Place the [web console](../guide/console.md) behind authentication if exposing it externally
 
 ### Filesystem Permissions
 

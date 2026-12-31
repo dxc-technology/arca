@@ -323,8 +323,8 @@ Audit-log entries are committed in batches whatever this setting says (when 1024
 Credentials are stored in the metadata database (`{data_dir}/arca.db`, or PostgreSQL) and managed via the [`arca credential`](cli.md#arca-credential) CLI command:
 
 ```bash
-# Add a credential (auto-generates access key and secret key)
-arca credential add --description "my app"
+# Add a root credential: full access, for administration only
+arca credential add --description "admin laptop"
 
 # Add a credential for another user (privileges come from that user's grants)
 arca credential add --description "alice key" --user <USER_ID>
@@ -339,9 +339,9 @@ arca credential remove <ACCESS_KEY_ID>
 A credential has no privileges of its own: it inherits them from the user it belongs to. Credentials on a **root** user have implicit full access, including the [Admin API](../reference/admin-api.md) and management features in the [web console](console.md); credentials on any other user are authorized through that user's [grants](access-control.md), and reach the Admin API only if a grant allows the corresponding `arca:*` action. The root credential generated on first startup belongs to the root user, so it always has full access.
 
 !!! warning "Lockout Prevention"
-    Arca prevents deleting the last active credential, and the last active credential belonging to a root user, to avoid lockout.
+    The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. **`arca credential remove` does not check**: run `arca credential list` first and make sure another active root credential remains.
 
-On first startup, if no credentials exist, Arca auto-generates a root access key pair and prints it to stdout:
+On first startup, if no credentials exist, Arca generates a random root access key pair and prints it to stdout, which usually ends up in a log. In production, [replace it](../operations/deployment.md#root-credential) after the first login:
 
 ```
 ========================================
@@ -370,7 +370,7 @@ Only the variables below are read; there is no generic `ARCA_<SECTION>_<KEY>` ma
 | `ARCA_ROOT_ACCESS_KEY` | Override root credential access key (used when no active credentials exist). For testing/CI. |
 | `ARCA_ROOT_SECRET_KEY` | Override root credential secret key (used with `ARCA_ROOT_ACCESS_KEY`). Both must be set. |
 
-When both `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY` are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. This is useful for Docker Compose testing setups where you need known credentials. Do not set them in production.
+When both `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY` are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. An empty value counts as not set. This is useful for test setups that need known credentials, and for the nodes of a new cluster, which should start with the same one. On a single production node let Arca generate it.
 
 The log format is not an environment variable: it is the `--log-format text|json` option of [`arca serve`](cli.md#arca-serve).
 

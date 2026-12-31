@@ -118,11 +118,11 @@ Access control can be managed through three interfaces:
 The CLI operates directly on the database and works even when the server is stopped.
 
 ```bash
-# Create a user
+# Create a user: the command prints its user ID
 arca user create alice --description "Backend developer"
 
-# Create a credential for the user
-arca credential add --user alice --description "Alice's CLI key"
+# Create a credential for the user, by user ID
+arca credential add --user <ALICE_USER_ID> --description "Alice's CLI key"
 
 # List users and credentials
 arca user list
@@ -130,7 +130,7 @@ arca credential list
 ```
 
 !!! warning
-    The `arca credential add --user` flag links the credential to a user. If omitted, it defaults to `root`.
+    The `arca credential add --user` flag links the credential to a user, given by its ID. If omitted, it defaults to `root`, and the credential has full access.
 
 ### Admin API
 
@@ -159,13 +159,13 @@ The web console provides a visual interface for managing users, teams, and grant
 Here's a typical setup for a team with different access levels:
 
 ```bash
-# 1. Create users
+# 1. Create users (each command prints the user ID)
 arca user create alice --description "Backend developer"
 arca user create bob --description "Data analyst"
 
 # 2. Create credentials (privileges come from each user's grants)
-arca credential add --user alice --description "Alice CLI"
-arca credential add --user bob --description "Bob CLI"
+arca credential add --user <ALICE_USER_ID> --description "Alice CLI"
+arca credential add --user <BOB_USER_ID> --description "Bob CLI"
 ```
 
 Then, using the Admin API or web console:

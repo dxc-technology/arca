@@ -26,7 +26,11 @@ set -euo pipefail
 # node if you need it back for a demo — inter-node traffic re-resolves by name.
 #
 # Endpoints: load balancer http://localhost:9000, console http://localhost:9080,
-# individual nodes http://localhost:9001|9002|9003.
+# individual nodes http://localhost:9001|9002|9003. All on the loopback
+# interface, unless ARCA_BIND_ADDRESS says otherwise.
+#
+# Root credential: random, created by the first `up` and kept in
+# .arca-cluster-env (git-ignored); `down -v` deletes it with the data.
 
 cd "$(git rev-parse --show-toplevel)"
 source bin/lib/compose.sh
@@ -36,6 +40,30 @@ source bin/lib/compose.sh
 PROJECT="${ARCA_CLUSTER_PROJECT:-arca-cluster}"
 COMPOSE_FILE="docker/docker-compose.cluster.yml"
 COMPOSE="docker compose -p $PROJECT -f $COMPOSE_FILE --profile console"
+
+CREDENTIALS_FILE="$REPO_ROOT/.arca-cluster-env"
+
+random_hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Every node needs the same root credential, so the nodes cannot each generate
+# their own. The variables of the caller or of docker/.env win; a cluster that
+# already has data keeps the credential it was created with.
+cluster_credentials() {
+    [[ -n "${ARCA_ROOT_ACCESS_KEY:-}" && -n "${ARCA_ROOT_SECRET_KEY:-}" ]] && return
+    grep -qs '^ARCA_ROOT_ACCESS_KEY=.' "$DOCKER_ENV_FILE" && return
+    if [[ ! -f "$CREDENTIALS_FILE" ]]; then
+        if docker volume inspect "${PROJECT}_arca-1-data" >/dev/null 2>&1; then
+            echo "==> The cluster already has data: it keeps its root credential"
+            return
+        fi
+        (umask 077; printf 'ARCA_ROOT_ACCESS_KEY=%s\nARCA_ROOT_SECRET_KEY=%s\n' \
+            "$(random_hex 10 | tr a-f A-F)" "$(random_hex 20)" > "$CREDENTIALS_FILE")
+    fi
+    # shellcheck source=/dev/null
+    source "$CREDENTIALS_FILE"
+    export ARCA_ROOT_ACCESS_KEY ARCA_ROOT_SECRET_KEY
+    echo "==> Root credential of the cluster: .arca-cluster-env"
+}
 
 usage() {
     echo "Usage: bin/cluster <command> [options]"
@@ -56,6 +84,7 @@ usage() {
     echo ""
     echo "Endpoints: LB http://localhost:9000  console http://localhost:9080"
     echo "           nodes http://localhost:9001|9002|9003"
+    echo "Root credential: .arca-cluster-env, created by the first up"
     exit "${1:-0}"
 }
 
@@ -96,6 +125,8 @@ cmd_up() {
         fi
     fi
 
+    cluster_credentials
+
     if [[ -n "$release" ]]; then
         echo "==> Pulling the published $release images..."
         $COMPOSE pull arca-1 arca-2 arca-3 console
@@ -123,6 +154,7 @@ cmd_down() {
     local args=()
     $volumes && args+=("-v")
     $COMPOSE down "${args[@]+"${args[@]}"}"
+    if $volumes; then rm -f -- "$CREDENTIALS_FILE"; fi
 }
 
 cmd_status() {

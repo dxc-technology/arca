@@ -1,6 +1,9 @@
 # Quick Start
 
-Get Arca running and perform your first S3 operations.
+Get Arca running on your machine and perform your first S3 operations.
+
+!!! warning "Local evaluation only"
+    This page sets up a trial environment: ports are published on `127.0.0.1`, so only your machine reaches them, HTTP is fine and the images are the `latest` ones. Do not copy these commands to a server: follow [Production Deployment](../operations/deployment.md), which covers HTTPS, credentials and network access.
 
 ## Start the Server
 
@@ -21,9 +24,9 @@ Get Arca running and perform your first S3 operations.
     Or with plain Docker, without even cloning the repository:
 
     ```bash
-    docker run -d --name arca -p 9000:9000 -v arca-data:/data \
+    docker run -d --name arca -p 127.0.0.1:9000:9000 -v arca-data:/data \
         ghcr.io/dxc-technology/arca:latest
-    docker logs arca | grep "Access Key"
+    docker logs arca | grep -A1 "Access Key"
     ```
 
     The image is public and multi-arch. See [Installation](installation.md#pre-built-images) for the available tags.
@@ -42,10 +45,13 @@ Get Arca running and perform your first S3 operations.
 !!! tip
     Drop the `-d` flag to run in the foreground and see logs in real time. Press ++ctrl+c++ to stop the server.
 
-On first startup, Arca auto-generates a root credential and prints it to the logs:
+!!! note "Reaching Arca from another machine"
+    Without the address, `-p 9000:9000` makes Docker publish the port on every network interface, often past the host's firewall. The `bin/` scripts publish on `127.0.0.1` too. To let other machines in during a trial on a network you trust, set `ARCA_BIND_ADDRESS=0.0.0.0` in the shell or in `docker/.env`, which opens Arca and the console, and start Arca with `--tls`.
+
+On first startup, Arca generates a random root credential and prints it to the logs:
 
 ```bash
-bin/arca logs | grep "Access Key"
+bin/arca logs | grep -A1 "Access Key"
 ```
 
 ```
@@ -59,6 +65,8 @@ bin/arca logs | grep "Access Key"
   Store these credentials securely.
 ========================================
 ```
+
+A data volume that already has credentials keeps them, and nothing is printed.
 
 Configure your S3 client:
 
@@ -148,7 +156,7 @@ Arca includes a browser-based web console for managing buckets, objects, and cre
     Or with plain Docker, without even cloning the repository:
 
     ```bash
-    docker run -d --name arca-console -p 9080:8080 \
+    docker run -d --name arca-console -p 127.0.0.1:9080:8080 \
         -e ARCA_ENDPOINT=http://localhost:9000 \
         ghcr.io/dxc-technology/arca-console:latest
     ```
@@ -163,7 +171,7 @@ Arca includes a browser-based web console for managing buckets, objects, and cre
 
     The console has no `--tls` flag: it inherits TLS from the Arca server started with `bin/arca start -d --tls`.
 
-    Open `https://your-domain:9443`, then enter the Arca HTTPS endpoint (e.g. `https://your-domain:9000`) and your credentials.
+    Open [https://localhost:9443](https://localhost:9443), then enter the Arca HTTPS endpoint (`https://localhost:9000`, or the name your own certificate covers) and your credentials.
 
 === "Proxy mode"
 
@@ -201,6 +209,6 @@ Convenience scripts in `bin/` wrap docker compose commands:
 
 - [Configuration](../guide/configuration.md) — customize server settings and manage credentials
 - [PostgreSQL Metadata Backend](../guide/postgresql.md) — use PostgreSQL instead of the embedded SQLite database
-- [Production Deployment](../operations/deployment.md) — Docker Compose, systemd and Kubernetes
+- [Production Deployment](../operations/deployment.md) — Docker Compose, packages, systemd and Kubernetes, with a security checklist
 - [S3 API Reference](../reference/s3-api.md) — full details on supported operations
 - [Web Console](../guide/console.md) — browser-based bucket and credential management

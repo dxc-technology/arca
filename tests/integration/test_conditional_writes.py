@@ -11,6 +11,7 @@ before the fix, N racing writers against the same `If-Match` ETag could all
 observe a "match" and all commit, instead of exactly one winning.
 """
 
+import os
 import threading
 import time
 import uuid
@@ -50,8 +51,8 @@ def _client(endpoint_url):
     return boto3.client(
         "s3",
         endpoint_url=endpoint_url,
-        aws_access_key_id="AKIA5B6BSHJA8CIHZSVG",
-        aws_secret_access_key="hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv",
+        aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
         region_name="us-east-1",
         config=Config(
             signature_version="s3v4",

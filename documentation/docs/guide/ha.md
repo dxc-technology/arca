@@ -147,6 +147,8 @@ bin/cluster status           # container + per-node /admin/health view
 
 `bin/cluster up` never builds an image that can be pulled: when no local images exist it runs the published `latest`. To test the code in your working tree, build it first with `bin/cluster up -d --build`; `--release <tag>` runs a specific published release instead.
 
+The first `up` creates a random root credential, the same for every node, and saves it in `.arca-cluster-env` (git-ignored); `down -v` deletes it together with the data. This cluster is for tests and demos: its ports are published on `127.0.0.1` only, unless `ARCA_BIND_ADDRESS` says otherwise.
+
 Endpoints:
 
 | Service       | URL |

@@ -140,6 +140,7 @@ Five-crate workspace, no cycles:
 - **HTTP/2 has no `host` header** (only `:authority`) and hyper does not synthesize it: auth must derive it from the URI.
 - **Multipart + encryption**: parts MUST get sidecars after `put()`, so Complete can detect and decrypt them.
 - **Console Alpine.js scopes**: each view is its own `x-data`, no shared state; load data in each view's `load()`.
+- **`bin/` is a local stack**: ports on `127.0.0.1` (`ARCA_BIND_ADDRESS` opens them), random root credential in the log (`.arca-cluster-env` for `bin/cluster`). Docs keep local evaluation (Quick Start) and production (`operations/deployment.md`) apart: never mix their examples.
 - **TLS auto-detect** fails with several key files in the cert directory; tests use the `tls-explicit` fragment.
 
 ## Planning Large Changes

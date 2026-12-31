@@ -34,6 +34,10 @@ start_arca() {
     bin/arca start -d ${args[@]+"${args[@]}"} --encryption
 }
 
+# s3tests.conf carries the fixed test credential: the instance this script
+# creates on an empty volume gets it as its root credential.
+use_test_credentials
+
 # The s3-tests container runs as this UID/GID (docker/docker-compose.yml)
 # so its writes into the bind-mounted ../s3-tests output dir land with the
 # host user's ownership instead of a container-only fixed UID.
@@ -67,6 +71,7 @@ while [[ $# -gt 0 ]]; do
             echo "Options:"
             echo "  --build     Rebuild all images (arca + s3-tests) first"
             echo "  --no-clean  Skip clean state setup, use running Arca as-is"
+            echo "              (one started by this script: the suite needs its credential)"
             echo "  --passlist  Run only tests listed in s3-tests/passlist.txt"
             echo "  -- <args>   Pass extra arguments to pytest"
             exit 0

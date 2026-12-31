@@ -1,5 +1,15 @@
 # Installation
 
+This page lists every way to get Arca. Which one to use, and how to run it, depends on what it is for:
+
+| | Local evaluation | Production |
+|---|---|---|
+| **Start from** | [Quick Start](quick-start.md) | [Production Deployment](../operations/deployment.md) |
+| **Network** | `127.0.0.1` only | Reachable by its clients, limited by a firewall or a reverse proxy |
+| **Transport** | HTTP is fine | HTTPS |
+| **Root credential** | Read from the log | Replaced after the first start, kept in a secret manager |
+| **Image tag** | `latest` | `X.Y.Z` |
+
 ## Prerequisites
 
 - **Docker** and **Docker Compose** (v2), for the container images and to build from source. The [Linux packages](#linux-packages-deb-rpm) and the [standalone binary](#standalone-binary) need neither.
@@ -44,7 +54,7 @@ A moving tag only changes when the image is pulled again: restart the container
 after `docker pull` (Compose: `docker compose pull && docker compose up -d`; Kubernetes
 with `latest` pulls on every pod start). Run the console at the same version as the server.
 
-The examples in this documentation and the manifests in `deploy/` use `latest`.
+The examples for local evaluation use `latest`; those of [Production Deployment](../operations/deployment.md) and the manifests in `deploy/` name an exact release.
 
 With the repository checked out, the same images run without building anything:
 
@@ -65,13 +75,17 @@ release close to it: a setting newer than the release is silently ignored by it.
 There is no major-only tag while Arca is at `0.x`, where a minor release may
 break compatibility. A prerelease (`X.Y.Z-rc.N`) gets its exact tag only.
 
-Without the repository, plain Docker runs the server:
+### Plain Docker (local evaluation)
+
+Without the repository, plain Docker runs the server. These commands publish the ports on
+`127.0.0.1`, so only your machine reaches them: without the address, Docker publishes on every
+network interface. For a server, use the [production Compose file](../operations/deployment.md#docker-compose).
 
 ```bash
-docker run -d --name arca -p 9000:9000 -v arca-data:/data \
+docker run -d --name arca -p 127.0.0.1:9000:9000 -v arca-data:/data \
     --ulimit nofile=65536:65536 \
     ghcr.io/dxc-technology/arca:latest
-docker logs arca | grep "Access Key"
+docker logs arca | grep -A1 "Access Key"
 ```
 
 `--ulimit` raises the open-files limit, which Docker often leaves at 1024:
@@ -82,13 +96,13 @@ In a Compose file, set `ulimits: nofile:` on the service.
 The console runs the same way and needs no volume:
 
 ```bash
-docker run -d --name arca-console -p 9080:8080 \
+docker run -d --name arca-console -p 127.0.0.1:9080:8080 \
     -e ARCA_ENDPOINT=http://localhost:9000 \
     ghcr.io/dxc-technology/arca-console:latest
 ```
 
 The console listens on 8080 (HTTP) and 8443 (HTTPS) inside the container, not on
-80/443, and runs as the unprivileged user `10001:10001`; `-p 9080:8080` publishes
+80/443, and runs as the unprivileged user `10001:10001`; `-p 127.0.0.1:9080:8080` publishes
 it on host port 9080, as `bin/console` does. `ARCA_ENDPOINT` is the Arca URL the
 **browser** connects to (it must be reachable from the browser, not from the
 container); leave it out to type the endpoint at the login screen.
@@ -103,7 +117,7 @@ docker network create arca-net
 docker run -d --name arca --network arca-net -v arca-data:/data \
     --ulimit nofile=65536:65536 \
     ghcr.io/dxc-technology/arca:latest
-docker run -d --name arca-console --network arca-net -p 9080:8080 \
+docker run -d --name arca-console --network arca-net -p 127.0.0.1:9080:8080 \
     -e ARCA_UPSTREAM=http://arca:9000 \
     ghcr.io/dxc-technology/arca-console:latest
 ```
@@ -120,7 +134,7 @@ publish port 8443; the private key is group-readable by Arca's service group, so
 add `--group-add 65532`:
 
 ```bash
-docker run -d --name arca-console -p 9443:8443 --group-add 65532 \
+docker run -d --name arca-console -p 127.0.0.1:9443:8443 --group-add 65532 \
     -v "$PWD/certs:/etc/nginx/certs:ro" \
     ghcr.io/dxc-technology/arca-console:latest
 ```
@@ -171,7 +185,7 @@ bin/console start -d --build
 
 ## Verify
 
-Start the server:
+Start the server on your machine:
 
 ```bash
 bin/arca start -d --build
@@ -183,10 +197,10 @@ bin/arca start -d --build
 Check that it's running:
 
 ```bash
-bin/arca logs | grep "Access Key"
+bin/arca logs | grep -A1 "Access Key"
 ```
 
-Arca auto-generates a root credential on first startup and prints it to the logs. Set the credentials and verify with your S3 client of choice:
+Arca generates a random root credential on first startup and prints it to the logs. Set the credentials and verify with your S3 client of choice:
 
 === "aws-cli"
 
@@ -258,6 +272,11 @@ It also creates the `arca` system user. It **does not start** Arca: review
 sudo systemctl enable --now arca
 sudo journalctl -u arca          # the root credentials are printed on the first start
 ```
+
+The packages are meant for servers: go through the
+[security checklist](../operations/deployment.md#security-checklist) before opening Arca to its
+clients. The root credential stays readable in the journal, so
+[replace it](../operations/deployment.md#root-credential) after the first login.
 
 **Upgrades** install the newer package the same way. The package never restarts the server,
 which keeps running the previous version until you restart it: in a

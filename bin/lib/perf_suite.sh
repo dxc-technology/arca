@@ -361,8 +361,8 @@ _perf_run_server() {    # <target> <variant> <scenarios> <maintenance> <boto3> <
         echo "==> [$combo] $name: $desc"
         if ! $COMPOSE --profile perf-suite run --rm --no-deps -T \
                 -e "WARP_HOST=${endpoint#http://}" \
-                -e "WARP_ACCESS_KEY=${ARCA_ROOT_ACCESS_KEY:-AKIA5B6BSHJA8CIHZSVG}" \
-                -e "WARP_SECRET_KEY=${ARCA_ROOT_SECRET_KEY:-hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv}" \
+                -e "WARP_ACCESS_KEY=$ARCA_ROOT_ACCESS_KEY" \
+                -e "WARP_SECRET_KEY=$ARCA_ROOT_SECRET_KEY" \
                 warp "${warp_args[@]}" < /dev/null > "$dir/warp/$name.log" 2>&1; then
             echo "==> [$combo] $name failed, see $dir/warp/$name.log" >&2
             failed=1

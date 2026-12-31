@@ -12,7 +12,7 @@ services:
   docs-serve:
     image: squidfunk/mkdocs-material:9.7.7
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ..:/repo
     working_dir: /repo/documentation

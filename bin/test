@@ -76,8 +76,11 @@ run_integration() {
     local args=() arg
     while IFS= read -r arg; do args+=("$arg"); done < <(integration_endpoint_args "$hostname"; integration_feature_env)
     local rc=0
+    trap remove_temp_credential EXIT
+    create_temp_credential "$COMPOSE" "bin/test" || return 1
     $COMPOSE ${override:+-f "$override"} run --rm --no-deps \
         "${args[@]+"${args[@]}"}" test "$@" || rc=$?
+    remove_temp_credential
     [[ -n "$override" ]] && rm -f "$override"
     return "$rc"
 }
@@ -214,8 +217,8 @@ run_tls_permissions() {
     docker run -d --name "$server_ctr" --network "$net" \
         -v "$vol:/etc/arca/certs:ro" \
         -v "$cfg:/etc/arca/config.toml:ro" \
-        -e ARCA_ROOT_ACCESS_KEY=AKIA5B6BSHJA8CIHZSVG \
-        -e ARCA_ROOT_SECRET_KEY=hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv \
+        -e ARCA_ROOT_ACCESS_KEY="$TEST_ACCESS_KEY" \
+        -e ARCA_ROOT_SECRET_KEY="$TEST_SECRET_KEY" \
         "$arca_image" serve >/dev/null
 
     if wait_for probe_https "https://$server_ctr:9000/admin/health"; then

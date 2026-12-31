@@ -464,6 +464,16 @@ enable_otlp() {
 # publish to an ephemeral loopback one: the suites reach their services over
 # the compose network, and a fixed port would collide with the developer's
 # running server. .arca-env is only ever written by bin/arca.
+#
+# Its servers get the fixed root credential below, the default of the suites:
+# they are reachable from this machine only and live as long as the run.
+TEST_ACCESS_KEY="AKIA5B6BSHJA8CIHZSVG"
+TEST_SECRET_KEY="hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv"
+
+use_test_credentials() {
+    export ARCA_ROOT_ACCESS_KEY="$TEST_ACCESS_KEY" ARCA_ROOT_SECRET_KEY="$TEST_SECRET_KEY"
+}
+
 use_test_project() {    # use_test_project <name>
     _COMPOSE_PROJECT="arca-test-$1"
     GENERATED_CONFIG="$REPO_ROOT/config/.generated-test-$1.toml"
@@ -474,8 +484,44 @@ use_test_project() {    # use_test_project <name>
             ARCA_NODE1_HOST_PORT ARCA_NODE2_HOST_PORT ARCA_NODE3_HOST_PORT \
             CONSOLE_HOST_PORT CONSOLE_TLS_HOST_PORT \
             JAEGER_HOST_PORT; do
-        export "$port=127.0.0.1:0"
+        export "$port=0"
     done
+    export ARCA_BIND_ADDRESS=127.0.0.1
+    use_test_credentials
+}
+
+# --- Credentials for the running server ---
+#
+# The server `bin/arca start` started has a root credential only its owner
+# knows. A script that needs to talk to it creates a root credential of its
+# own and removes it when it ends; compose hands it to the test containers.
+_TEMP_ACCESS_KEY=""
+_TEMP_COMPOSE=""
+
+create_temp_credential() {  # create_temp_credential <compose command> <script>
+    local out
+    out="$($1 exec -T arca /usr/local/bin/arca credential add \
+        --description "temporary, $2" 2>&1)" || {
+        echo "Error: cannot create a credential on the running server:" >&2
+        echo "$out" >&2
+        return 1
+    }
+    _TEMP_COMPOSE="$1"
+    _TEMP_ACCESS_KEY="$(awk '/Access Key:/ {print $NF}' <<< "$out")"
+    ARCA_ROOT_SECRET_KEY="$(awk '/Secret Key:/ {print $NF}' <<< "$out")"
+    export ARCA_ROOT_ACCESS_KEY="$_TEMP_ACCESS_KEY" ARCA_ROOT_SECRET_KEY
+    if [[ -z "$_TEMP_ACCESS_KEY" || -z "$ARCA_ROOT_SECRET_KEY" ]]; then
+        echo "Error: unexpected output of arca credential add on the running server" >&2
+        return 1
+    fi
+}
+
+remove_temp_credential() {
+    [[ -n "$_TEMP_ACCESS_KEY" ]] || return 0
+    $_TEMP_COMPOSE exec -T arca /usr/local/bin/arca credential remove "$_TEMP_ACCESS_KEY" \
+        >/dev/null 2>&1 ||
+        echo "Warning: could not remove the temporary credential $_TEMP_ACCESS_KEY: remove it by hand" >&2
+    _TEMP_ACCESS_KEY=""
 }
 
 # --- Config generation ---

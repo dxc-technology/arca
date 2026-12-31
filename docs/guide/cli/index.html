@@ -2097,6 +2097,7 @@ the <a href="../../reference/admin-api/">Admin API</a> and console management; c
 on any other user are authorized through that user's
 <a href="../access-control/">grants</a>.</p>
 <p>The generated access key and secret key are printed to stdout. The secret key is shown only once — store it securely.</p>
+<p><code>--user</code> takes the user <strong>ID</strong> (printed by <code>arca user create</code> and <code>arca user list</code>), not the username. Without it the credential belongs to root and has full access: give applications a user of their own.</p>
 <h3 id="arca-credential-list"><code>arca credential list</code><a class="headerlink" href="#arca-credential-list" title="Permanent link">&para;</a></h3>
 <p>List all credentials.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>arca<span class="w"> </span>credential<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>--config-path<span class="w"> </span>&lt;PATH&gt;<span class="o">]</span>
@@ -2108,7 +2109,7 @@ on any other user are authorized through that user's
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Lockout Prevention</p>
-<p>Arca prevents deleting the last active credential, and the last active credential belonging to a root user, to avoid lockout.</p>
+<p>The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. <strong><code>arca credential remove</code> does not check</strong>: run <code>arca credential list</code> first and make sure another active root credential remains.</p>
 </div>
 <h2 id="arca-user"><code>arca user</code><a class="headerlink" href="#arca-user" title="Permanent link">&para;</a></h2>
 <p>Manage users stored in the SQLite database. This is an offline command that accesses the database directly (the server does not need to be running).</p>

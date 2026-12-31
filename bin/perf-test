@@ -211,6 +211,9 @@ if $BUILD; then
     $COMPOSE --profile perf build perf-test
 fi
 
+trap remove_temp_credential EXIT
+create_temp_credential "$COMPOSE" "bin/perf-test" || exit 1
+
 echo "==> Running performance tests..."
 # --no-deps: never recreate the running server from these compose files.
 $COMPOSE --profile perf run --rm --no-deps perf-test "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"

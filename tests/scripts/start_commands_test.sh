@@ -67,13 +67,15 @@ setup() {
 #!/bin/sh
 echo "$*" >> "$DOCKER_LOG"
 echo "$1 [${ARCA_RELEASE-UNSET}]" >> "$DOCKER_LOG.env"
+echo "${ARCA_ROOT_ACCESS_KEY:-}" >> "$DOCKER_LOG.root"
 case "$*" in
     "image inspect"*) [ -n "${IMAGES_PRESENT:-}" ] ;;
+    "volume inspect"*) [ -n "${VOLUME_PRESENT:-}" ] ;;
 esac
 STUB
     chmod +x stub/docker
     export PATH="$WORK/stub:$PATH" DOCKER_LOG
-    unset IMAGES_PRESENT ARCA_RELEASE BUILD_TARGET
+    unset IMAGES_PRESENT VOLUME_PRESENT ARCA_RELEASE BUILD_TARGET ARCA_ROOT_ACCESS_KEY ARCA_ROOT_SECRET_KEY
 }
 
 log() { cat "$DOCKER_LOG"; }
@@ -294,6 +296,38 @@ test_cluster_honours_build_target_from_docker_env() {
     bin/cluster up -d >/dev/null 2>&1 || return 1
     assert_contains "$(compose_calls)" " build" &&
     assert_not_contains "$(compose_calls)" " pull"
+}
+
+test_cluster_gives_every_node_one_random_root_credential() {
+    setup
+    IMAGES_PRESENT=1 bin/cluster up -d >/dev/null 2>&1 || return 1
+    local first
+    first="$(cat .arca-cluster-env)"
+    [[ "$first" =~ ^ARCA_ROOT_ACCESS_KEY=[0-9A-F]{20}$'\n'ARCA_ROOT_SECRET_KEY=[0-9a-f]{40}$ ]] || { echo "unexpected file format"; return 1; }
+    assert_eq "600" "$(stat -c %a .arca-cluster-env)" &&
+    assert_contains "$(cat "$DOCKER_LOG.root")" "$(sed -n 's/^ARCA_ROOT_ACCESS_KEY=//p' .arca-cluster-env)" || return 1
+    bin/cluster down >/dev/null 2>&1
+    IMAGES_PRESENT=1 bin/cluster up -d >/dev/null 2>&1 || return 1
+    assert_eq "$first" "$(cat .arca-cluster-env)" "a later up changed the credential" || return 1
+    bin/cluster down -v >/dev/null 2>&1
+    [[ ! -e .arca-cluster-env ]]
+}
+
+test_cluster_keeps_the_credential_of_existing_data_or_of_the_caller() {
+    setup
+    IMAGES_PRESENT=1 VOLUME_PRESENT=1 bin/cluster up -d >/dev/null 2>&1 || return 1
+    [[ ! -e .arca-cluster-env ]] || { echo "credential created for existing data"; return 1; }
+    ARCA_ROOT_ACCESS_KEY=MINE ARCA_ROOT_SECRET_KEY=SECRET IMAGES_PRESENT=1 bin/cluster up -d >/dev/null 2>&1 || return 1
+    [[ ! -e .arca-cluster-env ]] && assert_contains "$(cat "$DOCKER_LOG.root")" "MINE" || return 1
+    echo "ARCA_ROOT_ACCESS_KEY=FROMENVFILE" > docker/.env
+    IMAGES_PRESENT=1 bin/cluster up -d >/dev/null 2>&1 || return 1
+    [[ ! -e .arca-cluster-env ]]
+}
+
+test_arca_start_sets_no_root_credential() {
+    setup
+    IMAGES_PRESENT=1 bin/arca start -d >/dev/null 2>&1 || return 1
+    assert_eq "" "$(tr -d '\n' < "$DOCKER_LOG.root")"
 }
 
 test_cluster_refuses_build_with_release() {

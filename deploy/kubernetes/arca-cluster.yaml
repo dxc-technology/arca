@@ -36,7 +36,9 @@ metadata:
 type: Opaque
 stringData:
   # Root credentials (identical on every node so a client authenticates against
-  # any pod). CHANGE THESE.
+  # any pod). CHANGE THESE. Read only on an empty data volume: replace the root
+  # credential from the console after the first start ("Root Credential" in the
+  # Production Deployment guide).
   ARCA_ROOT_ACCESS_KEY: "CHANGEME-ACCESS-KEY"
   ARCA_ROOT_SECRET_KEY: "CHANGEME-SECRET-KEY"
   # The cluster config, identical on every node (the symmetry invariant).
@@ -153,11 +155,10 @@ spec:
           type: RuntimeDefault
       containers:
         - name: arca
-          # WARNING: `latest` is for evaluation. It makes Kubernetes pull on every pod
-          # start, so a restarted pod can come up on a newer release than its peers
-          # (a mixed-version cluster, migrations included). In production pin
-          # X.Y.Z (or X.Y): see "Choosing a tag" in the Installation guide.
-          image: ghcr.io/dxc-technology/arca:latest
+          # Keep an exact release. With a moving tag such as `latest`, a restarted pod
+          # can come up on a newer release than its peers (a mixed-version cluster,
+          # migrations included). See "Choosing a tag" in the Installation guide.
+          image: ghcr.io/dxc-technology/arca:0.39.0
           args: ["serve", "--config-path", "/etc/arca/config.toml"]
           securityContext:
             allowPrivilegeEscalation: false

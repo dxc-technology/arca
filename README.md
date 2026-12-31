@@ -69,7 +69,9 @@ Production-grade and actively developed. **All 31** planned phases are complete 
 
 > **Conditional requests are atomic compare-and-swap** on a single node (and within one node in a cluster): `If-Match`/`If-None-Match`/`x-amz-if-match-*` preconditions are evaluated authoritatively inside the same transaction that performs the write, so a concurrent conditional write to the same key never races to a false `200 OK`. In a cluster this guarantee is **per node, not cluster-wide** (TD-025): two conditional writes for the same key landing on two different nodes at once can both be accepted, converging afterward by last-writer-wins. See the [HA guide](documentation/docs/guide/ha.md#design-trade-offs-and-honest-limitations) for the mitigation (sticky load-balancer routing).
 
-## Quick Start
+## Quick Start (local evaluation)
+
+These commands start Arca on your machine only: every port is published on `127.0.0.1`. They are not meant for a server, see [Production](#production) for that.
 
 ```bash
 # Start the server
@@ -78,13 +80,13 @@ bin/arca start -d --build
 # Or, with no build at all, run a published image (public, linux/amd64 + linux/arm64):
 bin/arca start -d --release latest
 # ...or plain Docker, without even cloning:
-docker run -d --name arca -p 9000:9000 -v arca-data:/data ghcr.io/dxc-technology/arca:latest
+docker run -d --name arca -p 127.0.0.1:9000:9000 -v arca-data:/data ghcr.io/dxc-technology/arca:latest
 
 # Or with HTTPS: your cert + key PEM files in ./certs/, or a local CA made for you
 bin/arca start -d --build --tls
 
-# Credentials are printed on first startup — check the logs
-bin/arca logs | grep "Access Key"
+# A random root credential is printed on first startup (docker logs arca for plain Docker)
+bin/arca logs | grep -A1 "Access Key"
 
 # Use aws-cli
 export AWS_ACCESS_KEY_ID=<from logs>
@@ -104,7 +106,7 @@ bin/console start -d --build
 # Or, with no build at all, run the published image (public, linux/amd64 + linux/arm64):
 bin/console start -d --release latest
 # ...or plain Docker, without even cloning:
-docker run -d --name arca-console -p 9080:8080 \
+docker run -d --name arca-console -p 127.0.0.1:9080:8080 \
     -e ARCA_ENDPOINT=http://localhost:9000 ghcr.io/dxc-technology/arca-console:latest
 
 # With HTTPS the console follows the server started with --tls (no flag of its own)
@@ -121,6 +123,16 @@ curl http://localhost:9000/admin/health
 # Server info and storage stats (requires SigV4 signing)
 aws --endpoint-url http://localhost:9000 s3api head-bucket --bucket admin-info  # use any S3 client with SigV4
 ```
+
+## Production
+
+Do not reuse the Quick Start commands on a server. The [Production Deployment](https://dxc-technology.github.io/arca/operations/deployment/) guide covers Docker Compose, the `.deb` and `.rpm` packages, systemd and Kubernetes, and opens with a [security checklist](https://dxc-technology.github.io/arca/operations/deployment/#security-checklist):
+
+- **HTTPS** for every client, from Arca itself or from a reverse proxy
+- **Root credential** replaced right after the first start, since it was printed to the log, and kept in a secret manager
+- **One non-root user per application**, with only the grants it needs
+- **Network access** limited to the clients that need it
+- **Exact version** (`X.Y.Z`) of the container images, never `latest`
 
 ## Architecture
 
@@ -199,10 +211,10 @@ How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table")
 | Storage backends | 41 | `bin/test postgres`, `migrate-db`, `migrate-topology`, `recover`: PostgreSQL metadata, SQLite to PostgreSQL migration, single node to cluster migration, disaster recovery |
 | Cluster and replication | 81 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
 | Notifications and connectors | 105 | `bin/test notifications`, `connectors`: event delivery and the 12 connectors |
-| Shell libraries and tooling | 330 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
-| **Arca tests** | **2,897** | **All tests written for this project** |
+| Shell libraries and tooling | 336 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
+| **Arca tests** | **2,903** | **All tests written for this project** |
 | [Ceph s3-tests](https://dxc-technology.github.io/arca/s3-compatibility/) | 825 | 383 pass, 351 fail, 91 skip, 0 unexpected failures (RGW-only extensions excluded; 2 pass on AWS behaviour where RGW differs) |
-| **Total** | **3,722** | |
+| **Total** | **3,728** | |
 
 ## License
 

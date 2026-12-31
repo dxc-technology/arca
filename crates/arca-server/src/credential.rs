@@ -7,7 +7,7 @@ use arca_core::types::Credential;
 /// Ensures at least one active credential exists.
 ///
 /// If `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY` environment variables
-/// are both set and no active credentials exist, uses those values.
+/// are both set (and not empty) and no active credentials exist, uses those values.
 /// Otherwise generates random credentials.
 pub async fn ensure_root_credential(
     store: &dyn CredentialStore,
@@ -18,8 +18,11 @@ pub async fn ensure_root_credential(
         return Ok(());
     }
 
-    let env_access = std::env::var("ARCA_ROOT_ACCESS_KEY").ok();
-    let env_secret = std::env::var("ARCA_ROOT_SECRET_KEY").ok();
+    // Empty counts as unset: `ARCA_ROOT_ACCESS_KEY=` in an env file must not
+    // create a root credential with an empty key.
+    let env = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+    let env_access = env("ARCA_ROOT_ACCESS_KEY");
+    let env_secret = env("ARCA_ROOT_SECRET_KEY");
 
     let cred = match (env_access, env_secret) {
         (Some(access_key), Some(secret_key)) => {

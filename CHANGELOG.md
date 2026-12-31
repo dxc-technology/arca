@@ -15,14 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Trace id in the audit log.** The entry of a traced request carries its trace id, in the Admin API and in the console, where it links to an external viewer when `trace_url_template` is set.
 - **Local OpenTelemetry environment.** `bin/arca start --otlp` starts Arca with a Collector and Jaeger, and `bin/test otlp` checks the export of every signal over gRPC and HTTP, with and without TLS, on a single node and on a cluster.
 
+### Changed
+
+- **The documentation keeps local evaluation and production apart** ([#1](https://github.com/dxc-technology/arca/issues/1)). README, Quick Start and Installation say which case each command is for, and publish ports on `127.0.0.1`. Production Deployment opens with a security checklist, uses HTTPS and exact image versions in its examples, and explains how to replace the root credential, what to do about the logs of the first start and how to limit network access. The Kubernetes cluster manifest names an exact release too.
+
 ### Fixed
 
 - **The request id was always empty in the audit log.** It now matches the `x-amz-request-id` the client received, so an error a client reports can be found in the log. Existing entries stay without one.
 - **`/admin/metrics` and `/admin/stats` did not work on PostgreSQL.** The connection was closed without a response, and the periodic metrics snapshot failed too.
 - **A name already in use answered 500 instead of 409.** On PostgreSQL when creating or renaming a user, team or grant, or adding a credential with a taken access key; on SQLite when renaming a grant.
+- **An empty `ARCA_ROOT_ACCESS_KEY` created a root credential with an empty key.** Empty variables now count as not set.
+- **Wrong examples for application credentials in the documentation.** The production guide created root credentials where it announced non-admin ones, and `arca credential add --user` was shown with a username, while it takes the user ID.
 
 ### Security
 
+- **`bin/arca start` and `bin/cluster up` no longer use a root credential published in this repository.** The compose files gave every new server the same, public one. Now `bin/arca` lets the server generate a random credential, printed on the first start, and `bin/cluster` writes one to `.arca-cluster-env`. Existing data keeps its credentials: **if you started a server with these scripts, replace its root credential** (see [Root Credential](https://dxc-technology.github.io/arca/operations/deployment/#root-credential)). The published images, the packages and plain `docker run` were not affected.
+- **The `bin/` scripts publish their ports on `127.0.0.1` only.** They used to listen on every network interface. Set `ARCA_BIND_ADDRESS=0.0.0.0` in the shell or in `docker/.env` to open Arca and the console again; PostgreSQL, OpenBAO and the other auxiliary services stay local. The `*_HOST_PORT` variables now take a port number only.
 - **The debug log no longer shows the signature of presigned URLs.** At log level `debug`, the logged request URI included `X-Amz-Signature`, `X-Amz-Credential` and `X-Amz-Security-Token`: whoever read the log could use the URL until it expired. They now read `REDACTED`.
 
 ## [0.38.0] — 2026-12-29

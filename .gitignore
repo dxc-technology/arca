@@ -26,6 +26,7 @@ config/.generated.toml
 config/.generated-test-*.toml
 config/.tls-permissions.toml
 .arca-env
+.arca-cluster-env
 
 # Developer-local docker-compose overrides. docker/.env.example is committed
 # as a template; docker/.env itself is per-machine and stays out of git.

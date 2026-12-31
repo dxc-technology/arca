@@ -62,6 +62,10 @@ usage_start() {
     echo "  --otlp          Export traces, metrics and logs to an OpenTelemetry Collector;"
     echo "                  traces are shown by Jaeger on http://localhost:16686"
     echo "  --config <path> Use a custom config file (overrides fragments)"
+    echo ""
+    echo "Ports are published on 127.0.0.1 only: set ARCA_BIND_ADDRESS=0.0.0.0 (shell or"
+    echo "docker/.env) to open them to the network. The first start prints a random root"
+    echo "credential to the log: bin/arca logs | grep -A1 \"Access Key\""
     exit "${1:-0}"
 }
 

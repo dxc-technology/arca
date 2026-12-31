@@ -15,7 +15,7 @@ services:
   jaeger:
     image: jaegertracing/jaeger
     ports:
-      - "${JAEGER_HOST_PORT:-127.0.0.1:16686}:16686"
+      - "127.0.0.1:${JAEGER_HOST_PORT:-16686}:16686"
 
   arca:
     depends_on:

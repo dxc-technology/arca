@@ -9,14 +9,19 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: ${BUILD_TARGET:-production}
+    # Loopback only: this stack is for development and local evaluation. Set
+    # ARCA_BIND_ADDRESS=0.0.0.0 (shell or docker/.env) to open Arca and the
+    # console to the network.
     ports:
-      - "${ARCA_HOST_PORT:-9000}:9000"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${ARCA_HOST_PORT:-9000}:9000"
     volumes:
       - arca-data:/data
     environment:
       - ARCA_LOG=${ARCA_LOG:-info}
-      - ARCA_ROOT_ACCESS_KEY=${ARCA_ROOT_ACCESS_KEY:-AKIA5B6BSHJA8CIHZSVG}
-      - ARCA_ROOT_SECRET_KEY=${ARCA_ROOT_SECRET_KEY:-hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv}
+      # Passed on only if set (shell or docker/.env): without them the first
+      # start generates a random root credential and prints it to the log.
+      - ARCA_ROOT_ACCESS_KEY
+      - ARCA_ROOT_SECRET_KEY
     # Default container nofile is often 1024, which caps concurrent
     # connections under fan-out (PBM, parallel multipart, etc.). Raise it.
     ulimits:
@@ -44,8 +49,8 @@ services:
       dockerfile: docker/Dockerfile.test
     environment:
       - ARCA_ENDPOINT=http://arca:9000
-      - AWS_ACCESS_KEY_ID=AKIA5B6BSHJA8CIHZSVG
-      - AWS_SECRET_ACCESS_KEY=hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv
+      - AWS_ACCESS_KEY_ID=${ARCA_ROOT_ACCESS_KEY:-}
+      - AWS_SECRET_ACCESS_KEY=${ARCA_ROOT_SECRET_KEY:-}
     depends_on:
       - arca
     profiles:
@@ -57,7 +62,7 @@ services:
       context: ../console
       dockerfile: Dockerfile
     ports:
-      - "${CONSOLE_HOST_PORT:-9080}:8080"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${CONSOLE_HOST_PORT:-9080}:8080"
     environment:
       # Direct mode: host-facing endpoint the browser talks to. Override to
       # match ARCA_HOST_PORT (or a reverse-proxy URL) when the default 9000 is
@@ -96,8 +101,8 @@ services:
       dockerfile: docker/Dockerfile.perf
     environment:
       - ARCA_ENDPOINT=http://arca:9000
-      - AWS_ACCESS_KEY_ID=AKIA5B6BSHJA8CIHZSVG
-      - AWS_SECRET_ACCESS_KEY=hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv
+      - AWS_ACCESS_KEY_ID=${ARCA_ROOT_ACCESS_KEY:-}
+      - AWS_SECRET_ACCESS_KEY=${ARCA_ROOT_SECRET_KEY:-}
     depends_on:
       - arca
     profiles:
@@ -125,8 +130,8 @@ services:
     environment:
       - ARCA_ENDPOINT=http://arca:9000
       - CONSOLE_URL=http://localhost:8080
-      - AWS_ACCESS_KEY_ID=AKIA5B6BSHJA8CIHZSVG
-      - AWS_SECRET_ACCESS_KEY=hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv
+      - AWS_ACCESS_KEY_ID=${ARCA_ROOT_ACCESS_KEY:-}
+      - AWS_SECRET_ACCESS_KEY=${ARCA_ROOT_SECRET_KEY:-}
     volumes:
       - ../documentation/docs/assets/screenshots:/app/output
     depends_on:

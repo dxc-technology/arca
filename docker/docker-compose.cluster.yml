@@ -33,8 +33,9 @@ x-arca-node: &arca-node
   # lists/maps, so both blocks are repeated per node.
   environment:
     - ARCA_LOG=${ARCA_LOG:-info}
-    - ARCA_ROOT_ACCESS_KEY=${ARCA_ROOT_ACCESS_KEY:-AKIA5B6BSHJA8CIHZSVG}
-    - ARCA_ROOT_SECRET_KEY=${ARCA_ROOT_SECRET_KEY:-hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv}
+    # The same on every node: `bin/cluster up` generates them (.arca-cluster-env).
+    - ARCA_ROOT_ACCESS_KEY
+    - ARCA_ROOT_SECRET_KEY
   ulimits:
     nofile:
       soft: 65535
@@ -53,7 +54,7 @@ services:
         aliases: [arca-1-cluster]
       mgmt: {}
     ports:
-      - "${ARCA_NODE1_HOST_PORT:-9001}:9000"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${ARCA_NODE1_HOST_PORT:-9001}:9000"
 
   arca-2:
     <<: *arca-node
@@ -65,7 +66,7 @@ services:
         aliases: [arca-2-cluster]
       mgmt: {}
     ports:
-      - "${ARCA_NODE2_HOST_PORT:-9002}:9000"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${ARCA_NODE2_HOST_PORT:-9002}:9000"
 
   arca-3:
     <<: *arca-node
@@ -77,7 +78,7 @@ services:
         aliases: [arca-3-cluster]
       mgmt: {}
     ports:
-      - "${ARCA_NODE3_HOST_PORT:-9003}:9000"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${ARCA_NODE3_HOST_PORT:-9003}:9000"
 
   # Load balancer: single entry point on :9000, round-robin over live nodes.
   # Cluster network only: during a partition it loses the isolated node, like
@@ -89,7 +90,7 @@ services:
     volumes:
       - ../docker/cluster/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:
-      - "${ARCA_HOST_PORT:-9000}:9000"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${ARCA_HOST_PORT:-9000}:9000"
     networks:
       - cluster
     depends_on:
@@ -111,8 +112,8 @@ services:
       - ARCA_NODE1_ENDPOINT=http://arca-1:9000
       - ARCA_NODE2_ENDPOINT=http://arca-2:9000
       - ARCA_NODE3_ENDPOINT=http://arca-3:9000
-      - AWS_ACCESS_KEY_ID=${ARCA_ROOT_ACCESS_KEY:-AKIA5B6BSHJA8CIHZSVG}
-      - AWS_SECRET_ACCESS_KEY=${ARCA_ROOT_SECRET_KEY:-hQBDe6WnX9umjbSGCrld7YRUoYfaQUhUcJS/UAgv}
+      - AWS_ACCESS_KEY_ID=${ARCA_ROOT_ACCESS_KEY:-}
+      - AWS_SECRET_ACCESS_KEY=${ARCA_ROOT_SECRET_KEY:-}
     networks:
       - cluster
       - mgmt
@@ -128,7 +129,7 @@ services:
       context: ../console
       dockerfile: Dockerfile
     ports:
-      - "${CONSOLE_HOST_PORT:-9080}:8080"
+      - "${ARCA_BIND_ADDRESS:-127.0.0.1}:${CONSOLE_HOST_PORT:-9080}:8080"
     environment:
       - ARCA_ENDPOINT=${ARCA_CONSOLE_ENDPOINT:-http://localhost:9000}
     networks:

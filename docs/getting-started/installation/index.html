@@ -439,6 +439,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#plain-docker-local-evaluation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plain Docker (local evaluation)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1527,6 +1538,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#plain-docker-local-evaluation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plain Docker (local evaluation)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1658,6 +1680,43 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
+<p>This page lists every way to get Arca. Which one to use, and how to run it, depends on what it is for:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Local evaluation</th>
+<th>Production</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Start from</strong></td>
+<td><a href="../quick-start/">Quick Start</a></td>
+<td><a href="../../operations/deployment/">Production Deployment</a></td>
+</tr>
+<tr>
+<td><strong>Network</strong></td>
+<td><code>127.0.0.1</code> only</td>
+<td>Reachable by its clients, limited by a firewall or a reverse proxy</td>
+</tr>
+<tr>
+<td><strong>Transport</strong></td>
+<td>HTTP is fine</td>
+<td>HTTPS</td>
+</tr>
+<tr>
+<td><strong>Root credential</strong></td>
+<td>Read from the log</td>
+<td>Replaced after the first start, kept in a secret manager</td>
+</tr>
+<tr>
+<td><strong>Image tag</strong></td>
+<td><code>latest</code></td>
+<td><code>X.Y.Z</code></td>
+</tr>
+</tbody>
+</table>
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Docker</strong> and <strong>Docker Compose</strong> (v2), for the container images and to build from source. The <a href="#linux-packages-deb-rpm">Linux packages</a> and the <a href="#standalone-binary">standalone binary</a> need neither.</li>
@@ -1748,7 +1807,7 @@ there is no registry credential or image pull secret to configure anywhere.</p>
 <p>A moving tag only changes when the image is pulled again: restart the container
 after <code>docker pull</code> (Compose: <code>docker compose pull &amp;&amp; docker compose up -d</code>; Kubernetes
 with <code>latest</code> pulls on every pod start). Run the console at the same version as the server.</p>
-<p>The examples in this documentation and the manifests in <code>deploy/</code> use <code>latest</code>.</p>
+<p>The examples for local evaluation use <code>latest</code>; those of <a href="../../operations/deployment/">Production Deployment</a> and the manifests in <code>deploy/</code> name an exact release.</p>
 <p>With the repository checked out, the same images run without building anything:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--release<span class="w"> </span>latest<span class="w">      </span><span class="c1"># or 0.31, 0.31.2, ...</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w">                    </span><span class="c1"># follows the server&#39;s release</span>
@@ -1763,23 +1822,26 @@ The compose files and the configuration still come from your checkout, so prefer
 release close to it: a setting newer than the release is silently ignored by it.</p>
 <p>There is no major-only tag while Arca is at <code>0.x</code>, where a minor release may
 break compatibility. A prerelease (<code>X.Y.Z-rc.N</code>) gets its exact tag only.</p>
-<p>Without the repository, plain Docker runs the server:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca<span class="w"> </span>-p<span class="w"> </span><span class="m">9000</span>:9000<span class="w"> </span>-v<span class="w"> </span>arca-data:/data<span class="w"> </span><span class="se">\</span>
+<h3 id="plain-docker-local-evaluation">Plain Docker (local evaluation)<a class="headerlink" href="#plain-docker-local-evaluation" title="Permanent link">&para;</a></h3>
+<p>Without the repository, plain Docker runs the server. These commands publish the ports on
+<code>127.0.0.1</code>, so only your machine reaches them: without the address, Docker publishes on every
+network interface. For a server, use the <a href="../../operations/deployment/#docker-compose">production Compose file</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:9000:9000<span class="w"> </span>-v<span class="w"> </span>arca-data:/data<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span>--ulimit<span class="w"> </span><span class="nv">nofile</span><span class="o">=</span><span class="m">65536</span>:65536<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span>ghcr.io/dxc-technology/arca:latest
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>docker<span class="w"> </span>logs<span class="w"> </span>arca<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>docker<span class="w"> </span>logs<span class="w"> </span>arca<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
 </code></pre></div>
 <p><code>--ulimit</code> raises the open-files limit, which Docker often leaves at 1024:
 every concurrent request holds file descriptors, so a busy server needs more
 (see <a href="../../operations/troubleshooting/#too-many-open-files-under-load">Troubleshooting</a>).
 In a Compose file, set <code>ulimits: nofile:</code> on the service.</p>
 <p>The console runs the same way and needs no volume:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>-p<span class="w"> </span><span class="m">9080</span>:8080<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:9080:8080<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">ARCA_ENDPOINT</span><span class="o">=</span>http://localhost:9000<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span>ghcr.io/dxc-technology/arca-console:latest
 </code></pre></div>
 <p>The console listens on 8080 (HTTP) and 8443 (HTTPS) inside the container, not on
-80/443, and runs as the unprivileged user <code>10001:10001</code>; <code>-p 9080:8080</code> publishes
+80/443, and runs as the unprivileged user <code>10001:10001</code>; <code>-p 127.0.0.1:9080:8080</code> publishes
 it on host port 9080, as <code>bin/console</code> does. <code>ARCA_ENDPOINT</code> is the Arca URL the
 <strong>browser</strong> connects to (it must be reachable from the browser, not from the
 container); leave it out to type the endpoint at the login screen.</p>
@@ -1791,7 +1853,7 @@ The browser then calls the console, which forwards the API calls to Arca:</p>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca<span class="w"> </span>--network<span class="w"> </span>arca-net<span class="w"> </span>-v<span class="w"> </span>arca-data:/data<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span>--ulimit<span class="w"> </span><span class="nv">nofile</span><span class="o">=</span><span class="m">65536</span>:65536<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span>ghcr.io/dxc-technology/arca:latest
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>--network<span class="w"> </span>arca-net<span class="w"> </span>-p<span class="w"> </span><span class="m">9080</span>:8080<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>--network<span class="w"> </span>arca-net<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:9080:8080<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">ARCA_UPSTREAM</span><span class="o">=</span>http://arca:9000<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span>ghcr.io/dxc-technology/arca-console:latest
 </code></pre></div>
@@ -1804,7 +1866,7 @@ for TLS between the console and Arca.</p>
 mount a directory with the certificate and key PEM files at <code>/etc/nginx/certs</code> and
 publish port 8443; the private key is group-readable by Arca's service group, so
 add <code>--group-add 65532</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>-p<span class="w"> </span><span class="m">9443</span>:8443<span class="w"> </span>--group-add<span class="w"> </span><span class="m">65532</span><span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>arca-console<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:9443:8443<span class="w"> </span>--group-add<span class="w"> </span><span class="m">65532</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span>-v<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PWD</span><span class="s2">/certs:/etc/nginx/certs:ro&quot;</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span>ghcr.io/dxc-technology/arca-console:latest
 </code></pre></div>
@@ -1833,7 +1895,7 @@ a running container was built from.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>bin/console<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
 </code></pre></div>
 <h2 id="verify">Verify<a class="headerlink" href="#verify" title="Permanent link">&para;</a></h2>
-<p>Start the server:</p>
+<p>Start the server on your machine:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>bin/arca<span class="w"> </span>start<span class="w"> </span>-d<span class="w"> </span>--build
 </code></pre></div>
 <div class="admonition tip">
@@ -1841,9 +1903,9 @@ a running container was built from.</p>
 <p>Drop the <code>-d</code> flag to run in the foreground and see logs in real time. Press <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-c">C</kbd></span> to stop the server.</p>
 </div>
 <p>Check that it's running:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>bin/arca<span class="w"> </span>logs<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>bin/arca<span class="w"> </span>logs<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A1<span class="w"> </span><span class="s2">&quot;Access Key&quot;</span>
 </code></pre></div>
-<p>Arca auto-generates a root credential on first startup and prints it to the logs. Set the credentials and verify with your S3 client of choice:</p>
+<p>Arca generates a random root credential on first startup and prints it to the logs. Set the credentials and verify with your S3 client of choice:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">aws-cli</label><label for="__tabbed_1_2">MinIO Client (mc)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -1947,6 +2009,10 @@ anything is published.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>arca
 <a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>arca<span class="w">          </span><span class="c1"># the root credentials are printed on the first start</span>
 </code></pre></div>
+<p>The packages are meant for servers: go through the
+<a href="../../operations/deployment/#security-checklist">security checklist</a> before opening Arca to its
+clients. The root credential stays readable in the journal, so
+<a href="../../operations/deployment/#root-credential">replace it</a> after the first login.</p>
 <p><strong>Upgrades</strong> install the newer package the same way. The package never restarts the server,
 which keeps running the previous version until you restart it: in a
 <a href="../../guide/ha/">cluster</a>, restart one node at a time, so an upgrade never takes every node

@@ -2941,8 +2941,8 @@
 <p>Audit-log entries are committed in batches whatever this setting says (when 1024 entries are queued or 1 second after the first one, and at once on graceful shutdown), so a crash can lose up to the last second of audit entries.</p>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
 <p>Credentials are stored in the metadata database (<code>{data_dir}/arca.db</code>, or PostgreSQL) and managed via the <a href="../cli/#arca-credential"><code>arca credential</code></a> CLI command:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Add a credential (auto-generates access key and secret key)</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;my app&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Add a root credential: full access, for administration only</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;admin laptop&quot;</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Add a credential for another user (privileges come from that user&#39;s grants)</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>arca<span class="w"> </span>credential<span class="w"> </span>add<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;alice key&quot;</span><span class="w"> </span>--user<span class="w"> </span>&lt;USER_ID&gt;
@@ -2956,9 +2956,9 @@
 <p>A credential has no privileges of its own: it inherits them from the user it belongs to. Credentials on a <strong>root</strong> user have implicit full access, including the <a href="../../reference/admin-api/">Admin API</a> and management features in the <a href="../console/">web console</a>; credentials on any other user are authorized through that user's <a href="../access-control/">grants</a>, and reach the Admin API only if a grant allows the corresponding <code>arca:*</code> action. The root credential generated on first startup belongs to the root user, so it always has full access.</p>
 <div class="admonition warning">
 <p class="admonition-title">Lockout Prevention</p>
-<p>Arca prevents deleting the last active credential, and the last active credential belonging to a root user, to avoid lockout.</p>
+<p>The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. <strong><code>arca credential remove</code> does not check</strong>: run <code>arca credential list</code> first and make sure another active root credential remains.</p>
 </div>
-<p>On first startup, if no credentials exist, Arca auto-generates a root access key pair and prints it to stdout:</p>
+<p>On first startup, if no credentials exist, Arca generates a random root access key pair and prints it to stdout, which usually ends up in a log. In production, <a href="../../operations/deployment/#root-credential">replace it</a> after the first login:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>========================================
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  Root credential created automatically
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>========================================
@@ -3006,7 +3006,7 @@
 </tr>
 </tbody>
 </table>
-<p>When both <code>ARCA_ROOT_ACCESS_KEY</code> and <code>ARCA_ROOT_SECRET_KEY</code> are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. This is useful for Docker Compose testing setups where you need known credentials. Do not set them in production.</p>
+<p>When both <code>ARCA_ROOT_ACCESS_KEY</code> and <code>ARCA_ROOT_SECRET_KEY</code> are set and no active credentials exist in the database, Arca uses these values instead of generating random credentials. An empty value counts as not set. This is useful for test setups that need known credentials, and for the nodes of a new cluster, which should start with the same one. On a single production node let Arca generate it.</p>
 <p>The log format is not an environment variable: it is the <code>--log-format text|json</code> option of <a href="../cli/#arca-serve"><code>arca serve</code></a>.</p>
 <h3 id="web-console">Web console<a class="headerlink" href="#web-console" title="Permanent link">&para;</a></h3>
 <p>The console container has its own variables, which select its <a href="../console/#connection-modes">connection mode</a>: <code>ARCA_ENDPOINT</code> (direct mode), <code>ARCA_UPSTREAM</code>, <code>ARCA_UPSTREAM_CA</code> and <code>ARCA_REAL_IP_FROM</code> (proxy mode). They are described in <a href="../console/#environment-variables">Web Console → Environment Variables</a>.</p>

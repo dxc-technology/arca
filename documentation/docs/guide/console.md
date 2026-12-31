@@ -33,6 +33,8 @@ Because signing happens in the browser, the console must be served from a secure
 
 ## Starting the Console
 
+These commands are for local evaluation: they publish the console on `127.0.0.1` only. To run it on a server see [Production Deployment](../operations/deployment.md#docker-compose) and [Custom Deployment](#custom-deployment).
+
 === "HTTP"
 
     ```bash
@@ -52,7 +54,7 @@ Because signing happens in the browser, the console must be served from a secure
     Or with plain Docker, without even cloning the repository:
 
     ```bash
-    docker run -d --name arca-console -p 9080:8080 \
+    docker run -d --name arca-console -p 127.0.0.1:9080:8080 \
         -e ARCA_ENDPOINT=http://localhost:9000 \
         ghcr.io/dxc-technology/arca-console:latest
     ```
@@ -70,7 +72,7 @@ Because signing happens in the browser, the console must be served from a secure
     With plain Docker, mount the certificates and publish port 8443; the key is readable through the supplementary group 65532:
 
     ```bash
-    docker run -d --name arca-console -p 9443:8443 --group-add 65532 \
+    docker run -d --name arca-console -p 127.0.0.1:9443:8443 --group-add 65532 \
         -v "$PWD/certs:/etc/nginx/certs:ro" \
         ghcr.io/dxc-technology/arca-console:latest
     ```
@@ -91,7 +93,7 @@ Because signing happens in the browser, the console must be served from a secure
     docker network create arca-net
     docker run -d --name arca --network arca-net -v arca-data:/data \
         --ulimit nofile=65536:65536 ghcr.io/dxc-technology/arca:latest
-    docker run -d --name arca-console --network arca-net -p 9080:8080 \
+    docker run -d --name arca-console --network arca-net -p 127.0.0.1:9080:8080 \
         -e ARCA_UPSTREAM=http://arca:9000 \
         ghcr.io/dxc-technology/arca-console:latest
     ```
@@ -720,7 +722,7 @@ The console can run on a different host or network from Arca. In direct mode the
 ```yaml
 services:
   console:
-    image: ghcr.io/dxc-technology/arca-console:latest
+    image: ghcr.io/dxc-technology/arca-console:X.Y.Z   # the version of the server
     ports:
       - "9080:8080"
     environment:
@@ -734,10 +736,10 @@ The console's nginx forwards `/arca-api/` to `ARCA_UPSTREAM`, so Arca can stay o
 ```yaml
 services:
   arca:
-    image: ghcr.io/dxc-technology/arca:latest
+    image: ghcr.io/dxc-technology/arca:X.Y.Z
     # no ports: reachable only on the compose network
   console:
-    image: ghcr.io/dxc-technology/arca-console:latest
+    image: ghcr.io/dxc-technology/arca-console:X.Y.Z   # the version of the server
     ports:
       - "9080:8080"
     environment:

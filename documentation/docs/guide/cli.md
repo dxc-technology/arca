@@ -60,6 +60,8 @@ on any other user are authorized through that user's
 
 The generated access key and secret key are printed to stdout. The secret key is shown only once — store it securely.
 
+`--user` takes the user **ID** (printed by `arca user create` and `arca user list`), not the username. Without it the credential belongs to root and has full access: give applications a user of their own.
+
 ### `arca credential list`
 
 List all credentials.
@@ -79,7 +81,7 @@ arca credential remove <ACCESS_KEY_ID> [--config-path <PATH>]
 ```
 
 !!! warning "Lockout Prevention"
-    Arca prevents deleting the last active credential, and the last active credential belonging to a root user, to avoid lockout.
+    The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. **`arca credential remove` does not check**: run `arca credential list` first and make sure another active root credential remains.
 
 ## `arca user`
 
