@@ -2368,7 +2368,7 @@ for TLS on that hop too, and for what proxy mode does and does not protect.</p>
 </code></pre></div>
 <p>Check the startup, then show the generated root credential, which works once:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>journalctl<span class="w"> </span>-u<span class="w"> </span>arca
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>sudo<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>sudo<span class="w"> </span>-u<span class="w"> </span>arca<span class="w"> </span>arca<span class="w"> </span>credential<span class="w"> </span>initial
 </code></pre></div>
 <p>Save it in your secret manager, then <a href="#5-tls-with-systemd">enable TLS</a> before opening the port to clients.</p>
 <div class="admonition tip">

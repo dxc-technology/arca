@@ -270,7 +270,7 @@ It also creates the `arca` system user. It **does not start** Arca: review
 
 ```bash
 sudo systemctl enable --now arca
-sudo arca credential initial     # shows the generated root credential, once
+sudo -u arca arca credential initial   # shows the generated root credential, once
 ```
 
 The packages are meant for servers: go through the

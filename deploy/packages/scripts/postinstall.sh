@@ -24,7 +24,7 @@ if [ "$action" = install ]; then
 Arca is installed but not started. Review /etc/arca/config.toml, then:
     systemctl enable --now arca
 The first start generates the root credential. Show it, once, with:
-    arca credential initial
+    sudo -u arca arca credential initial
 EOF
 elif [ -d /run/systemd/system ] && systemctl is-active --quiet arca.service; then
     cat <<'EOF'

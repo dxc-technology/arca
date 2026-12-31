@@ -205,7 +205,7 @@ How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table")
 
 | Suite | Tests | Details |
 |-------|------:|---------|
-| Unit tests (Rust) | 1514 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 238, arca-server 457, arca-storage 476, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
+| Unit tests (Rust) | 1515 | `bin/test unit`: arca-auth 47, arca-core 292, arca-proto 238, arca-server 458, arca-storage 476, plus 4 integration tests (`tests/open_files_limit.rs`, `tests/object_tags.rs`) |
 | S3 API integration | 595 | `bin/test integration`, `virtual-host`, `presigned`, `compression`, `console-proxy`: boto3 and MinIO clients, multipart, copy, versioning, tagging, lifecycle, Object Lock, conditional writes, checksums and body integrity, aws-chunked signatures, virtual-hosted style, presigned URLs, compression, console proxy mode |
 | Access control and admin | 166 | `bin/test integration`, `otlp`: RBAC and its side doors, monitoring and audit, export/import, maintenance jobs, OpenTelemetry export |
 | Encryption and TLS | 72 | `bin/test encryption`, `per-bucket-encryption`, `ssec`, `kms`, `recrypt`, `tls`, `tls-permissions`: SSE-S3, SSE-C, SSE-KMS, re-encryption, HTTPS and certificate permissions |
@@ -213,9 +213,9 @@ How to update this table (keep it in sync with AGENTS.md, "Test Coverage Table")
 | Cluster and replication | 81 | `bin/test cluster`, `replication`: 3-node HA (quorum, failover, partitions, anti-entropy, repair) and bucket replication |
 | Notifications and connectors | 105 | `bin/test notifications`, `connectors`: event delivery and the 12 connectors |
 | Shell libraries and tooling | 337 | `bin/test scripts`, `s3-report`, `perf-report`: `bin/lib/*.sh` with `docker` and `gh` mocked, package maintainer scripts, Ceph report and perf suite tooling |
-| **Arca tests** | **2,911** | **All tests written for this project** |
+| **Arca tests** | **2,912** | **All tests written for this project** |
 | [Ceph s3-tests](https://dxc-technology.github.io/arca/s3-compatibility/) | 825 | 383 pass, 351 fail, 91 skip, 0 unexpected failures (RGW-only extensions excluded; 2 pass on AWS behaviour where RGW differs) |
-| **Total** | **3,736** | |
+| **Total** | **3,737** | |
 
 ## License
 

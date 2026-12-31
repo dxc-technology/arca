@@ -90,7 +90,14 @@ async fn ensure_root_credential_with(
 /// kept if the output cannot be written.
 pub fn show_initial_credential(data_dir: &Path, out: &mut dyn std::io::Write) -> anyhow::Result<()> {
     let path = data_dir.join(INITIAL_CREDENTIAL_FILE);
-    let content = match std::fs::read_to_string(&path) {
+    // Run as root, the command must not follow a link planted by the user
+    // that owns the data directory.
+    let content = match std::fs::symlink_metadata(&path) {
+        Ok(meta) if !meta.is_file() => anyhow::bail!("{} is not a regular file", path.display()),
+        Ok(_) => std::fs::read_to_string(&path),
+        Err(e) => Err(e),
+    };
+    let content = match content {
         Ok(content) => content,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => anyhow::bail!(
             "{} does not exist: the root credential was already shown, or it was not generated \
@@ -265,6 +272,19 @@ mod tests {
         // A later start neither recreates the file nor the credential.
         ensure_root_credential_with(&store, dir.path(), None).await.unwrap();
         assert!(!file(&dir).exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_place_of_the_file_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("other");
+        std::fs::write(&target, "private").unwrap();
+        std::os::unix::fs::symlink(&target, file(&dir)).unwrap();
+        let mut out = Vec::new();
+        assert!(show_initial_credential(dir.path(), &mut out).is_err());
+        assert!(out.is_empty());
+        assert!(target.exists());
     }
 
     #[tokio::test]

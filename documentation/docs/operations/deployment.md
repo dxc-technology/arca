@@ -248,7 +248,7 @@ Check the startup, then show the generated root credential, which works once:
 
 ```bash
 journalctl -u arca
-sudo arca credential initial
+sudo -u arca arca credential initial
 ```
 
 Save it in your secret manager, then [enable TLS](#5-tls-with-systemd) before opening the port to clients.

@@ -18,7 +18,7 @@
 #   journalctl -u arca -f
 #
 # The first start generates the root credential. Show it, once, with:
-#   sudo arca credential initial
+#   sudo -u arca arca credential initial
 
 [Unit]
 Description=Arca S3-compatible object storage server

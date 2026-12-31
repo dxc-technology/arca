@@ -70,7 +70,7 @@ Show the root credential generated on the first start, then delete the file that
 arca credential initial [--config-path <PATH>]
 ```
 
-On the first start with an empty database, and without `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY`, the server generates a root credential and saves it in `{data_dir}/root-credential`, readable only by the user Arca runs as. The log shows the access key and the path, never the secret key. This command prints both keys and deletes the file, so it works **once**; the credential itself keeps working. Run it on the machine that has the data directory, as the user Arca runs as or as root.
+On the first start with an empty database, and without `ARCA_ROOT_ACCESS_KEY` and `ARCA_ROOT_SECRET_KEY`, the server generates a root credential and saves it in `{data_dir}/root-credential`, readable only by the user Arca runs as. The log shows the access key and the path, never the secret key. This command prints both keys and deletes the file, so it works **once**; the credential itself keeps working. Run it on the machine that has the data directory, as the user Arca runs as (`sudo -u arca arca credential initial` with the packages).
 
 If the file is gone and the secret key is lost, create another credential with [`arca credential add`](#arca-credential-add). If you replace the credential without ever reading the file, the server deletes it on the next start.
 
