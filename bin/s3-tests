@@ -9,7 +9,7 @@ set -euo pipefail
 #   3. Rebuilds and starts Arca with --encryption (required for SSE-C/KMS tests)
 #   4. Runs the full Ceph s3-test suite
 #   5. Generates reports and updates the passlist
-#   6. Restores Arca to its previous state (stop the test instance)
+#   6. Stops the test instance and deletes its data volume
 #
 # Usage:
 #   bin/s3-tests                          Run full suite with clean state
@@ -71,7 +71,8 @@ while [[ $# -gt 0 ]]; do
             echo "Options:"
             echo "  --build     Rebuild all images (arca + s3-tests) first"
             echo "  --no-clean  Skip clean state setup, use running Arca as-is"
-            echo "              (one started by this script: the suite needs its credential)"
+            echo "              (started with the keys in docker/s3-tests/s3tests.conf"
+            echo "               as ARCA_ROOT_ACCESS_KEY and ARCA_ROOT_SECRET_KEY)"
             echo "  --passlist  Run only tests listed in s3-tests/passlist.txt"
             echo "  -- <args>   Pass extra arguments to pytest"
             exit 0
@@ -88,12 +89,25 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# The volume of the test instance holds the fixed, public test credential: a
+# later `bin/arca start` must never find it, even if the suite is interrupted.
+remove_test_instance() {
+    echo ""
+    echo "==> Removing the s3-tests Arca instance and its data volume..."
+    bin/arca stop 2>/dev/null || true
+    if docker volume inspect docker_arca-data >/dev/null 2>&1 &&
+            ! docker volume rm docker_arca-data >/dev/null; then
+        echo "Warning: remove the volume docker_arca-data by hand: its root credential is public" >&2
+    fi
+}
+
 # Clean state: stop Arca, wipe volume, restart with encryption
 if ! $NO_CLEAN; then
     echo "==> Preparing clean state for s3-tests..."
     bin/arca stop 2>/dev/null || true
     # Delete data volume for clean state
     docker volume rm docker_arca-data 2>/dev/null || true
+    trap remove_test_instance EXIT
     echo "==> Starting Arca with --encryption for s3-tests..."
     if $BUILD; then
         start_arca --build
@@ -228,14 +242,6 @@ if [[ -f "s3-tests/results.xml" ]]; then
         echo "==> Summary: s3-tests/summary.json"
         cat s3-tests/summary.json
     fi
-fi
-
-# Stop the test Arca instance (user can restart with their preferred config)
-if ! $NO_CLEAN; then
-    echo ""
-    echo "==> Stopping s3-test Arca instance..."
-    bin/arca stop 2>/dev/null || true
-    echo "==> Done. Restart Arca with your preferred config (e.g. bin/arca start -d --dev --encryption)."
 fi
 
 exit $EXIT_CODE

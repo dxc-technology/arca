@@ -7,6 +7,8 @@ set -euo pipefail
 # Uses the compose.sh library for consistent Docker Compose management.
 # By default, starts Arca with encryption enabled so screenshots show
 # encryption indicators (shield icons, badges, etc.).
+# Runs in its own compose project with an empty data volume, removed at the end:
+# the developer's server and data are never touched.
 #
 # Usage:
 #   bin/screenshots              Run screenshots (images must be built)
@@ -47,6 +49,8 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+use_test_project screenshots
+
 # Enable encryption by default for richer screenshots
 if $ENCRYPTION; then
     enable_encryption
@@ -57,9 +61,7 @@ COMPOSE="$(compose_cmd) --profile screenshots"
 
 cleanup() {
     echo "==> Tearing down screenshot services..."
-    remove_temp_credential
-    $COMPOSE down --remove-orphans 2>/dev/null || true
-    clean_env
+    $COMPOSE down -v --remove-orphans 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -69,23 +71,9 @@ if $BUILD; then
     $COMPOSE build screenshots-console screenshots
 fi
 
-# On an empty data volume this is the root credential, so the pictures of the
-# Credentials view show no temporary one.
-use_test_credentials
 echo "==> Starting Arca server..."
 $COMPOSE up -d arca
-
-echo "==> Waiting for Arca health check..."
-for i in $(seq 1 30); do
-    if curl -sf http://localhost:9000/admin/health >/dev/null 2>&1; then
-        break
-    fi
-    sleep 1
-done
-
-if ! $COMPOSE exec -T arca /usr/local/bin/arca credential list | grep -q "^$TEST_ACCESS_KEY "; then
-    create_temp_credential "$COMPOSE" "bin/screenshots"
-fi
+wait_for_arca "$COMPOSE"
 
 echo "==> Starting console for screenshots..."
 $COMPOSE up -d screenshots-console
