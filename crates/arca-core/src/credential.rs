@@ -1,6 +1,6 @@
 //! Credential generation utilities.
 
-use crate::types::Credential;
+use crate::types::{Credential, User};
 use rand::RngExt;
 
 /// Characters used in access key IDs (uppercase ASCII + digits).
@@ -15,6 +15,32 @@ const ACCESS_KEY_LEN: usize = 20;
 
 /// Length of generated secret access keys.
 const SECRET_KEY_LEN: usize = 40;
+
+/// What `cred` is the last one of, if losing it would lock everybody out:
+/// `"last active root credential"` or `"last active credential"`.
+///
+/// Root is the only identity with implicit admin access, so the last active
+/// credential of a root user must not be deleted or deactivated: the only way
+/// in left would be a non-root user holding the right grants, which may not
+/// exist.
+pub fn lockout_reason(
+    cred: &Credential,
+    credentials: &[Credential],
+    users: &[User],
+) -> Option<&'static str> {
+    if !cred.active {
+        return None;
+    }
+    let is_root = |c: &Credential| users.iter().any(|u| u.is_root && u.user_id == c.user_id);
+    let mut others = credentials
+        .iter()
+        .filter(|c| c.active && c.access_key_id != cred.access_key_id);
+    if is_root(cred) {
+        (!others.any(is_root)).then_some("last active root credential")
+    } else {
+        others.next().is_none().then_some("last active credential")
+    }
+}
 
 /// Generates a random string of the given length from the given character set.
 fn random_string(charset: &[u8], len: usize) -> String {
@@ -83,6 +109,35 @@ mod tests {
         // authorization-relevant field the generator sets.
         let cred = generate_credential("for alice", "alice");
         assert_eq!(cred.user_id, "alice");
+    }
+
+    #[test]
+    fn lockout_reason_protects_the_last_credentials() {
+        let user = |id: &str, is_root| User {
+            user_id: id.to_string(),
+            username: id.to_string(),
+            description: String::new(),
+            is_root,
+            created_at: chrono::Utc::now(),
+        };
+        let users = [user("root", true), user("alice", false)];
+        let root = generate_credential("", "root");
+        let root2 = generate_credential("", "root");
+        let alice = generate_credential("", "alice");
+        let mut inactive = generate_credential("", "root");
+        inactive.active = false;
+        let reason = |cred: &Credential, all: &[&Credential]| {
+            let all: Vec<Credential> = all.iter().map(|c| (*c).clone()).collect();
+            lockout_reason(cred, &all, &users)
+        };
+
+        let last_root = Some("last active root credential");
+        assert_eq!(reason(&root, &[&root]), last_root);
+        assert_eq!(reason(&root, &[&root, &alice, &inactive]), last_root);
+        assert_eq!(reason(&root, &[&root, &root2]), None);
+        assert_eq!(reason(&alice, &[&root, &alice]), None);
+        assert_eq!(reason(&alice, &[&alice, &inactive]), Some("last active credential"));
+        assert_eq!(reason(&inactive, &[&root, &inactive]), None);
     }
 
     #[test]

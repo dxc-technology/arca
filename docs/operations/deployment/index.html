@@ -2309,7 +2309,7 @@ for TLS on that hop too, and for what proxy mode does and does not protect.</p>
 <p>The old credential stops working at once when deleted from the console or the Admin API, within 5 seconds when deleted from the command line.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p><code>arca credential remove</code> deletes the last root credential too, without asking: do step 3 first. The console and the Admin API refuse. In a <a href="../../guide/ha/">cluster</a>, always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.</p>
+<p>Arca refuses to delete the last active root credential, but it cannot know whether you saved the new one: do step 3 first. In a <a href="../../guide/ha/">cluster</a>, always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.</p>
 </div>
 <h3 id="secret-keys-on-the-server">Secret Keys on the Server<a class="headerlink" href="#secret-keys-on-the-server" title="Permanent link">&para;</a></h3>
 <ul>

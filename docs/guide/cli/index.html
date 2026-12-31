@@ -2137,7 +2137,7 @@ on any other user are authorized through that user's
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Lockout Prevention</p>
-<p>The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. <strong><code>arca credential remove</code> does not check</strong>: run <code>arca credential list</code> first and make sure another active root credential remains.</p>
+<p>The Admin API, the console and <code>arca credential remove</code> refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. To replace it, create the new one first.</p>
 </div>
 <h2 id="arca-user"><code>arca user</code><a class="headerlink" href="#arca-user" title="Permanent link">&para;</a></h2>
 <p>Manage users stored in the SQLite database. This is an offline command that accesses the database directly (the server does not need to be running).</p>

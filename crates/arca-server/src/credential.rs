@@ -1,12 +1,13 @@
 //! Credential bootstrap utilities.
 
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 
 pub use arca_core::credential::generate_credential;
-use arca_core::store::CredentialStore;
+use arca_core::credential::lockout_reason;
+use arca_core::store::{CredentialStore, UserStore};
 use arca_core::types::Credential;
 
 /// File in the data directory that holds the generated root credential until
@@ -90,14 +91,7 @@ async fn ensure_root_credential_with(
 /// kept if the output cannot be written.
 pub fn show_initial_credential(data_dir: &Path, out: &mut dyn std::io::Write) -> anyhow::Result<()> {
     let path = data_dir.join(INITIAL_CREDENTIAL_FILE);
-    // Run as root, the command must not follow a link planted by the user
-    // that owns the data directory.
-    let content = match std::fs::symlink_metadata(&path) {
-        Ok(meta) if !meta.is_file() => anyhow::bail!("{} is not a regular file", path.display()),
-        Ok(_) => std::fs::read_to_string(&path),
-        Err(e) => Err(e),
-    };
-    let content = match content {
+    let content = match read_own_file(&path) {
         Ok(content) => content,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => anyhow::bail!(
             "{} does not exist: the root credential was already shown, or it was not generated \
@@ -110,6 +104,54 @@ pub fn show_initial_credential(data_dir: &Path, out: &mut dyn std::io::Write) ->
     out.flush()?;
     std::fs::remove_file(&path)
         .with_context(|| format!("deleting {}: delete it by hand", path.display()))
+}
+
+/// Reads `path` only if it is a regular file with no other name.
+///
+/// The directory belongs to the server's user, and the command may be run as
+/// root: it must not be tricked into showing a file that user cannot read. The
+/// checks are on the open file, so swapping `path` meanwhile gains nothing: a
+/// symbolic link opens a file that is not the one `path` names, a hard link
+/// one with two names.
+fn read_own_file(path: &Path) -> std::io::Result<String> {
+    let refuse = || std::io::Error::other("not a regular file, or a link to another one");
+    // Before opening: opening a FIFO would block.
+    if !std::fs::symlink_metadata(path)?.is_file() {
+        return Err(refuse());
+    }
+    let mut file = std::fs::File::open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let opened = file.metadata()?;
+        let named = std::fs::symlink_metadata(path)?;
+        let same = (opened.dev(), opened.ino()) == (named.dev(), named.ino());
+        if !opened.is_file() || !same || opened.nlink() != 1 {
+            return Err(refuse());
+        }
+    }
+    let mut content = String::new();
+    file.read_to_string(&mut content)?;
+    Ok(content)
+}
+
+/// Deletes a credential, unless its loss would lock everybody out. Returns
+/// false if it does not exist.
+pub async fn remove_credential(
+    credentials: &dyn CredentialStore,
+    users: &dyn UserStore,
+    access_key_id: &str,
+) -> anyhow::Result<bool> {
+    let Some(cred) = credentials.get_credential(access_key_id).await? else {
+        return Ok(false);
+    };
+    let all = credentials.list_credentials().await?;
+    if let Some(what) = lockout_reason(&cred, &all, &users.list_users().await?) {
+        anyhow::bail!(
+            "Cannot delete the {what}. Create another one first with `arca credential add`."
+        );
+    }
+    Ok(credentials.delete_credential(access_key_id).await?)
 }
 
 fn write_initial_credential(data_dir: &Path, cred: &Credential) -> anyhow::Result<PathBuf> {
@@ -280,11 +322,32 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("other");
         std::fs::write(&target, "private").unwrap();
-        std::os::unix::fs::symlink(&target, file(&dir)).unwrap();
-        let mut out = Vec::new();
-        assert!(show_initial_credential(dir.path(), &mut out).is_err());
-        assert!(out.is_empty());
-        assert!(target.exists());
+        let links: [fn(&Path, &Path) -> std::io::Result<()>; 2] =
+            [|t, l| std::os::unix::fs::symlink(t, l), |t, l| std::fs::hard_link(t, l)];
+        for link in links {
+            link(&target, &file(&dir)).unwrap();
+            let mut out = Vec::new();
+            let err = show_initial_credential(dir.path(), &mut out).unwrap_err();
+            assert!(format!("{err:#}").contains("not a regular file"), "{err:#}");
+            assert!(out.is_empty());
+            std::fs::remove_file(file(&dir)).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "private");
+    }
+
+    #[tokio::test]
+    async fn the_last_root_credential_cannot_be_removed() {
+        let (_dir, store) = setup().await;
+        let old = generate_credential("old", "root");
+        store.put_credential(&old).await.unwrap();
+
+        let err = remove_credential(&store, &store, &old.access_key_id).await.unwrap_err();
+        assert!(err.to_string().contains("last active root credential"), "{err}");
+        assert_eq!(store.count_active_credentials().await.unwrap(), 1);
+
+        store.put_credential(&generate_credential("new", "root")).await.unwrap();
+        assert!(remove_credential(&store, &store, &old.access_key_id).await.unwrap());
+        assert!(!remove_credential(&store, &store, &old.access_key_id).await.unwrap());
     }
 
     #[tokio::test]

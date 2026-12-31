@@ -159,7 +159,7 @@ Replace it periodically, and at once if it may have leaked. Both credentials wor
 The old credential stops working at once when deleted from the console or the Admin API, within 5 seconds when deleted from the command line.
 
 !!! warning
-    `arca credential remove` deletes the last root credential too, without asking: do step 3 first. The console and the Admin API refuse. In a [cluster](../guide/ha.md), always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.
+    Arca refuses to delete the last active root credential, but it cannot know whether you saved the new one: do step 3 first. In a [cluster](../guide/ha.md), always use the console or the Admin API, which apply the change to every node: the command line changes only the database of the node it runs on.
 
 ### Secret Keys on the Server
 

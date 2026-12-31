@@ -1107,7 +1107,12 @@ async fn async_main(cli: Cli) -> Result<()> {
                 }
 
                 CredentialAction::Remove { access_key_id } => {
-                    let deleted = stores.credentials.delete_credential(&access_key_id).await?;
+                    let deleted = credential::remove_credential(
+                        stores.credentials.as_ref(),
+                        stores.users.as_ref(),
+                        &access_key_id,
+                    )
+                    .await?;
                     if deleted {
                         println!("Credential {access_key_id} removed.");
                     } else {

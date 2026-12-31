@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`arca credential remove` refuses to delete the last active root credential**, or the last active credential of all, like the console and the Admin API. Create the new one first.
+
+### Security
+
+- **`arca credential initial` refuses links.** Run as root, it could be tricked by whoever controls the data directory into showing another file, through a hard link or by swapping the file at the right moment.
+
 ## [0.39.0] — 2026-12-31
 
 ### Added

@@ -93,7 +93,7 @@ arca credential remove <ACCESS_KEY_ID> [--config-path <PATH>]
 ```
 
 !!! warning "Lockout Prevention"
-    The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. **`arca credential remove` does not check**: run `arca credential list` first and make sure another active root credential remains.
+    The Admin API, the console and `arca credential remove` refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. To replace it, create the new one first.
 
 ## `arca user`
 

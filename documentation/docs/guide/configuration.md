@@ -339,7 +339,7 @@ arca credential remove <ACCESS_KEY_ID>
 A credential has no privileges of its own: it inherits them from the user it belongs to. Credentials on a **root** user have implicit full access, including the [Admin API](../reference/admin-api.md) and management features in the [web console](console.md); credentials on any other user are authorized through that user's [grants](access-control.md), and reach the Admin API only if a grant allows the corresponding `arca:*` action. The root credential generated on first startup belongs to the root user, so it always has full access.
 
 !!! warning "Lockout Prevention"
-    The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. **`arca credential remove` does not check**: run `arca credential list` first and make sure another active root credential remains.
+    The Admin API, the console and `arca credential remove` refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. To replace it, create the new one first.
 
 On first startup, if no credentials exist, Arca generates a random root access key pair and saves it in `{data_dir}/root-credential`, readable only by the user Arca runs as. The secret key is never logged. [`arca credential initial`](cli.md#arca-credential-initial) shows the pair once and deletes the file:
 

@@ -2956,7 +2956,7 @@
 <p>A credential has no privileges of its own: it inherits them from the user it belongs to. Credentials on a <strong>root</strong> user have implicit full access, including the <a href="../../reference/admin-api/">Admin API</a> and management features in the <a href="../console/">web console</a>; credentials on any other user are authorized through that user's <a href="../access-control/">grants</a>, and reach the Admin API only if a grant allows the corresponding <code>arca:*</code> action. The root credential generated on first startup belongs to the root user, so it always has full access.</p>
 <div class="admonition warning">
 <p class="admonition-title">Lockout Prevention</p>
-<p>The Admin API and the console refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. <strong><code>arca credential remove</code> does not check</strong>: run <code>arca credential list</code> first and make sure another active root credential remains.</p>
+<p>The Admin API, the console and <code>arca credential remove</code> refuse to delete the last active credential, and the last active credential belonging to a root user, to avoid lockout. To replace it, create the new one first.</p>
 </div>
 <p>On first startup, if no credentials exist, Arca generates a random root access key pair and saves it in <code>{data_dir}/root-credential</code>, readable only by the user Arca runs as. The secret key is never logged. <a href="../cli/#arca-credential-initial"><code>arca credential initial</code></a> shows the pair once and deletes the file:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Access Key: GHUZM9QTHSJKE3N6P50O

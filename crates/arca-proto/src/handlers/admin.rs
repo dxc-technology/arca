@@ -655,45 +655,15 @@ pub async fn stats(State(state): State<AppState>) -> Result<impl IntoResponse, A
     }))
 }
 
-/// Whether this credential's owning user is a root user.
-///
-/// Root is the only identity with implicit admin access, so this is what the
-/// lockout guards below key on: it replaces the removed per-credential `admin`
-/// flag without changing their intent.
-async fn belongs_to_root(state: &AppState, cred: &Credential) -> Result<bool, AdminError> {
-    Ok(state
-        .users
-        .get_user(&cred.user_id)
-        .await
-        .map_err(AdminError::from_store)?
-        .is_some_and(|u| u.is_root))
-}
-
-/// Counts active credentials owned by a root user.
-///
-/// These are the credentials that can still reach `/admin/*` by identity alone,
-/// so the last one must not be deleted or deactivated: doing so would leave the
-/// deployment with no way in other than a non-root user holding the right
-/// grants, which may not exist.
-async fn active_root_credential_count(state: &AppState) -> Result<usize, AdminError> {
-    let root_ids: HashSet<String> = state
-        .users
-        .list_users()
-        .await
-        .map_err(AdminError::from_store)?
-        .into_iter()
-        .filter(|u| u.is_root)
-        .map(|u| u.user_id)
-        .collect();
-
-    Ok(state
-        .credentials
-        .list_credentials()
-        .await
-        .map_err(AdminError::from_store)?
-        .iter()
-        .filter(|c| c.active && root_ids.contains(&c.user_id))
-        .count())
+/// Refuses to delete or deactivate (`action`) a credential whose loss would
+/// lock everybody out.
+async fn refuse_lockout(state: &AppState, cred: &Credential, action: &str) -> Result<(), AdminError> {
+    let credentials = state.credentials.list_credentials().await.map_err(AdminError::from_store)?;
+    let users = state.users.list_users().await.map_err(AdminError::from_store)?;
+    match arca_core::credential::lockout_reason(cred, &credentials, &users) {
+        Some(what) => Err(AdminError::conflict(format!("Cannot {action} the {what}"))),
+        None => Ok(()),
+    }
 }
 
 /// GET /admin/credentials — list all credentials (secrets redacted).
@@ -772,29 +742,8 @@ pub async fn update_credential(
         .map_err(AdminError::from_store)?
         .ok_or_else(|| AdminError::not_found(format!("Credential {access_key_id} not found")))?;
 
-    if let Some(active) = body.active {
-        // Prevent deactivating the last active credential, or the last one that
-        // can still reach the Admin API (see `active_root_credential_count`).
-        if !active && cred.active {
-            if belongs_to_root(&state, &cred).await?
-                && active_root_credential_count(&state).await? <= 1
-            {
-                return Err(AdminError::conflict(
-                    "Cannot deactivate the last active root credential",
-                ));
-            }
-
-            let active_count = state
-                .credentials
-                .count_active_credentials()
-                .await
-                .map_err(AdminError::from_store)?;
-            if active_count <= 1 {
-                return Err(AdminError::conflict(
-                    "Cannot deactivate the last active credential",
-                ));
-            }
-        }
+    if body.active == Some(false) {
+        refuse_lockout(&state, &cred, "deactivate").await?;
     }
 
     state
@@ -823,42 +772,13 @@ pub async fn delete_credential(
     State(state): State<AppState>,
     Path(access_key_id): Path<String>,
 ) -> Result<impl IntoResponse, AdminError> {
-    // Prevent deleting the last active credential.
-    let active_count = state
-        .credentials
-        .count_active_credentials()
-        .await
-        .map_err(AdminError::from_store)?;
-
-    // Check if the target credential is active.
-    let target = state
+    let cred = state
         .credentials
         .get_credential(&access_key_id)
         .await
-        .map_err(AdminError::from_store)?;
-
-    match &target {
-        None => {
-            return Err(AdminError::not_found(format!(
-                "Credential {access_key_id} not found"
-            )));
-        }
-        Some(cred) if cred.active && belongs_to_root(&state, cred).await? => {
-            // Prevent deleting the last root credential (checked before the
-            // active-lockout case since it is the more specific constraint).
-            if active_root_credential_count(&state).await? <= 1 {
-                return Err(AdminError::conflict(
-                    "Cannot delete the last active root credential",
-                ));
-            }
-        }
-        Some(cred) if cred.active && active_count <= 1 => {
-            return Err(AdminError::conflict(
-                "Cannot delete the last active credential",
-            ));
-        }
-        _ => {}
-    }
+        .map_err(AdminError::from_store)?
+        .ok_or_else(|| AdminError::not_found(format!("Credential {access_key_id} not found")))?;
+    refuse_lockout(&state, &cred, "delete").await?;
 
     state
         .credentials
