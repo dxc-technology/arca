@@ -104,7 +104,7 @@ continuing from the MVP phases (0–11).
 | 29 | [Multi-Node High Availability](#phase-29-multi-node-high-availability-p3) | P3 | All prior | `v0.25.0` | <span style="color:#4caf50">&#x2714;</span> |
 | 29.1 | [HA Hardening](#phase-291-ha-hardening-p1) | P1 | 29 | `v0.26.0` | <span style="color:#4caf50">&#x2714;</span> |
 | 30 | [Migration and Maintenance](#phase-30-migration-and-maintenance-p3) | P3 | 13, 24, 29 | `v0.28.0` | <span style="color:#4caf50">&#x2714;</span> |
-| 31 | [OpenTelemetry Integration](#phase-31-opentelemetry-integration-p3) | P3 | 18 | Unreleased | <span style="color:#4caf50">&#x2714;</span> |
+| 31 | [OpenTelemetry Integration](#phase-31-opentelemetry-integration-p3) | P3 | 18 | v0.39.0 | <span style="color:#4caf50">&#x2714;</span> |
 
 ---
 

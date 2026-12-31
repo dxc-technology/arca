@@ -237,7 +237,7 @@ anything is published.
 === "Debian, Ubuntu"
 
     ```bash
-    v=0.38.0; arch=amd64        # or arm64
+    v=0.39.0; arch=amd64        # or arm64
     base=https://github.com/dxc-technology/arca/releases/download/v$v
     curl -fLO "$base/arca_${v}_${arch}.deb" -fLO "$base/SHA256SUMS"
     sha256sum --check --ignore-missing SHA256SUMS
@@ -247,7 +247,7 @@ anything is published.
 === "RHEL, Fedora, SUSE"
 
     ```bash
-    v=0.38.0; arch=x86_64       # or aarch64
+    v=0.39.0; arch=x86_64       # or aarch64
     base=https://github.com/dxc-technology/arca/releases/download/v$v
     curl -fLO "$base/arca-$v-1.$arch.rpm" -fLO "$base/SHA256SUMS"
     sha256sum --check --ignore-missing SHA256SUMS
@@ -304,7 +304,7 @@ architecture with no dependency. Each archive also contains the licence (`LICENS
 `NOTICE` and `THIRD-PARTY-NOTICES.md`.
 
 ```bash
-v=0.38.0; arch=amd64        # or arm64
+v=0.39.0; arch=amd64        # or arm64
 base=https://github.com/dxc-technology/arca/releases/download/v$v
 curl -fLO "$base/arca-$v-linux-$arch.tar.gz" -fLO "$base/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS

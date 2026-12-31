@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] — 2026-12-31
+
 ### Added
 
 - **OpenTelemetry metrics export (OTLP).** `[monitoring.otlp]` sends the metrics of `/admin/metrics`, under the same names, to an OpenTelemetry collector over gRPC or HTTP, with optional TLS and authentication headers. Off by default: when it is not configured, nothing is added to the request path. A collector that is slow or down never delays a request.
@@ -1180,7 +1182,8 @@ Tagged but never published; its changes ship in [0.34.1](#0341-2026-10-30).
 - **Documentation site**: MkDocs with Material theme, architecture docs, user guides
 - Scratch-based production Docker image (8.6 MB)
 
-[Unreleased]: https://github.com/dxc-technology/arca/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/dxc-technology/arca/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/dxc-technology/arca/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/dxc-technology/arca/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/dxc-technology/arca/compare/v0.36.1...v0.37.0
 [0.36.1]: https://github.com/dxc-technology/arca/compare/v0.36.0...v0.36.1
